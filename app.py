@@ -8,6 +8,9 @@ from converter import ROOT, convert
 
 class ConverterHandler(BaseHTTPRequestHandler):
     def do_GET(self):
+        if self.path == "/monotron":
+            self.reply(200, "text/html; charset=utf-8", (ROOT / "monotron.html").read_bytes())
+            return
         if self.path != "/":
             self.send_error(404)
             return
@@ -29,7 +32,7 @@ class ConverterHandler(BaseHTTPRequestHandler):
         try:
             size = int(self.headers.get("Content-Length", "0"))
             if not 0 < size <= 10 * 1024 * 1024:
-                self.reply(413, "text/plain", "Envie um PDF de até 10 MB.".encode())
+                self.reply(413, "text/plain", "Upload a PDF of up to 10 MB.".encode())
                 return
             with tempfile.TemporaryDirectory() as work:
                 pdf = Path(work) / "entrada.pdf"
@@ -39,7 +42,7 @@ class ConverterHandler(BaseHTTPRequestHandler):
         except ValueError as exc:
             self.reply(422, "text/plain; charset=utf-8", str(exc).encode())
         except subprocess.SubprocessError:
-            self.reply(500, "text/plain", "Falha ao gerar o modelo.".encode())
+            self.reply(500, "text/plain", "Model generation failed.".encode())
 
 
 if __name__ == "__main__":

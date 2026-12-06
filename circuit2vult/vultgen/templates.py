@@ -68,9 +68,11 @@ fun {instance_name}_do(audio_in:real, cv_delay:real, cv_feedback:real, cv_mix:re
   mem mix = cv_mix / 5.0;
 
   // DC blocker on input
-  mem dc_blocker_state;  // FIX: no initializer
-  mem hp = audio_in - dc_blocker_state + 0.995 * dc_blocker_state;
-  dc_blocker_state = audio_in - dc_blocker_state + 0.995 * dc_blocker_state;
+  mem previous_input;
+  mem previous_hp;
+  val hp = audio_in - previous_input + 0.9993457 * previous_hp;
+  previous_input = audio_in;
+  previous_hp = hp;
 
   // Write to buffer (with feedback)
   delay_buf[write_ptr] = hp + fb * delay_buf[(write_ptr - delay_samples + 16384) % 16384];
@@ -199,23 +201,17 @@ fun {instance_name}_do(audio_in:real, cv_cutoff:real, cv_resonance:real, cv_driv
   mem g = tan(3.14159265 * cutoff_hz * dt);
   if (g > 0.999) {{ g = 0.999; }}
 
-  // Fator de feedback para ressonância
-  mem k = 4.0 * (q - 0.5) / q;
-
-  // Polo 1: SVF trapezoidal
-  mem hp1 = x - k * s_lp2;
-  mem bp1 = g * hp1 + s_bp1;
-  mem lp1 = g * bp1 + s_lp1;
-  s_bp1 = g * hp1 + bp1;
-  s_lp1 = g * bp1 + lp1;
-
-  // Polo 2
-  mem hp2 = lp1 - k * s_lp2;
-  mem bp2 = g * hp2 + s_bp2;
-  mem lp2 = g * bp2 + s_lp2;
-  s_bp2 = g * hp2 + bp2;
-  s_lp2 = g * bp2 + lp2;
-
+  // Two cascaded topology-preserving state-variable sections.
+  val damping = 1.0 / q;
+  val norm = 1.0 / (1.0 + g * (g + damping));
+  val bp1 = (s_bp1 + g * (x - s_lp1)) * norm;
+  val lp1 = s_lp1 + g * bp1;
+  s_bp1 = 2.0 * bp1 - s_bp1;
+  s_lp1 = 2.0 * lp1 - s_lp1;
+  val bp2 = (s_bp2 + g * (lp1 - s_lp2)) * norm;
+  val lp2 = s_lp2 + g * bp2;
+  s_bp2 = 2.0 * bp2 - s_bp2;
+  s_lp2 = 2.0 * lp2 - s_lp2;
   return lp2;
 }}'''
 
@@ -279,34 +275,22 @@ fun {instance_name}_do() : real {{
             "",
             '''fun monotron_delay_do(
   pitch_cv:real, vco_pwm:real, vco_shape:real,
-  lfo_rate:real, lfo_pwm:real,
+  lfo_rate:real, lfo_depth:real,
   cutoff_cv:real, resonance_cv:real,
   delay_time_cv:real, delay_fb_cv:real, delay_mix_cv:real,
   volume_cv:real,
   gate:real,          // NEW: gate from ribbon (0 or 1)
-  audio_in:real       // External audio in (unused, VCO generates)
+  audio_in:real, lfo_square:real
 ) : real {
-  // VCO
-  mem vco_saw = vco_1voct_do(pitch_cv, vco_pwm, vco_shape);
-
-  // LFO
-  mem lfo_tri = lfo_tri_sq_do(lfo_rate, lfo_pwm);
-
-  // FIX: LFO connected to VCF cutoff via INT (lfo_pwm as INT depth)
-  // lfo_pwm 0-5V -> INT depth 0-1, LFO modulates cutoff by ±INT octaves
-  mem lfo_mod = lfo_tri * (lfo_pwm / 5.0);
-
-  // FIX: Square wave mode - use sign of triangle
-  if (lfo_pwm > 4.5) {  // Square mode (pwm near max)
-    if (lfo_tri > 0.0) { lfo_mod = 1.0 * (lfo_pwm / 5.0); }
-    else { lfo_mod = -1.0 * (lfo_pwm / 5.0); }
+  val triangle = lfo_tri_sq_do(lfo_rate, 2.5);
+  val modulation = triangle;
+  if (lfo_square > 0.5) {
+    if (triangle >= 0.0) { modulation = 1.0; }
+    else { modulation = -1.0; }
   }
-
-  // Soft VCA gate (from ribbon touch)
-  mem vco_gated = vco_saw * gate;
-
-  // VCO -> VCF with LFO modulation
-  mem vcf_low = vcf_ms20_do(vco_gated, cutoff_cv, resonance_cv, 0.0, lfo_mod);
+  val pitch = pitch_cv + modulation * lfo_depth / 5.0;
+  val osc = vco_1voct_do(pitch, vco_pwm, vco_shape);
+  val vcf_low = vcf_ms20_do(osc * gate + audio_in, cutoff_cv, resonance_cv, 0.0, 0.0);
 
   // VCF -> Delay with DC blocker inside
   mem delayed = pt2399_delay_do(vcf_low, delay_time_cv, delay_fb_cv, delay_mix_cv);

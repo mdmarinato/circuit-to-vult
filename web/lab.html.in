@@ -1,0 +1,308 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>cyBORG Delay monotrem | circuit2vult</title>
+<style>
+:root{
+  --bg:#d9d3c4; --ink:#1d1b16; --muted:#5b564a;
+  --orange:#f58220; --yellow:#f6c21a; --olive:#a3b13c; --led:#ffb300;
+  box-sizing:border-box;
+  padding-top:env(safe-area-inset-top,0px); padding-bottom:env(safe-area-inset-bottom,0px);
+}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#0d0d0c;--ink:#ece7da;--muted:#9b9584}}
+:root[data-theme="dark"]{--bg:#0d0d0c;--ink:#ece7da;--muted:#9b9584}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+*{box-sizing:border-box}
+body{margin:0;min-height:100vh;background:var(--bg);color:var(--ink);font-family:"Arial Narrow","Helvetica Neue",Arial,sans-serif;
+  display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;padding:20px 10px}
+h1{margin:0;font-size:clamp(18px,3vw,26px);font-weight:700;letter-spacing:.04em}
+.hint{margin:0;color:var(--muted);font-size:14px;text-align:center;max-width:60ch}
+
+.synth{container-type:inline-size;position:relative;width:min(96vw,880px);aspect-ratio:710/430;
+  background:linear-gradient(#232323,#121212);border-radius:2.2cqw;
+  box-shadow:0 2cqw 5cqw rgba(0,0,0,.45), inset 0 0 0 .3cqw #333, inset 0 .4cqw .6cqw #4a4a4a;
+  color:#eee;user-select:none;-webkit-user-select:none}
+.abs{position:absolute}
+.edge{top:3.2%;font-size:1.9cqw;color:#8a8a8a;font-style:italic}
+.vol{left:23%;display:flex;align-items:center;gap:1cqw}
+.vol input{width:9cqw;accent-color:var(--orange);height:1.6cqw}
+.face{inset:15% 3% 35% 3%;border-radius:1.4cqw;border:.25cqw solid #2c2c2c;
+  background:
+   radial-gradient(circle,rgba(246,194,26,.8) 0 .13cqw,transparent .2cqw) 0 0/5.3cqw 4.7cqw,
+   radial-gradient(circle,rgba(163,177,60,.7) 0 .1cqw,transparent .17cqw) 2.1cqw 1.4cqw/3.9cqw 5.9cqw,
+   radial-gradient(circle,rgba(246,194,26,.5) 0 .08cqw,transparent .15cqw) 3.3cqw 3.1cqw/2.7cqw 3.3cqw,
+   #0c0c0c}
+.grille{left:49%;top:7%;width:42%;height:27%;border-radius:1cqw;overflow:hidden;
+  background:repeating-linear-gradient(118deg,#050505 0 1.15cqw,#2a2a2a 1.15cqw 1.45cqw,#050505 1.45cqw 2cqw)}
+.logo{left:11%;top:16.5%;line-height:1}
+.korg{font:900 italic 3.1cqw/1 "Arial Black",Impact,sans-serif;color:var(--orange);letter-spacing:.02em}
+.dly{margin-left:2.4cqw;font:900 italic 3cqw/1 "Arial Black",Impact,sans-serif;color:var(--yellow);-webkit-text-stroke:.12cqw #7a4b00}
+.mono{display:block;margin-top:.5cqw;font:700 7.6cqw/1 "Arial Narrow",Arial,sans-serif;letter-spacing:.04em;color:var(--olive);text-shadow:0 0 1.2cqw rgba(163,177,60,.35)}
+.sub{display:block;font-size:1.65cqw;letter-spacing:.17em;color:var(--olive);margin-top:.6cqw}
+.radar{left:calc(30% - 11cqw);top:calc(49% - 11cqw);width:22cqw;height:22cqw;opacity:.75;pointer-events:none}
+.sec{top:41%;font-size:1.5cqw;text-align:center;color:#ddd;letter-spacing:.08em;border-top:.35cqw solid var(--orange);padding-top:.2cqw}
+.kw{top:49%;width:9cqw;height:9cqw;transform:translate(-50%,-50%);display:grid;place-items:center}
+.knob{width:7.6cqw;height:7.6cqw;border-radius:50%;cursor:ns-resize;touch-action:none;position:relative;outline:none;
+  background:radial-gradient(circle at 35% 28%,#4a4a4a,#1b1b1b 55%,#050505);
+  box-shadow:0 .7cqw 1.2cqw rgba(0,0,0,.7), inset 0 0 0 .35cqw #0a0a0a, inset 0 .25cqw .4cqw #5a5a5a;
+  transform:rotate(var(--a,0deg))}
+.knob::after{content:"";position:absolute;left:50%;top:7%;width:.55cqw;height:2.6cqw;margin-left:-.27cqw;border-radius:.3cqw;background:#f2f2f2}
+.knob:focus-visible{box-shadow:0 0 0 .5cqw var(--orange)}
+.knob.rate{background:radial-gradient(circle at 50% 50%,#d9a22a 0 1.5cqw,#6b5416 2.2cqw,#1b1b1b 3cqw);}
+.knob.rate::after{display:none}
+.knob.rate::before{content:"";position:absolute;left:50%;top:6%;width:.55cqw;height:2.2cqw;margin-left:-.27cqw;background:#f2f2f2;border-radius:.3cqw}
+.led{position:absolute;inset:25%;border-radius:50%;background:radial-gradient(#fff6d0,var(--led) 60%,#8a5a00);opacity:.25;transform:rotate(calc(var(--a,0deg)*-1))}
+.led.on{animation:blink var(--p,1s) infinite}
+@keyframes blink{0%,100%{opacity:.2}50%{opacity:1;box-shadow:0 0 2cqw var(--led)}}
+.lab{top:58%;transform:translateX(-50%);background:var(--orange);color:#111;font-weight:700;font-size:1.8cqw;padding:.45cqw 1.8cqw;border-radius:99cqw;white-space:nowrap}
+.sw{left:8.5%;top:38%;width:14%;height:20%}
+.track{position:absolute;left:35%;top:6%;width:2.8cqw;height:11cqw;border-radius:1.4cqw;background:#050505;box-shadow:inset 0 0 0 .25cqw #555;cursor:pointer;outline:none}
+.track:focus-visible{box-shadow:inset 0 0 0 .25cqw var(--orange)}
+.hd{position:absolute;left:.3cqw;right:.3cqw;height:3.4cqw;border-radius:.7cqw;background:linear-gradient(#bdbdbd,#6e6e6e);transition:top .12s}
+.swl{position:absolute;font-size:1.4cqw;color:#ddd;left:0;top:-1.2cqw;letter-spacing:.05em}
+.ic{position:absolute;left:72%;font-size:2.6cqw;color:var(--olive);line-height:1}
+.ribbon{left:16%;right:16%;top:67%;height:19%;border-radius:.8cqw;background:#070707;border:.45cqw solid #3d3d3d;box-shadow:inset 0 .5cqw 1cqw #000;overflow:hidden;touch-action:none;cursor:crosshair}
+.ribbon i{position:absolute;top:8%;width:3.4%;height:46%;background:#f5f5f5;border-radius:.2cqw}
+.ribbon b{position:absolute;top:0;bottom:0;width:.6cqw;margin-left:-.3cqw;background:var(--orange);box-shadow:0 0 1.6cqw var(--orange);opacity:0}
+.status{left:16%;top:88%;font-size:1.5cqw;color:#8d8d8d;letter-spacing:.08em}
+
+/* Additional styles for CV control panel */
+.lab-files{width:min(96vw,880px);border-top:1px solid var(--muted);padding:1rem 0;font-size:14px}
+.lab-files h2{margin:.2em 0}.lab-files a{color:inherit}.files{display:flex;flex-wrap:wrap;gap:1.3rem}
+.lab-files pre{overflow:auto;max-height:18rem;padding:1rem;background:#161815;color:#eee}
+.lab-files details{margin-top:1rem}.lab-files summary{cursor:pointer}
+.swl{left:72%;top:12%;font-size:1.12cqw}
+</style>
+</head>
+<body>
+<h1>cyBORG Delay monotrem</h1>
+
+<div class="synth" id="synth">
+  <span class="abs edge" style="left:19%">◢ vol</span>
+  <label class="abs vol edge" style="left:25%">
+    <input type="range" id="vol" min="0" max="1" step="0.01" value="0.7" aria-label="Volume">
+  </label>
+  <span class="abs edge" style="left:47%">aux</span>
+  <span class="abs edge" style="left:55.5%">🎧</span>
+  <div class="abs grille"></div>
+  <div class="abs face"></div>
+  <div class="abs logo">
+    <span class="korg">cyBORG</span>
+    <span class="dly">Delay</span>
+    <span class="mono">monotrem</span>
+    <span class="sub">ANALOGUE RIBBON SYNTHESIZER</span>
+  </div>
+  <svg class="abs radar" viewBox="0 0 100 100" fill="none" stroke="#a3b13c" stroke-width=".8">
+    <circle cx="50" cy="50" r="48"/><circle cx="50" cy="50" r="36"/><circle cx="50" cy="50" r="24"/>
+    <g id="rays"></g>
+  </svg>
+  <div class="abs sec" style="left:25%;width:24%">LFO</div>
+  <div class="abs sec" style="left:51%;width:12%">VCF</div>
+  <div class="abs sec" style="left:65%;width:23%">DELAY</div>
+  <div class="abs sw">
+    <span class="swl">STANDBY</span>
+    <div class="track" id="sw" role="slider" tabindex="0" aria-label="LFO mode" aria-valuemin="0" aria-valuemax="2" aria-valuenow="0">
+      <div class="hd" id="hd"></div>
+    </div>
+    <span class="ic" style="top:49%">∧</span>
+    <span class="ic" style="top:76%">⎍</span>
+  </div>
+  <div class="abs ribbon" id="rb"><b id="cur"></b></div>
+  <div class="abs status" id="st">Standby</div>
+  
+</div>
+<p class="hint">Press and slide on the ribbon to play. Click the mode switch to cycle through triangle, square and standby. Drag a knob up or down, scroll over it, or use the arrow keys. Double-click to reset.</p>
+<section class="lab-files">
+  <h2>Signal lab</h2>
+  <p>Korg Monotron Delay schematic → Vult behavioral model → Web Audio at 48 kHz.</p>
+  <p>The generator combines extracted circuit blocks with oscillator, filter and delay models. The audio callback runs JavaScript compiled from the Vult source below with vultc 0.4.15.</p>
+  <nav class="files" aria-label="Download lab files">
+    <a download="monotron_DELAY_sch.pdf" href="data:application/pdf;base64,@@PDF@@">Schematic PDF</a>
+    <a id="source-download" download="Player.vult">Vult source</a>
+    <a href="" download="cyBORG-Delay-monotrem.html">Complete lab HTML</a>
+  </nav>
+  <details><summary>Inspect the compiled model’s Vult source</summary><pre id="source">@@SOURCE@@</pre></details>
+  <details><summary>Build fingerprints · SHA-256</summary><pre>PDF     @@PDF_HASH@@
+Vult    @@SOURCE_HASH@@
+JS      @@JS_HASH@@</pre></details>
+</section>
+<script>
+document.querySelector('#source-download').href = URL.createObjectURL(
+  new Blob([document.querySelector('#source').textContent], {type:'text/plain;charset=utf-8'})
+);
+</script>
+<script>
+const engine = {
+  pow: Math.pow, abs: Math.abs, tan: Math.tan, tanh: Math.tanh,
+  int: Math.trunc, real: Number, makeArray: (n, v) => new Float64Array(n).fill(v)
+};
+(function () {
+@@KERNEL@@
+}).call(engine);
+</script>
+<script>
+(function(){
+const $=s=>document.querySelector(s), clamp=(v,a,b)=>Math.min(b,Math.max(a,v));
+const expMap=(v,a,b)=>a*Math.pow(b/a,v);
+
+// Radar markings
+let r='';for(let a=0;a<360;a+=30){const t=a*Math.PI/180;r+=`<line x1="50" y1="50" x2="${50+48*Math.cos(t)}" y2="${50+48*Math.sin(t)}"/>`}
+$('#rays').innerHTML=r;
+
+// Vult audio state
+let audioContext = null;
+let vultCtx = null;
+let isPlaying = false;
+
+// UI state
+let state = 0; // 0=standby, 1=tri, 2=square
+let vol = 0.7;
+const tops = ['4%', '37%', '70%'];
+const names = ['Standby', 'Triangle LFO', 'Square LFO'];
+
+// Knob params (0..1 normalized, mapped to Vult CV ranges)
+// INT knob (was lfoPwm) controls LFO depth to VCF
+const P = {
+  lfoRate: 0.2,    // 0..1 -> 0-5V (RATE knob)
+  lfoInt: 0.5,     // 0..1 -> 0-5V (INT. knob - LFO depth)
+  cutoff: 0.5,     // 0..1 -> 0-5V (CUT OFF knob)
+  delayTime: 0.5,  // 0..1 -> 0-5V (TIME knob)
+  delayFb: 0.2,    // 0..1 -> 0-5V (FEEDBACK knob)
+};
+const DEF = {...P};
+
+// Knob configs: [paramKey, x%, label]
+const knobCfg = [
+  ['lfoRate', 30, 'RATE'],
+  ['lfoInt', 43, 'INT.'],
+  ['cutoff', 57, 'CUT OFF'],
+  ['delayTime', 69.5, 'TIME'],
+  ['delayFb', 83, 'FEEDBACK']
+];
+
+const synth = $('#synth');
+
+// Initialize beautiful knobs (ONLY ONCE - no duplicate from original script)
+knobCfg.forEach(([k, x, l]) => {
+  const w = document.createElement('div');
+  w.className = 'abs kw';
+  w.style.left = x + '%';
+  const kn = document.createElement('div');
+  kn.className = 'knob' + (k === 'lfoRate' ? ' rate' : '');
+  kn.tabIndex = 0;
+  kn.setAttribute('role', 'slider');
+  kn.setAttribute('aria-label', l);
+  kn.setAttribute('aria-valuemin', 0);
+  kn.setAttribute('aria-valuemax', 1);
+  if (k === 'lfoRate') {
+    const led = document.createElement('div');
+    led.className = 'led';
+    led.id = 'led';
+    kn.appendChild(led);
+  }
+  w.appendChild(kn);
+  synth.appendChild(w);
+  const lb = document.createElement('div');
+  lb.className = 'abs lab';
+  lb.style.left = x + '%';
+  lb.textContent = l;
+  synth.appendChild(lb);
+  
+  const set = v => {
+    P[k] = clamp(v, 0, 1);
+    kn.style.setProperty('--a', (-135 + P[k] * 270) + 'deg');
+    kn.setAttribute('aria-valuenow', P[k].toFixed(2));
+    applyVultParams();
+  };
+  
+  let y0, v0;
+  kn.addEventListener('pointerdown', e => {
+    kn.setPointerCapture(e.pointerId);
+    y0 = e.clientY;
+    v0 = P[k];
+  });
+  kn.addEventListener('pointermove', e => {
+    if (!kn.hasPointerCapture(e.pointerId)) return;
+    set(v0 + (y0 - e.clientY) / (e.shiftKey ? 1000 : 200));
+  });
+  kn.addEventListener('wheel', e => {
+    e.preventDefault();
+    set(P[k] - Math.sign(e.deltaY) * 0.02);
+  }, {passive: false});
+  kn.addEventListener('dblclick', () => set(DEF[k]));
+  kn.addEventListener('keydown', e => {
+    const s = {ArrowUp: .01, ArrowRight: .01, ArrowDown: -.01, ArrowLeft: -.01, PageUp: .1, PageDown: -.1}[e.key];
+    if (s) { e.preventDefault(); set(P[k] + s); }
+    else if (e.key === 'Home') set(0);
+    else if (e.key === 'End') set(1);
+  });
+  set(P[k]);
+});
+
+
+function applyVultParams() {
+  $('#led').style.setProperty('--p', (1 / (.1 * Math.pow(300, P.lfoRate))) + 's');
+}
+
+let pitch = 2, gate = 0, audioNode;
+function enableAudio() {
+  if (!audioContext) {
+    audioContext = new AudioContext({sampleRate:48000});
+    vultCtx = engine.Player_monotron_delay_do_init();
+    audioNode = audioContext.createScriptProcessor(1024, 0, 1);
+    audioNode.onaudioprocess = event => {
+      const samples = event.outputBuffer.getChannelData(0);
+      if (!state) { samples.fill(0); return; }
+      for (let i = 0; i < samples.length; i++) {
+        samples[i] = engine.Player_monotron_delay_do(vultCtx, pitch, 2.5, 0,
+          P.lfoRate*5, P.lfoInt*5, P.cutoff*5, 1, P.delayTime*5,
+          P.delayFb*4.85, 2.5, vol*5, gate, 0, state === 2 ? 1 : 0);
+      }
+    };
+    audioNode.connect(audioContext.destination);
+  }
+  return audioContext.resume();
+}
+async function setMode(mode) {
+  state = mode;
+  $('#hd').style.top = tops[state];
+  $('#sw').setAttribute('aria-valuenow', state);
+  $('#sw').setAttribute('aria-valuetext', names[state]);
+  $('#st').textContent = names[state];
+  $('#led').classList.toggle('on', !!state);
+  if (!state) {
+    release(); if (vultCtx) vultCtx = engine.Player_monotron_delay_do_init();
+    return;
+  }
+  try { await enableAudio(); }
+  catch(error) { setMode(0); $('#st').textContent = 'Audio could not start: '+error.message; }
+}
+$('#sw').onclick = () => setMode((state + 1) % 3);
+$('#sw').onkeydown = e => {
+  if (['Enter',' ','ArrowDown','ArrowUp'].includes(e.key)) {
+    e.preventDefault(); setMode((state + (e.key === 'ArrowUp' ? 2 : 1)) % 3);
+  }
+};
+$('#vol').oninput = e => {vol=Number(e.target.value);};
+const ribbon = $('#rb'), cursor = $('#cur');
+for(let i=0;i<8;i++){
+  const key=document.createElement('i'); key.style.left=(3+i*12.2)+'%';
+  ribbon.insertBefore(key,cursor);
+}
+function move(e) {
+  const rect=ribbon.getBoundingClientRect();
+  const x=clamp((e.clientX-rect.left)/rect.width,0,1);
+  pitch=1.25+4*x; cursor.style.left=x*100+'%'; cursor.style.opacity=1;
+}
+function release(){gate=0;cursor.style.opacity=0;}
+ribbon.onpointerdown=e=>{
+  if(!state) setMode(1);
+  ribbon.setPointerCapture(e.pointerId);move(e);gate=1;
+};
+ribbon.onpointermove=e=>{if(ribbon.hasPointerCapture(e.pointerId)) move(e);};
+ribbon.onpointerup=ribbon.onpointercancel=ribbon.onlostpointercapture=release;
+window.addEventListener('blur',release);
+})();
+</script></body></html>

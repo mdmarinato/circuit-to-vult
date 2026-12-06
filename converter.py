@@ -1,4 +1,4 @@
-"""Converte o esquema de referência ou uma célula RC descrita no PDF."""
+"""Convert the reference schematic or an RC cell specified in a PDF."""
 import hashlib
 import math
 from pathlib import Path
@@ -24,43 +24,43 @@ def convert(pdf):
     try:
         with pdfplumber.open(pdf) as doc:
             if len(doc.pages) > 20:
-                raise ValueError("O limite é de 20 páginas.")
+                raise ValueError("Upload a PDF with at most 20 pages.")
             body = "\n".join(page.extract_text() or "" for page in doc.pages)
     except ValueError:
         raise
     except Exception as exc:
-        raise ValueError("PDF inválido, protegido ou ilegível.") from exc
+        raise ValueError("The PDF is invalid, encrypted, or unreadable.") from exc
     sections = re.findall(r"^\s*\.netlist\s*$([\s\S]*?)^\s*\.end\s*$", body.lower(), re.M)
     if len(sections) != 1:
-        raise ValueError("Esquema sem modelo reconhecido. Inclua uma seção .netlist até .end com a célula RC.")
+        raise ValueError("Unrecognized schematic. Include one RC cell as selectable text between .netlist and .end.")
     parts = {}
     for line in sections[0].strip().splitlines():
         fields = line.split()
         if not fields or fields[0].startswith("*"):
             continue
         if len(fields) != 4:
-            raise ValueError("Linha de netlist inválida.")
+            raise ValueError("Invalid netlist line.")
         name, a, b, raw = fields
         value = re.fullmatch(r"(\d+(?:\.\d*)?|\.\d+)(meg|[kmunp]?)", raw)
         if name[:1] not in ("r", "c") or name[0] in parts or not value:
-            raise ValueError("O modelo RC aceita um resistor e um capacitor com valores positivos.")
+            raise ValueError("Use one resistor and one capacitor with positive values.")
         parts[name[0]] = ({a, b}, float(value[1]) * SUFFIX[value[2]])
     if set(parts) != {"r", "c"}:
-        raise ValueError("Falta um resistor ou capacitor.")
+        raise ValueError("The netlist requires both a resistor and a capacitor.")
     (rnodes, r), (cnodes, c) = parts["r"], parts["c"]
     series, shunt = {"in", "out"}, {"out", "0"}
     if (rnodes, cnodes) == (series, shunt):
-        kind, sign = "passa_baixas", "+"
+        kind, sign = "low_pass", "+"
     elif (cnodes, rnodes) == (series, shunt):
-        kind, sign = "passa_altas", "-"
+        kind, sign = "high_pass", "-"
     else:
-        raise ValueError("Topologia incompatível. Use os nós in, out e 0.")
+        raise ValueError("Unsupported topology. Use nodes in, out and 0.")
     k = 2 * 48000 * r * c
     if not math.isfinite(k) or k <= 0:
-        raise ValueError("Constante de tempo RC fora da faixa.")
+        raise ValueError("The RC time constant is out of range.")
     gain = (1 if sign == "+" else k) / (1 + k)
     pole = (k - 1) / (k + 1)
-    return f"{kind}.vult", f"""// Filtro RC por transformada bilinear, 48000 Hz
+    return f"{kind}.vult", f"""// Bilinear RC filter at 48 kHz
 fun process(x:real) : real {{
   mem prev_x;
   mem prev_y;

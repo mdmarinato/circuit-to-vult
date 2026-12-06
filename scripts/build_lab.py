@@ -10,13 +10,14 @@ import tempfile
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
-from converter import convert
+from converter import analyze
 
 
 def build(compiler):
     schematic = ROOT / "examples/monotron_DELAY_sch.pdf"
     pdf = schematic.read_bytes()
-    _, model = convert(schematic)
+    result = analyze(schematic)
+    model = result["source"]
     # Keep compiler input concise; extraction diagnostics belong to the pipeline.
     statements = [line.partition("//")[0].rstrip() for line in model.splitlines()]
     model = "\n".join(line for line in statements if line)
@@ -29,6 +30,7 @@ def build(compiler):
         raise RuntimeError("vultc did not emit the instrument entry point")
     page = (ROOT / "web/lab.html.in").read_text()
     for token, value in {
+        "EVIDENCE": escape("\n".join(result["evidence"])),
         "PDF": base64.b64encode(pdf).decode(),
         "SOURCE": escape(source),
         "KERNEL": kernel,

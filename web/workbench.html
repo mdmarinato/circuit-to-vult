@@ -1,0 +1,68 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Converter · circuit2vult</title>
+<style>
+[hidden]{display:none!important}*{box-sizing:border-box}body{margin:0;background:#eff1eb;color:#21342c;font:16px/1.6 "DM Sans",system-ui,sans-serif}main{max-width:760px;margin:5vh auto;padding:24px}h1{font-size:3rem;letter-spacing:-.05em;margin:.3em 0}h2{font-size:1.3rem}section,form{padding:24px;background:white;border:1px solid #bcc8bd;border-radius:12px;margin:1rem 0}a{color:#225e48}button{background:#204e3d;color:white;padding:9px 16px;border:0;border-radius:5px;font:inherit;cursor:pointer}input{max-width:100%;font:inherit}label{display:block;margin-bottom:.75rem}pre{overflow:auto;max-height:20rem;background:#eff3ed;padding:12px}summary{cursor:pointer}output{display:block}
+</style><main><nav><a href="/">circuit2vult</a> / Converter</nav><h1>Circuit converter</h1>
+<p>Upload the reference schematic or a PDF with a selectable-text RC netlist. Inspect the mapping before playing the model.</p>
+<form><label>Schematic PDF · up to 10 MB <input required type="file" accept="application/pdf"></label><button>Generate model</button>
+<details><summary>Supported RC input</summary><p>Include one resistor and one capacitor on the same page. Use VR1 for a two-terminal variable resistor. Its value sets the maximum resistance. Swap the components for a high-pass filter.</p><pre>.netlist
+VR1 in out 10k
+C1 out 0 100n
+.end</pre></details></form><output id="status" role="status"></output>
+<section id="result" hidden><h2 id="title"></h2><h3>Extraction evidence</h3><ul id="evidence"></ul>
+<details><summary>Input PDF fingerprint (SHA-256)</summary><pre id="hash"></pre></details>
+<details><summary>Generated Vult</summary><pre id="source"></pre></details><a id="download">Download Vult</a>
+<div id="preview"><h3>Audition</h3><p>A quiet sawtooth test signal feeds the compiled filter.</p><label id="parameter" hidden><span></span> <input type="range" min="1" max="100" value="100"> <output></output></label><button id="play">Play test signal</button></div>
+<a id="reference" href="/monotron" hidden>Open reference instrument</a></section></main>
+<script>
+const el=id=>document.getElementById(id);
+const form=document.querySelector('form'), slider=el('parameter').querySelector('input');
+let audio, engine, sourceURL;
+async function stop(){
+  if(audio){const current=audio;audio=null;await current.close();}
+  el('play').textContent='Play test signal';
+}
+slider.oninput=()=>el('parameter').querySelector('output').textContent=slider.value+'% of rated resistance';
+el('play').onclick=async()=>{
+  if(audio){await stop();return;}
+  try{
+    audio=new AudioContext({sampleRate:48000});
+    const ctx=engine.Circuit_filter_sample_init(), node=audio.createScriptProcessor(1024,1,1);
+    const osc=audio.createOscillator();osc.type='sawtooth';osc.frequency.value=220;
+    node.onaudioprocess=e=>{
+      const input=e.inputBuffer.getChannelData(0), output=e.outputBuffer.getChannelData(0);
+      for(let i=0;i<output.length;i++)output[i]=engine.Circuit_filter_sample(ctx,input[i]*.12,slider.value/100);
+    };
+    osc.connect(node);node.connect(audio.destination);osc.start();await audio.resume();
+    el('play').textContent='Stop';
+  }catch(error){await stop();el('status').textContent=error.message;}
+};
+async function loadKernel(code){
+  const script=document.createElement('script');
+  const url=URL.createObjectURL(new Blob(['(function(){'+code+'}).call(window.rcEngine);'],{type:'text/javascript'}));
+  window.rcEngine={};script.src=url;
+  try{await new Promise((resolve,reject)=>{script.onload=resolve;script.onerror=()=>reject(Error('Could not load audio model.'));document.head.append(script);});return window.rcEngine;}
+  finally{script.remove();URL.revokeObjectURL(url);}
+}
+form.onsubmit=async event=>{
+  event.preventDefault();form.querySelector('button').disabled=true;el('result').hidden=true;
+  await stop();if(sourceURL)URL.revokeObjectURL(sourceURL);el('status').textContent='Reading schematic…';
+  try{
+    const response=await fetch('/analyze',{method:'POST',body:form.querySelector('input').files[0]});
+    if(!response.ok)throw Error(await response.text());
+    const data=await response.json(), reference=data.kind==='reference';
+    el('title').textContent=reference?'Reference circuit':data.kind.replace('_','-')+' RC filter';
+    el('hash').textContent=data.digest;el('source').textContent=data.source;
+    el('evidence').replaceChildren(...data.evidence.map(text=>{const li=document.createElement('li');li.textContent=text;return li;}));
+    sourceURL=URL.createObjectURL(new Blob([data.source],{type:'text/plain'}));
+    el('download').href=sourceURL;el('download').download=data.filename;
+    el('reference').hidden=!reference;el('preview').hidden=reference;
+    if(!reference){
+      engine=await loadKernel(data.kernel);slider.value=100;slider.oninput();
+      el('parameter').hidden=!data.control;el('parameter').querySelector('span').textContent=data.control+' · resistance';
+    }
+    el('result').hidden=false;el('status').textContent='Model ready.';
+  }catch(error){el('status').textContent=error.message;}
+  finally{form.querySelector('button').disabled=false;}
+};
+</script></html>

@@ -1,0 +1,5 @@
+{
+  "name": "circuit2vult",
+  "private": true,
+  "dependencies": { "vult": "0.4.15" }
+}

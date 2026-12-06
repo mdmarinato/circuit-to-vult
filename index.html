@@ -1,22 +1,4 @@
 <!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>circuit2vult</title><style>
 *{box-sizing:border-box}body{margin:0;background:#edf0e8;color:#202c27;font:17px/1.6 "DM Sans",system-ui,sans-serif}main{max-width:760px;margin:9vh auto;padding:28px}h1{font-size:clamp(40px,8vw,72px);letter-spacing:-.06em;line-height:1;margin:.4em 0}form{background:#fff;padding:28px;border:1px solid #abb5ab;border-radius:12px}input,button{font:inherit;max-width:100%}label,input{display:block;margin-bottom:15px}button{padding:9px 18px;background:#194c39;color:white;border:0;border-radius:6px;cursor:pointer}details{margin-top:24px}pre{background:#fff;padding:12px}a{color:#194c39}
-</style><main><h1>circuit2vult</h1><p>Upload the reference Monotron Delay schematic or a PDF containing an RC netlist to generate a 48 kHz Vult model.</p>
-<p><a href="/monotron">Open the cyBORG Delay monotrem lab</a></p>
-<form><label for="pdf">Circuit schematic · PDF up to 10 MB</label><input id="pdf" type="file" accept="application/pdf" required><button>Convert to Vult</button><p role="status" id="status"></p><a hidden id="result">Download Vult source</a></form>
-<details><summary>RC netlist format</summary><p>Include this block as selectable text. Use in for input, out for output and 0 for ground. Swap the resistor and capacitor positions for a high-pass filter.</p><pre>.netlist
-R1 in out 10k
-C1 out 0 100n
-.end</pre></details></main>
-<script>
-const form=document.querySelector('form'), link=document.querySelector('#result'), statusLine=document.querySelector('#status');
-form.onsubmit=async event=>{
- event.preventDefault();link.hidden=true;if(link.href) URL.revokeObjectURL(link.href);
- const button=form.querySelector('button');button.disabled=true;statusLine.textContent='Converting…';
- try{const response=await fetch('/convert',{method:'POST',body:document.querySelector('#pdf').files[0]});
- if(!response.ok)throw Error(await response.text());
- link.download=response.headers.get('Content-Disposition').split('"')[1];
- link.href=URL.createObjectURL(await response.blob());link.hidden=false;statusLine.textContent='Model ready.';}
- catch(error){statusLine.textContent=error.message;}finally{button.disabled=false;}
-};
-</script></html>
+</style><main><h1>circuit2vult</h1><p>Convert a circuit PDF, inspect the extracted values and audition the generated DSP.</p><p><a href="/workbench">Open converter</a> · <a href="/monotron">Play the reference instrument</a></p><h2>About circuit2vult</h2><p>Turn supported circuit descriptions into portable Vult DSP for firmware, game audio, VST plugins, DIY synths and the web. The Korg Monotron Delay is our first test circuit. It helps us evaluate extraction and sound generation as we develop support for more circuits.</p><h2>Attribution and use</h2><p>circuit2vult is an independent research project, unaffiliated with Korg. Korg and Monotron are trademarks of their respective owner. The reference schematic is credited to Korg. Upload and reuse materials only where you have the necessary rights. Conversion does not grant rights to a third-party schematic, design or trademark.</p></main></html>

@@ -1,13 +1,17 @@
 from http.server import BaseHTTPRequestHandler, HTTPServer
 from pathlib import Path
+import json
 import subprocess
 import tempfile
 
-from converter import ROOT, convert
+from converter import ROOT, analyze
 
 
 class ConverterHandler(BaseHTTPRequestHandler):
     def do_GET(self):
+        if self.path == "/workbench":
+            self.reply(200, "text/html; charset=utf-8", (ROOT / "web/workbench.html").read_bytes())
+            return
         if self.path == "/monotron":
             self.reply(200, "text/html; charset=utf-8", (ROOT / "monotron.html").read_bytes())
             return
@@ -26,7 +30,7 @@ class ConverterHandler(BaseHTTPRequestHandler):
         self.wfile.write(body)
 
     def do_POST(self):
-        if self.path != "/convert":
+        if self.path not in ("/convert", "/analyze"):
             self.send_error(404)
             return
         try:
@@ -37,7 +41,22 @@ class ConverterHandler(BaseHTTPRequestHandler):
             with tempfile.TemporaryDirectory() as work:
                 pdf = Path(work) / "entrada.pdf"
                 pdf.write_bytes(self.rfile.read(size))
-                name, code = convert(pdf)
+                result = analyze(pdf)
+                if self.path == "/analyze":
+                    if result["kind"] != "reference":
+                        compiler = ROOT / "node_modules/.bin/vultc"
+                        if not compiler.is_file():
+                            self.reply(503, "text/plain", b"Install the locked Vult compiler with npm ci.")
+                            return
+                        model = Path(work) / "Circuit.vult"
+                        model.write_text(result["source"])
+                        kernel = subprocess.check_output([compiler, "-jscode", model], text=True, timeout=15)
+                        if "this.Circuit_filter_sample = function(" not in kernel:
+                            raise ValueError("The browser compiler could not build this model.")
+                        result["kernel"] = kernel
+                    self.reply(200, "application/json", json.dumps(result).encode())
+                    return
+                name, code = result["filename"], result["source"]
             self.reply(200, "text/plain; charset=utf-8", code.encode(), name)
         except ValueError as exc:
             self.reply(422, "text/plain; charset=utf-8", str(exc).encode())

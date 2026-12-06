@@ -18,7 +18,7 @@ npm ci
 python app.py
 ```
 
-Open `http://localhost:3000/` to convert a PDF or `http://localhost:3000/monotron` to play the instrument. The converter accepts the bundled reference schematic by its SHA-256 digest. For other PDFs, it supports selectable-text netlists for first-order RC low-pass and high-pass filters. Open `/workbench` to inspect the extracted page, components, nodes and Vult, then audition the compiled filter. A two-terminal variable resistor named VR1 (or another VR number) generates a resistance control. Fixed components produce a fixed filter. The workbench includes the supported netlist format.
+Open `http://localhost:3000/` to convert a PDF or `http://localhost:3000/monotron` to play the instrument. The converter accepts the bundled reference schematic by its SHA-256 digest. For other PDFs, it reads first-order RC low-pass and high-pass filters from a text netlist or a [single-cell vector drawing](examples/vector_rc.pdf). The drawing reader traces orthogonal wires between an IEC resistor and two capacitor plates, using nearby selectable values and IN, OUT and GND labels. Open `/workbench` to inspect the extracted page, components, nodes and Vult, then audition the compiled filter. A two-terminal variable resistor named VR1 (or another VR number) generates a resistance control. Fixed components produce a fixed filter. The workbench includes the supported netlist format.
 
 ## Rebuild the standalone lab
 

@@ -98,12 +98,14 @@ def parse_valor(valor_str: str) -> Tuple[float, str]:
     valor_str = valor_str.strip().replace(',', '.')
     
     # Tenta match com padrão numérico + sufixo + unidade
+    valor_str = re.sub(r"^[0-9.]+V(?=[0-9])", "", valor_str, flags=re.I)
+    valor_str = valor_str.replace("µ", "u").replace("μ", "u")
     m = VALOR_PATTERN.match(valor_str)
     if m:
         num_str, prefix, unit = m.groups()
         try:
             num = float(num_str)
-            mult = UNIDADE_MULT.get(prefix, 1)
+            mult = UNIDADE_MULT.get(prefix, UNIDADE_MULT.get(prefix.lower(), 1))
             base_unit = UNIDADE_BASE.get(unit.upper(), unit.lower() if unit else "")
             return num * mult, base_unit
         except ValueError:
@@ -188,7 +190,7 @@ def agrupar_chars_em_palavras(chars: List[Dict], max_dist_x: float = 5.0, max_di
     return palavras
 
 
-def encontrar_valor_proximo(designador_bbox: List[float], palavras: List[Dict], max_dist: float = 30.0) -> Optional[str]:
+def encontrar_valor_proximo(designador_bbox: List[float], palavras: List[Dict], max_dist: float = 30.0, prefix: str = "") -> Optional[str]:
     """
     Encontra o valor associado a um designador: procura texto próximo (geralmente abaixo ou à direita).
     """
@@ -204,6 +206,13 @@ def encontrar_valor_proximo(designador_bbox: List[float], palavras: List[Dict], 
             # Heurística: valor geralmente está abaixo (y maior) ou à direita (x maior)
             # e não é outro designador
             texto = p['text'].strip()
+            if prefix == "C":
+                # Capacitance may follow the voltage rating on the same label.
+                cap = re.fullmatch(r"(?:[0-9.]+V)?([0-9.]+(?:[pnuµμm]F?|F))", texto, re.I)
+                if not cap:
+                    continue
+                # Prefer annotations in the same column over nearby unrelated parts.
+                dist += abs(px - dx)
             if texto and not DESIGNADOR_PATTERN.match(texto.upper()):
                 candidatos.append((dist, texto))
     
@@ -315,7 +324,7 @@ def detectar_componentes(extract_json: Dict[str, Any]) -> List[Component]:
             bbox_texto = d['bbox']
             
             # Valor
-            valor_str = encontrar_valor_proximo(bbox_texto, palavras) or ""
+            valor_str = encontrar_valor_proximo(bbox_texto, palavras, prefix=d["prefixo"]) or ""
             valor_norm, unidade = parse_valor(valor_str)
             
             # Tipo

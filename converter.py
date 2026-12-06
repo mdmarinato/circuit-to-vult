@@ -10,6 +10,8 @@ import tempfile
 
 import pdfplumber
 
+from vector_rc import read_vector_rc
+
 ROOT = Path(__file__).resolve().parent
 MONOTRON = "ce0d8d050366265ff3b909af76357342763815105aacfebd1146abd0c52020ae"
 SUFFIX = {"": 1, "k": 1e3, "meg": 1e6, "m": 1e-3, "u": 1e-6, "n": 1e-9, "p": 1e-12}
@@ -43,18 +45,23 @@ def analyze(pdf):
             if len(doc.pages) > 20:
                 raise ValueError("Upload a PDF with at most 20 pages.")
             pages = [page.extract_text() or "" for page in doc.pages]
+            drawing = None
+            if len(pages) == 1 and ".netlist" not in pages[0].lower():
+                drawing = read_vector_rc(doc.pages[0])
     except ValueError:
         raise
     except Exception as exc:
         raise ValueError("The PDF is invalid, encrypted, or unreadable.") from exc
     sections = [(number, match) for number, page in enumerate(pages, 1)
                 for match in re.findall(r"^\s*\.netlist\s*$([\s\S]*?)^\s*\.end\s*$", page.lower(), re.M)]
+    if drawing is not None:
+        sections = [(1, drawing)]
     if len(sections) != 1:
         raise ValueError("Unrecognized schematic. Include one RC cell as selectable text between .netlist and .end.")
     parts = {}
     page, section = sections[0]
     control = None
-    evidence = []
+    evidence = ["Page 1 · Vector symbols and wire endpoints traced to IN, OUT and GND."] if drawing else []
     for line in section.strip().splitlines():
         fields = line.split()
         if not fields or fields[0].startswith("*"):

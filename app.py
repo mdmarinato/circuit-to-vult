@@ -9,6 +9,9 @@ from converter import ROOT, analyze
 
 class ConverterHandler(BaseHTTPRequestHandler):
     def do_GET(self):
+        if self.path == "/examples/vector_rc.pdf":
+            self.reply(200, "application/pdf", (ROOT / "examples/vector_rc.pdf").read_bytes(), "vector_rc.pdf")
+            return
         if self.path == "/workbench":
             self.reply(200, "text/html; charset=utf-8", (ROOT / "web/workbench.html").read_bytes())
             return

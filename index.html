@@ -1,0 +1,21 @@
+<!doctype html><html lang="pt-BR"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Circuit to Vult</title><style>
+*{box-sizing:border-box}body{margin:0;background:#edf0e8;color:#202c27;font:17px/1.6 "DM Sans",system-ui,sans-serif}main{max-width:760px;margin:9vh auto;padding:28px}h1{font-size:clamp(40px,8vw,72px);letter-spacing:-.06em;line-height:1;margin:.4em 0}form{background:#fff;padding:28px;border:1px solid #abb5ab;border-radius:12px}input,button{font:inherit;max-width:100%}label,input{display:block;margin-bottom:15px}button{padding:9px 18px;background:#194c39;color:white;border:0;border-radius:6px;cursor:pointer}details{margin-top:24px}pre{background:#fff;padding:12px}a{color:#194c39}
+</style><main><h1>Circuit to Vult</h1><p>Envie o esquema do Monotron Delay de referência ou um PDF com uma célula RC descrita em netlist. Baixe o modelo DSP em Vult a 48 kHz.</p>
+<form><label for="pdf">Esquema eletrônico · PDF até 10 MB</label><input id="pdf" type="file" accept="application/pdf" required><button>Converter para Vult</button><p role="status" id="status"></p><a hidden id="result">Baixar código Vult</a></form>
+<details><summary>Como descrever uma célula RC no PDF</summary><p>Inclua este trecho como texto selecionável. Use in para a entrada, out para a saída e 0 para o terra. Inverta as posições de R e C para um passa-altas.</p><pre>.netlist
+R1 in out 10k
+C1 out 0 100n
+.end</pre></details></main>
+<script>
+const form=document.querySelector('form'), link=document.querySelector('#result'), statusLine=document.querySelector('#status');
+form.onsubmit=async event=>{
+ event.preventDefault();link.hidden=true;if(link.href) URL.revokeObjectURL(link.href);
+ const button=form.querySelector('button');button.disabled=true;statusLine.textContent='Convertendo…';
+ try{const response=await fetch('/convert',{method:'POST',body:document.querySelector('#pdf').files[0]});
+ if(!response.ok)throw Error(await response.text());
+ link.download=response.headers.get('Content-Disposition').split('"')[1];
+ link.href=URL.createObjectURL(await response.blob());link.hidden=false;statusLine.textContent='Modelo gerado.';}
+ catch(error){statusLine.textContent=error.message;}finally{button.disabled=false;}
+};
+</script></html>

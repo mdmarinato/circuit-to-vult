@@ -45,4 +45,4 @@ The reference DSP uses behavioral templates. Agreement with measurements from a 
 
 ## Attribution and use
 
-circuit2vult is independent of Korg. Korg and Monotron are trademarks of their respective owner. The reference schematic is credited to Korg. Use materials for which you have the necessary rights. Conversion grants no third-party intellectual property rights.
+circuit2vult is independent of Korg. Korg and Monotron are trademarks of their respective owner. [Official Korg schematic (PDF)](https://www.korg.com/download/global/monotron_delay_schematic/monotron_DELAY_sch.pdf). Use materials for which you have the necessary rights. Conversion grants no third-party intellectual property rights.

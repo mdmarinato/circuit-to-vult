@@ -4,18 +4,28 @@
 
 ## Release 1.0
 
-The release 1.0 target is a reproducible, offline PDF-to-Vult workflow with documented input conventions. The public release scope is defined by verified fixtures, including original designs and selected portions of published schematics. The browser should surface uncertain graph data and support review before export. The Korg prototype remains POC 00. Hardware capture, PCB photo conversion, native hosts and full models of commercial instruments can proceed independently of 1.0.
+Release 1.0 targets a local PDF-to-Vult workflow with reproducible installation and a published support matrix. The supported scope comes from verified fixtures.
 
-| Milestone | Deliverable | Required evidence |
-| --- | --- | --- |
-| 1. Input and ground truth | POC 03 KiCad vector drawings, then page triage and source references | Golden native pin graphs and values; unsupported pages and open pins produce actionable results. |
-| 2. Raster and manual review | POCs 04 and 05, with a local correction path for ambiguous parts and wire joins | Exact graph agreement on the verified fixtures after any recorded correction; ambiguous negatives cannot produce verified exports. |
-| 3. Reference coverage | Bounded stages for POCs 06 and 07, and sheet links and IC ambiguity for POC 08 | Reviewed graphs with declared scope and source rights. Supported exports pass reproducible SPICE or analytic comparisons. Document unresolved regions and model assumptions. |
-| 4. Release candidate | Offline distribution, published support matrix and signed-off release checks | A clean supported machine installs from local artifacts, imports examples, inspects sources, exports and auditions Vult with external network access blocked. Publish setup, checksums, attribution and known limits. |
+### Verified now
 
-**Current checkpoint.** POCs 00–03 are the regression baseline. POC 04 supports scan triage, proposal generation, review and Vult export in the browser for the reference low-pass and high-pass RC layouts. Both intact scans and the high-pass open-pin control are verified. Next, expand the scan fixtures and evaluate hand-drawn input. [Reviewed RC netlist](#reviewed-rc-netlist)
+- **Vector PDFs and selectable netlists.** Both KiCad RC layouts, series RLC, ideal Sallen-Key, and a two-page ladder netlist have regression coverage. The RLC and Sallen-Key PDFs match all 17 native pin assignments.
+- **Scans in Circuit2DSP.** Both 144 DPI KiCad RC scans support region and anchor selection, local proposals, human review and Vult export. Both exports match their vector references byte for byte. The open-pin control cannot produce a draft. [Scan evidence](#reviewed-rc-netlist)
+- **Monotron POC 00.** The standalone instrument uses behavioral models. The electrical audit verifies one filter branch. [Monotron evidence](#korg-monotron-delay)
 
-Release gates include cleared bundled material, a published support matrix and an offline release candidate. Record fixture provenance, commands and limits with each result.
+The [low-pass checkpoint](https://github.com/mdmarinato/circuit-to-vult/pull/11) passed 56 Python tests and the Chromium suite with the optional raster tools installed.
+
+### Remaining work
+
+| Milestone | Completion evidence |
+| --- | --- |
+| Raster robustness (POC 04) | Run both known RC layouts under controlled reductions in resolution and contrast, and under small rotations. Compare symbols, values, pin assignments and Vult where applicable. Include the open-pin control at each setting. Record incorrect proposals and unresolved fields. Ambiguous or disconnected paths must require correction before export. |
+| Hand-drawn review (POC 05) | Correct ambiguous symbols, values and wire joins in Studio. Compare the corrected graph and export with the reviewed fixture. |
+| Reference stages and mixed signals (POCs 06–08) | Verify bounded Pultec and LA-2A stages, sheet links and IC pin roles. Record source rights, model assumptions and SPICE or analytic comparisons for exported stages. |
+| Release candidate | Install from local artifacts on a clean supported machine and run upload, review, export and audition with network access blocked. Publish checksums, attribution, supported inputs and limits. |
+
+**Next change.** Build the degraded-scan benchmark from the two existing RC baselines and the open-pin control. Change one scan condition at a time before combining conditions.
+
+Hardware capture, PCB photo conversion, native hosts and full commercial-instrument models can proceed independently of 1.0.
 
 ## Verify and rebuild
 
@@ -45,7 +55,7 @@ The lab build regenerates the tracked `monotron.html` using the locked Vult comp
 
 ## Resume development
 
-Use the existing checkout. Review `git status -sb` and recent commits, follow the [setup](README.md#quick-start) and [verification commands](#verify-and-rebuild), and preserve work in progress. Git preserves prior versions. Continue with the first open [1.0 milestone](#release-10). Record the tested commit, fixture, command, results and open assumptions here. Use English for interface copy and project documentation.
+Start with the first open [release milestone](#remaining-work). Follow the [setup](README.md#quick-start) and [verification commands](#verify-and-rebuild). Record the fixture, command, provenance, results and limits here. Use English for project documentation and interface copy.
 
 ## Engineering roadmap
 
@@ -59,7 +69,7 @@ Nine proofs cover the distinct input and modeling risks. Prefer original fixture
 | 01 | Original KiCad vector RC schematics | Verified low-pass and high-pass graphs, including monochrome exports and an open pin. [Fixtures](fixtures/kicad/) |
 | 02 | Original two-page PDF with a selectable ladder netlist | Verified graph, page and line provenance, and byte-identical Vult relative to the original netlist. [PDF](examples/loaded_rc_multipage.pdf) · [Netlist](examples/loaded_rc.cir) |
 | 03 | Original KiCad RLC and Sallen-Key vector drawings | Verified for the documented export settings. All 17 native pin assignments match across both circuits. The joined crossing and reversed feedback are rejected. [POC 03 evidence](#kicad-second-order-vector-pdfs) |
-| 04 | Printed schematic scan or rasterized PDF | Partial. Page triage and pixel review work locally. One manually annotated RC scan matches the native KiCad pins and values and passes Vult generation. The proposal flow covers the reference high-pass and low-pass scans. The Studio can generate and review proposals. Next, expand layout and scan coverage. [PDF intake and scan review](#pdf-intake-and-scan-review) |
+| 04 | Printed schematic scan or rasterized PDF | Verified for the two reference RC scans. Degraded-scan coverage is pending. [PDF intake and scan review](#pdf-intake-and-scan-review) |
 | 05 | Original hand-drawn schematic | Planned. Verify human correction of ambiguous symbols, values and wire joins before export. |
 | 06 | Published Pultec EQP-1A schematic | Planned. Start with the passive EQ section. Document source impedance, load, switch positions and transformer assumptions before extending to other sections. [Pulse Techniques](https://pulsetechniques.com/) |
 | 07 | Published Teletronix LA-2A schematic | Planned. Verify the stage graph, then model the T4 optical element and tube stages with explicit assumptions. Compare gain reduction, attack and recovery against documented model inputs. [Universal Audio](https://www.uaudio.com/) |

@@ -81,6 +81,15 @@ i{color:var(--dim);font-style:normal}b.v{color:var(--c);font-weight:600}
     </div>
     <button id="check-ink" type="button">Check a straight span</button>
     <output id="ink-result" role="status"></output>
+    <form id="proposal-setup" hidden>
+      <button id="proposal-pick" type="button">Mark region and anchors</button>
+      <label>Region start <input id="proposal-start" placeholder="x, y" required></label>
+      <label>Region end <input id="proposal-end" placeholder="x, y" required></label>
+      <label>IN anchor <input id="proposal-in" placeholder="x, y" required></label>
+      <label>OUT anchor <input id="proposal-out" placeholder="x, y" required></label>
+      <label>Ground anchor <input id="proposal-ground" placeholder="x, y" required></label>
+      <button id="proposal-generate">Generate proposals</button>
+    </form>
     <label>Proposal report <input id="proposal-file" type="file" accept=".json,application/json"></label>
     <ul id="proposal-evidence"></ul>
     <label id="proposal-confirm-label" hidden><input id="proposal-confirm" type="checkbox"> I checked the components and wire routes</label>
@@ -365,6 +374,7 @@ function resetInkCheck(message=''){
   $('#ink-result').textContent=message;
 }
 $('#check-ink').onclick=()=>{
+  proposalPick=-1;
   if(!reviewImage.naturalWidth)return;
   resetInkCheck('Select both ends of a horizontal or vertical span.');
   checkingInk=true;
@@ -400,12 +410,14 @@ function longestInkGap(image,start,end,horizontal){
   return longest;
 }
 reviewImage.onclick=event=>{
-  if(!checkingInk)return;
-  const rect=reviewImage.getBoundingClientRect(),width=reviewImage.naturalWidth,height=reviewImage.naturalHeight;
+  if(!checkingInk&&proposalPick<0)return;
+  const rect=reviewImage.getBoundingClientRect();
+  const [width,height]=proposalPick>=0?proposalSource.size:[reviewImage.naturalWidth,reviewImage.naturalHeight];
   const point={
     x:Math.max(0,Math.min(width-1,Math.floor((event.clientX-rect.left)*width/rect.width))),
     y:Math.max(0,Math.min(height-1,Math.floor((event.clientY-rect.top)*height/rect.height)))
   };
+  if(proposalPick>=0){pickProposalPoint(point);return;}
   if(!inkStart){
     inkStart=point;
     markInk('circle',{cx:point.x,cy:point.y,r:3,fill:'#0074d9'});
@@ -424,12 +436,18 @@ reviewImage.onclick=event=>{
   markInk('line',{x1:start.x,y1:start.y,x2:point.x,y2:point.y,
     stroke:gap?'#b95211':'#0074d9','stroke-width':2,'stroke-dasharray':'4 3'});
 };
-let proposalSource, proposalDraft, proposalVersion=0;
+let proposalSource, proposalDraft, proposalVersion=0, proposalPick=-1;
+const proposalSetup=$('#proposal-setup'), proposalGenerate=$('#proposal-generate');
+const setupFields=['start','end','in','out','ground'].map(name=>$('#proposal-'+name));
+const setupPrompts=['Select the first corner of the symbol region.',
+  'Select the opposite corner of the symbol region.', 'Select the IN anchor.',
+  'Select the OUT anchor.', 'Select the ground anchor.'];
 const proposalInput=$('#proposal-file'), proposalOverlay=$('#proposal-overlay');
 const proposalConfirm=$('#proposal-confirm'), proposalExport=$('#proposal-export');
 function clearProposal(){
   proposalVersion++;
   proposalDraft=undefined;
+  proposalGenerate.disabled=false;
   proposalOverlay.replaceChildren();
   $('#proposal-evidence').replaceChildren();
   proposalConfirm.checked=false;
@@ -446,7 +464,16 @@ proposalInput.onchange=async event=>{
   const version=proposalVersion;
   try{
     const report=JSON.parse(await file.text());
-    if(version!==proposalVersion)return;
+    if(version===proposalVersion)renderProposal(report);
+  }catch(error){
+    if(version===proposalVersion)showProposalError(error);
+  }
+};
+function showProposalError(error){
+  clearProposal();
+  $('#proposal-message').textContent=error.message;
+}
+function renderProposal(report){
     if(report.pdf_sha256!==proposalSource.digest)throw Error('The report belongs to a different PDF.');
     const size=report.image_size;
     if(!Array.isArray(size)||size.length!==2||!size.every(n=>Number.isInteger(n)&&n>0&&n<=2400))
@@ -482,11 +509,54 @@ proposalInput.onchange=async event=>{
     $('#proposal-confirm-label').hidden=!proposalDraft;
     proposalExport.hidden=!proposalDraft;
     $('#proposal-message').textContent=proposalDraft?'Review the highlighted routes before exporting.':'The report has unresolved proposals.';
+}
+$('#proposal-pick').onclick=()=>{
+  if(!reviewImage.naturalWidth)return;
+  clearProposal();
+  resetInkCheck();
+  proposalPick=0;
+  reviewImage.style.cursor='crosshair';
+  reviewOverlay.setAttribute('viewBox','0 0 '+proposalSource.size.join(' '));
+  $('#proposal-message').textContent=setupPrompts[0];
+};
+function pickProposalPoint(point){
+  setupFields[proposalPick++].value=point.x+', '+point.y;
+  markInk('circle',{cx:point.x,cy:point.y,r:4,fill:'#0074d9'});
+  if(proposalPick===setupFields.length){
+    proposalPick=-1;
+    reviewImage.style.cursor='';
+    $('#proposal-message').textContent='Check the coordinates and generate the proposals.';
+  }else $('#proposal-message').textContent=setupPrompts[proposalPick];
+}
+proposalSetup.onsubmit=async event=>{
+  event.preventDefault();
+  if(!proposalSource)return;
+  proposalPick=-1;
+  resetInkCheck();
+  clearProposal();
+  const version=proposalVersion;
+  try{
+    const [first,last,input,output,ground]=setupFields.map(field=>{
+      const match=field.value.trim().match(/^(\d+)\s*,\s*(\d+)$/);
+      if(!match)throw Error('Enter each point as x, y in preview pixels.');
+      return match.slice(1).map(Number);
+    });
+    const annotation={pdf_sha256:proposalSource.digest,
+      symbol_region:[Math.min(first[0],last[0]),Math.min(first[1],last[1]),
+        Math.max(first[0],last[0]),Math.max(first[1],last[1])],
+      net_anchors:{in:input,out:output,0:ground}};
+    proposalGenerate.disabled=true;
+    $('#proposal-message').textContent='Generating proposals…';
+    const response=await fetch('/raster-proposal',{method:'POST',body:proposalSource.file,headers:{
+      'Content-Type':'application/pdf','X-Raster-Review':encodeURIComponent(JSON.stringify(annotation))
+    }});
+    if(!response.ok)throw Error(await response.text());
+    const report=await response.json();
+    if(version===proposalVersion)renderProposal(report);
   }catch(error){
-    if(version===proposalVersion){
-      clearProposal();
-      $('#proposal-message').textContent=error.message;
-    }
+    if(version===proposalVersion)showProposalError(error);
+  }finally{
+    if(version===proposalVersion)proposalGenerate.disabled=false;
   }
 };
 proposalConfirm.onchange=()=>{proposalExport.disabled=!proposalConfirm.checked;};
@@ -521,8 +591,11 @@ proposalExport.onclick=async()=>{
 function showPdfIntake(pages=[],review,file){
   clearProposal();
   proposalInput.value='';
+  proposalPick=-1;
+  proposalSetup.reset();
+  proposalSetup.hidden=!review?.image_size;
   proposalConfirm.disabled=false;
-  proposalSource=review?.pdf_sha256?{digest:review.pdf_sha256,file}:undefined;
+  proposalSource=review?.pdf_sha256?{digest:review.pdf_sha256,size:review.image_size,file}:undefined;
   $('#pdf-intake').hidden=!pages.length;
   $('#pdf-pages').replaceChildren(...pages.map(page=>{
     const item=document.createElement('li');

@@ -13,7 +13,7 @@ sys.path.insert(0, str(ROOT))
 from converter import analyze
 
 
-def build(compiler):
+def build(compiler, output=ROOT / "monotron.html"):
     schematic = ROOT / "examples/monotron_DELAY_sch.pdf"
     pdf = schematic.read_bytes()
     result = analyze(schematic)
@@ -39,10 +39,12 @@ def build(compiler):
         "JS_HASH": sha256(kernel.encode()).hexdigest(),
     }.items():
         page = page.replace(f"@@{token}@@", value)
-    (ROOT / "monotron.html").write_text(page)
+    output.write_text(page, encoding="utf-8")
 
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--compiler", default="vultc")
-    build(parser.parse_args().compiler)
+    parser.add_argument("--output", type=Path, default=ROOT / "monotron.html")
+    args = parser.parse_args()
+    build(args.compiler, args.output)

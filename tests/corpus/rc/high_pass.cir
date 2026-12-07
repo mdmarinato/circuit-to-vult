@@ -1,0 +1,6 @@
+Independent RC high-pass reference
+Vin in 0 DC 0 AC 1
+Cseries in out 22n
+Rshunt out 0 47k
+.ac dec 12 20 20000
+.end

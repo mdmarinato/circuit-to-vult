@@ -1,0 +1,8 @@
+Independent loaded potentiometer reference
+Vin in 0 DC 0 AC 1
+Rbottom out 0 2.5k
+Rtop in out 7.5k
+Cload out 0 100n
+Rload out 0 22k
+.ac dec 12 20 20000
+.end

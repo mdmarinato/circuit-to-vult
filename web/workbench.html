@@ -2,14 +2,35 @@
 <title>Converter · circuit2vult</title>
 <style>
 [hidden]{display:none!important}*{box-sizing:border-box}body{margin:0;background:#eff1eb;color:#21342c;font:16px/1.6 "DM Sans",system-ui,sans-serif}main{max-width:760px;margin:5vh auto;padding:24px}h1{font-size:3rem;letter-spacing:-.05em;margin:.3em 0}h2{font-size:1.3rem}section,form{padding:24px;background:white;border:1px solid #bcc8bd;border-radius:12px;margin:1rem 0}a{color:#225e48}button{background:#204e3d;color:white;padding:9px 16px;border:0;border-radius:5px;font:inherit;cursor:pointer}input{max-width:100%;font:inherit}label{display:block;margin-bottom:.75rem}pre{overflow:auto;max-height:20rem;background:#eff3ed;padding:12px}summary{cursor:pointer}output{display:block}
+#schematic{margin:1rem 0}#drawing{position:relative;border:1px solid #bcc8bd;background:white}#drawing img{display:block;width:100%}.source-mark{position:absolute;pointer-events:none;border:2px solid #225e48;background:#4f9e7033}.source-pin{position:absolute;width:.65rem;height:.65rem;transform:translate(-50%,-50%);pointer-events:none;background:#923b13;border-radius:50%}#component-detail{margin:.5rem 0}
+#correction{padding:12px;margin-top:12px;background:#f4f6f0}#correction input{width:100%;max-width:18rem}#correction-status:empty{display:none}.source-pin{width:1rem;height:1rem;color:white;font:bold .68rem/1rem system-ui;text-align:center}
 </style><main><nav><a href="/">circuit2vult</a> / Converter</nav><h1>Circuit converter</h1>
-<p>Upload the reference schematic or a single RC filter as a vector drawing or text netlist. Inspect the mapping before playing the model.</p>
+<p>Upload the reference schematic or a supported RC drawing or single-cell text netlist. Inspect the mapping before playing the model.</p>
 <form><label>Schematic PDF · up to 10 MB <input required type="file" accept="application/pdf"></label><button>Generate model</button>
-<details><summary>Supported RC input</summary><p>For a vector drawing, use one IEC rectangular resistor, one parallel-plate capacitor, straight horizontal or vertical wires and selectable labels IN, OUT and GND. Place each value beside its designator. <a href="/examples/vector_rc.pdf">Download a working drawing</a>.</p><p>Include one resistor and one capacitor on the same page. Use VR1 for a two-terminal variable resistor. Its value sets the maximum resistance. Swap the components for a high-pass filter.</p><pre>.netlist
+<details><summary>Supported RC input</summary><p>For a vector drawing, use IEC rectangular resistors, parallel-plate capacitors, horizontal or vertical wires and selectable labels IN, OUT and GND. Label internal nets with names such as NET_MID. Place each value beside its designator. <a href="/examples/vector_rc.pdf">Download a working drawing</a>.</p><p>For a text netlist, include one resistor and one capacitor. Use VR1 for a two-terminal variable resistor. Its value sets the maximum resistance. Swap the components for a high-pass filter.</p><pre>.netlist
 VR1 in out 10k
 C1 out 0 100n
 .end</pre></details></form><output id="status" role="status"></output>
 <section id="result" hidden><h2 id="title"></h2><h3>Extraction evidence</h3><ul id="evidence"></ul>
+<div id="schematic" hidden>
+  <label>Inspect component <select id="component"></select></label>
+  <p id="component-detail" aria-live="polite"></p>
+  <details id="solver-coverage" hidden>
+    <summary>Solver contribution</summary>
+    <pre id="solver-operations"></pre>
+    <a id="coverage-download" download="coverage.json">Download model coverage</a>
+  </details>
+  <div id="drawing"><img id="schematic-image" alt="Uploaded schematic page"><div id="source-marks" aria-hidden="true"></div></div>
+  <form id="correction" hidden>
+    <label>Value in <span id="correction-unit"></span> <input id="correction-value" type="number" step="any" required></label>
+    <label>Terminal 1 net <input id="correction-pin1" type="text" maxlength="64" required></label>
+    <label>Terminal 2 net <input id="correction-pin2" type="text" maxlength="64" required></label>
+    <button>Apply correction</button>
+    <a id="correction-download" download="circuit-corrections.json" hidden>Download corrections</a>
+    <output id="correction-status" role="status"></output>
+  </form>
+  <label id="correction-import" hidden>Load saved corrections <input id="correction-file" type="file" accept="application/json,.json"></label>
+</div>
 <details><summary>Input PDF fingerprint (SHA-256)</summary><pre id="hash"></pre></details>
 <details><summary>Generated Vult</summary><pre id="source"></pre></details><a id="download">Download Vult</a>
 <div id="preview"><h3>Audition</h3><p>A quiet sawtooth test signal feeds the compiled filter.</p><label id="parameter" hidden><span></span> <input type="range" min="1" max="100" value="100"> <output></output></label><button id="play">Play test signal</button></div>
@@ -17,7 +38,7 @@ C1 out 0 100n
 <script>
 const el=id=>document.getElementById(id);
 const form=document.querySelector('form'), slider=el('parameter').querySelector('input');
-let audio, engine, sourceURL;
+let audio, engine, sourceURL, coverageURL, correctionURL, activeModel, originalGraph;
 async function stop(){
   if(audio){const current=audio;audio=null;await current.close();}
   el('play').textContent='Play test signal';
@@ -44,18 +65,153 @@ async function loadKernel(code){
   try{await new Promise((resolve,reject)=>{script.onload=resolve;script.onerror=()=>reject(Error('Could not load audio model.'));document.head.append(script);});return window.rcEngine;}
   finally{script.remove();URL.revokeObjectURL(url);}
 }
+function showSchematic(data, selected){
+  const select=el('component'), marks=el('source-marks'), image=el('schematic-image');
+  const preview=data.schematic_preview, locations=data.component_locations;
+  const parts=(data.circuit?.components ?? []).filter(part=>locations?.[part.designator]);
+  el('schematic').hidden=!preview || !parts.length;
+  if(coverageURL){URL.revokeObjectURL(coverageURL);coverageURL=null;}
+  el('solver-coverage').hidden=!data.coverage;
+  el('coverage-download').removeAttribute('href');
+  if(data.coverage){
+    coverageURL=URL.createObjectURL(new Blob([JSON.stringify(data.coverage,null,2)+'\n'],{type:'application/json'}));
+    el('coverage-download').href=coverageURL;
+  }
+  select.replaceChildren();
+  marks.replaceChildren();
+  select.onchange=null;
+  if(el('schematic').hidden){image.removeAttribute('src');return;}
+
+  const [left, top, right, bottom]=preview.bbox;
+  const leftAt=x=>100*(x-left)/(right-left)+'%';
+  const topAt=y=>100*(y-top)/(bottom-top)+'%';
+  image.src='data:image/png;base64,'+preview.png_base64;
+  for(const part of parts){
+    const option=document.createElement('option');
+    option.value=part.designator;
+    option.textContent=part.designator;
+    select.append(option);
+  }
+
+  if(parts.some(part=>part.designator===selected)) select.value=selected;
+  el('correction').hidden=data.circuit.components.some(part=>part.adjustable);
+  el('correction-import').hidden=el('correction').hidden;
+  select.onchange=()=>{
+    const part=parts.find(item=>item.designator===select.value);
+    const location=locations[part.designator];
+    const operations=data.coverage?.components[part.designator];
+    el('solver-operations').textContent=operations ? JSON.stringify(operations,null,2) : '';
+    const original=originalGraph.components.find(item=>item.designator===part.designator);
+    const describe=item=>Number(item.value_si.toPrecision(8))+' '+item.unit+' · Nets '+item.terminals.join(' and ');
+    const corrected=part.value_si!==original.value_si || part.terminals.some((net,index)=>net!==original.terminals[index]);
+    el('component-detail').textContent=part.designator+' · Page '+location.page+' · PDF: '+describe(original)+
+      (corrected ? ' · Corrected: '+describe(part) : '');
+    el('correction-unit').textContent=part.unit;
+    el('correction-value').value=part.value_si;
+    el('correction-pin1').value=part.terminals[0];
+    el('correction-pin2').value=part.terminals[1];
+    marks.replaceChildren();
+    for(const [x,y,x1,y1] of [location.designator_bbox,location.value_bbox]){
+      const mark=document.createElement('span');mark.className='source-mark';
+      Object.assign(mark.style,{
+        left:leftAt(x),top:topAt(y),
+        width:100*(x1-x)/(right-left)+'%',height:100*(y1-y)/(bottom-top)+'%'
+      });
+      marks.append(mark);
+    }
+    for(const [index,[x,y]] of location.terminals.entries()){
+      const pin=document.createElement('span');pin.className='source-pin';pin.textContent=index+1;
+      Object.assign(pin.style,{left:leftAt(x),top:topAt(y)});
+      marks.append(pin);
+    }
+  };
+  select.onchange();
+}
+function setSource(data){
+  if(sourceURL)URL.revokeObjectURL(sourceURL);
+  el('source').textContent=data.source;
+  sourceURL=URL.createObjectURL(new Blob([data.source],{type:'text/plain'}));
+  el('download').href=sourceURL;
+  el('download').download=data.filename;
+}
+el('correction').onsubmit=async event=>{
+  event.preventDefault();
+  const select=el('component'), designator=select.value;
+  const graph=structuredClone(activeModel.circuit);
+  const part=graph.components.find(item=>item.designator===designator);
+  part.value_si=el('correction-value').valueAsNumber;
+  part.terminals=['correction-pin1','correction-pin2'].map(id=>el(id).value.trim().toLowerCase());
+  await recompile(graph, designator);
+};
+el('correction-file').onchange=async event=>{
+  const input=event.currentTarget, file=input.files[0];
+  if(!file)return;
+  try{
+    if(file.size>65536)throw Error('Corrections file exceeds 64 KiB.');
+    const manifest=JSON.parse(await file.text());
+    if(manifest?.schema_version!==1 || !Array.isArray(manifest.corrections))throw Error('Unsupported corrections file.');
+    if(manifest.source_sha256!==activeModel.digest)throw Error('These corrections belong to a different PDF.');
+    const graph=structuredClone(originalGraph), seen=new Set();
+    for(const correction of manifest.corrections){
+      const part=graph.components.find(item=>item.designator===correction?.designator);
+      if(!part || seen.has(part.designator))throw Error('Unknown or duplicate component in corrections.');
+      seen.add(part.designator);
+      part.value_si=correction.value_si;
+      part.terminals=correction.terminals;
+    }
+    await recompile(graph, el('component').value);
+  }catch(error){el('correction-status').textContent=error.message;}
+  finally{input.value='';}
+};
+async function recompile(graph, designator){
+  const select=el('component'), fileInput=el('correction-file');
+  const button=el('correction').querySelector('button');
+  const upload=form.querySelector('button');
+  button.disabled=true;upload.disabled=true;select.disabled=true;fileInput.disabled=true;
+  el('correction-status').textContent='Recompiling…';
+  try{
+    const response=await fetch('/recompile',{
+      method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(graph)
+    });
+    if(!response.ok)throw Error(await response.text());
+    const compiled=await response.json();
+    const correctedEngine=await loadKernel(compiled.kernel);
+    await stop();
+    engine=correctedEngine;
+    activeModel={...activeModel,...compiled};
+    setSource(activeModel);
+    showSchematic(activeModel, designator);
+    const corrections=graph.components
+      .filter((item,index)=>item.value_si!==originalGraph.components[index].value_si ||
+        item.terminals.some((net,pin)=>net!==originalGraph.components[index].terminals[pin]))
+      .map(({designator,value_si,terminals})=>({designator,value_si,terminals}));
+    if(correctionURL)URL.revokeObjectURL(correctionURL);
+    const manifest={schema_version:1,source_sha256:activeModel.digest,corrections};
+    correctionURL=URL.createObjectURL(new Blob([JSON.stringify(manifest,null,2)+'\n'],{type:'application/json'}));
+    el('correction-download').href=correctionURL;
+    el('correction-download').hidden=!corrections.length;
+    el('correction-status').textContent='Correction applied to the Vult model.';
+  }catch(error){el('correction-status').textContent=error.message;}
+  finally{button.disabled=false;upload.disabled=false;select.disabled=false;fileInput.disabled=false;}
+}
 form.onsubmit=async event=>{
   event.preventDefault();form.querySelector('button').disabled=true;el('result').hidden=true;
-  await stop();if(sourceURL)URL.revokeObjectURL(sourceURL);el('status').textContent='Reading schematic…';
+  await stop();
+  if(correctionURL){URL.revokeObjectURL(correctionURL);correctionURL=null;}
+  el('correction-download').hidden=true;
+  el('correction-status').textContent='';
+  el('status').textContent='Reading schematic…';
   try{
     const response=await fetch('/analyze',{method:'POST',body:form.querySelector('input').files[0]});
     if(!response.ok)throw Error(await response.text());
     const data=await response.json(), reference=data.kind==='reference';
-    el('title').textContent=reference?'Reference circuit':data.kind.replace('_','-')+' RC filter';
-    el('hash').textContent=data.digest;el('source').textContent=data.source;
+    el('title').textContent=reference ? 'Reference circuit' : data.kind === 'rc_network' ? 'RC network' : data.kind.replace('_','-')+' RC filter';
+    activeModel=data;
+    originalGraph=data.circuit;
+    showSchematic(data);
+    el('hash').textContent=data.digest;
     el('evidence').replaceChildren(...data.evidence.map(text=>{const li=document.createElement('li');li.textContent=text;return li;}));
-    sourceURL=URL.createObjectURL(new Blob([data.source],{type:'text/plain'}));
-    el('download').href=sourceURL;el('download').download=data.filename;
+    setSource(data);
     el('reference').hidden=!reference;el('preview').hidden=reference;
     if(!reference){
       engine=await loadKernel(data.kernel);slider.value=100;slider.oninput();

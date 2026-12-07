@@ -1,0 +1,58 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "circuit2vult RC circuit v1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema_version", "ports", "components"],
+  "properties": {
+    "schema_version": {"const": 1},
+    "ports": {"const": {"input": "in", "output": "out", "ground": "0"}},
+    "components": {
+      "type": "array",
+      "minItems": 2,
+      "maxItems": 2,
+      "items": false,
+      "prefixItems": [
+        {
+          "$ref": "#/$defs/component",
+          "properties": {
+            "kind": {"const": "r"},
+            "unit": {"const": "ohms"}
+          },
+          "oneOf": [
+            {"properties": {"designator": {"pattern": "^R[0-9]+$"}, "adjustable": {"const": false}}},
+            {"properties": {"designator": {"pattern": "^VR[0-9]+$"}, "adjustable": {"const": true}}}
+          ]
+        },
+        {
+          "$ref": "#/$defs/component",
+          "properties": {
+            "designator": {"pattern": "^C[0-9]+$"},
+            "kind": {"const": "c"},
+            "unit": {"const": "F"},
+            "adjustable": {"const": false}
+          }
+        }
+      ],
+      "oneOf": [
+        {"prefixItems": [{"properties": {"terminals": {"const": ["in", "out"]}}}, {"properties": {"terminals": {"const": ["0", "out"]}}}]},
+        {"prefixItems": [{"properties": {"terminals": {"const": ["0", "out"]}}}, {"properties": {"terminals": {"const": ["in", "out"]}}}]}
+      ]
+    }
+  },
+  "$defs": {
+    "component": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["designator", "kind", "terminals", "value_si", "unit", "adjustable"],
+      "properties": {
+        "designator": {"type": "string"},
+        "kind": {"enum": ["r", "c"]},
+        "terminals": {"type": "array"},
+        "value_si": {"type": "number", "exclusiveMinimum": 0},
+        "unit": {"enum": ["ohms", "F"]},
+        "adjustable": {"type": "boolean"}
+      }
+    }
+  }
+}

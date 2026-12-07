@@ -1,0 +1,9 @@
+{
+  "schema_version": 1,
+  "ports": {"input": "in", "output": "out", "ground": "0"},
+  "components": [
+    {"designator": "VR1", "kind": "pot", "terminals": ["0", "out", "in"], "value_si": 10000, "unit": "ohms", "position": 0.25},
+    {"designator": "C1", "kind": "c", "terminals": ["0", "out"], "value_si": 1e-7, "unit": "F", "adjustable": false},
+    {"designator": "R1", "kind": "r", "terminals": ["0", "out"], "value_si": 22000, "unit": "ohms", "adjustable": false}
+  ]
+}

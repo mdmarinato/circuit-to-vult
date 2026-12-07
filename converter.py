@@ -1,4 +1,6 @@
 """Convert the reference schematic or an RC cell specified in a PDF."""
+from base64 import b64encode
+from io import BytesIO
 import json
 import hashlib
 import math
@@ -10,11 +12,12 @@ import tempfile
 
 import pdfplumber
 
+from circuit2vult.vultgen.rc_network import generate_rc_network
+from rc_netlist import circuit_graph, parse_rc, read_components
 from vector_rc import read_vector_rc
 
 ROOT = Path(__file__).resolve().parent
 MONOTRON = "ce0d8d050366265ff3b909af76357342763815105aacfebd1146abd0c52020ae"
-SUFFIX = {"": 1, "k": 1e3, "meg": 1e6, "m": 1e-3, "u": 1e-6, "n": 1e-9, "p": 1e-12}
 
 
 def convert(pdf):
@@ -22,7 +25,7 @@ def convert(pdf):
     return result["filename"], result["source"]
 
 
-def analyze(pdf):
+def analyze(pdf, *, include_preview=False):
     digest = hashlib.sha256(pdf.read_bytes()).hexdigest()
     if digest == MONOTRON:
         with tempfile.TemporaryDirectory() as work:
@@ -46,57 +49,64 @@ def analyze(pdf):
                 raise ValueError("Upload a PDF with at most 20 pages.")
             pages = [page.extract_text() or "" for page in doc.pages]
             drawing = None
+            locations = {}
+            preview = {}
             if len(pages) == 1 and ".netlist" not in pages[0].lower():
-                drawing = read_vector_rc(doc.pages[0])
+                page = doc.pages[0]
+                drawing = read_vector_rc(page, locations=locations)
+                preview["component_locations"] = locations
+                if include_preview:
+                    rendered = BytesIO()
+                    width = max(1, round(1200 * page.width / max(page.width, page.height)))
+                    page.to_image(width=width).save(rendered, format="PNG")
+                    preview["schematic_preview"] = {
+                        "bbox": list(page.bbox),
+                        "png_base64": b64encode(rendered.getvalue()).decode("ascii"),
+                    }
     except ValueError:
         raise
     except Exception as exc:
         raise ValueError("The PDF is invalid, encrypted, or unreadable.") from exc
+    if drawing is not None and len(drawing.splitlines()) > 2:
+        parts = sorted(read_components(drawing), key=lambda part: part.designator)
+        graph = circuit_graph(parts)
+        coverage = {}
+        source = generate_rc_network(graph, coverage=coverage)
+        evidence = [
+            f"Page 1 · {part.designator} between {' and '.join(part.terminals)} "
+            f"({part.value_si:g} {part.unit})."
+            for part in parts
+        ]
+        return dict(kind="rc_network", filename="rc_network.vult", digest=digest,
+                    evidence=evidence, control=None, source=source, circuit=graph,
+                    coverage=coverage, **preview)
+
     sections = [(number, match) for number, page in enumerate(pages, 1)
                 for match in re.findall(r"^\s*\.netlist\s*$([\s\S]*?)^\s*\.end\s*$", page.lower(), re.M)]
     if drawing is not None:
         sections = [(1, drawing)]
     if len(sections) != 1:
         raise ValueError("Unrecognized schematic. Include one RC cell as selectable text between .netlist and .end.")
-    parts = {}
     page, section = sections[0]
-    control = None
+    circuit = parse_rc(section)
+    r, c = circuit.resistor.value_si, circuit.capacitor.value_si
+    kind = circuit.kind
+    sign = "+" if kind == "low_pass" else "-"
+    control = circuit.resistor.designator if circuit.resistor.adjustable else None
     evidence = ["Page 1 · Vector symbols and wire endpoints traced to IN, OUT and GND."] if drawing else []
-    for line in section.strip().splitlines():
-        fields = line.split()
-        if not fields or fields[0].startswith("*"):
-            continue
-        if len(fields) != 4:
-            raise ValueError("Invalid netlist line.")
-        name, a, b, raw = fields
-        value = re.fullmatch(r"(\d+(?:\.\d*)?|\.\d+)(meg|[kmunp]?)", raw)
-        variable = re.fullmatch(r"vr[0-9]+", name) is not None
-        key = "r" if variable else name[0]
-        if not re.fullmatch(r"(?:vr|r|c)[0-9]+", name) or key in parts or not value:
-            raise ValueError("Use one resistor and one capacitor with positive values.")
-        magnitude = float(value[1]) * SUFFIX[value[2]]
-        if not math.isfinite(magnitude) or magnitude <= 0:
-            raise ValueError("Component values must be finite and positive.")
-        parts[key] = ({a, b}, magnitude)
-        evidence.append(f"Page {page} · {line.strip().upper()} → {key.upper()} between {a} and {b} ({magnitude:g} {'ohms' if key == 'r' else 'F'}).")
-        if variable:
-            control = name.upper()
-    if set(parts) != {"r", "c"}:
-        raise ValueError("The netlist requires both a resistor and a capacitor.")
-    (rnodes, r), (cnodes, c) = parts["r"], parts["c"]
-    series, shunt = {"in", "out"}, {"out", "0"}
-    if (rnodes, cnodes) == (series, shunt):
-        kind, sign = "low_pass", "+"
-    elif (cnodes, rnodes) == (series, shunt):
-        kind, sign = "high_pass", "-"
-    else:
-        raise ValueError("Unsupported topology. Use nodes in, out and 0.")
+    for part in (circuit.resistor, circuit.capacitor):
+        a, b = part.terminals
+        evidence.append(
+            f"Page {page} · {part.source_text} → {part.kind.upper()} "
+            f"between {a} and {b} ({part.value_si:g} {part.unit})."
+        )
+    time_constant = r * c
     k = 2 * 48000 * r * c
-    if not math.isfinite(k) or k <= 0:
+    if not math.isfinite(k) or k <= 0 or time_constant <= 0:
         raise ValueError("The RC time constant is out of range.")
     gain = (1 if sign == "+" else k) / (1 + k)
     pole = (k - 1) / (k + 1)
-    evidence.append(f"{kind.replace('_', '-')}: R × C = {r*c:.6g} s; nominal cutoff {1/(2*math.pi*r*c):.3g} Hz.")
+    evidence.append(f"{kind.replace('_', '-')}: R × C = {time_constant:.6g} s; nominal cutoff {(1 / (2 * math.pi)) / time_constant:.3g} Hz.")
     if control:
         coefficients = f"""val k = {k:.16e} * setting;
   val gain = {'1.0' if sign == '+' else 'k'} / (1.0 + k);
@@ -119,4 +129,4 @@ fun noteOff(note:int, channel:int) {{}}
 fun controlChange(control:int, value:int, channel:int) {{}}
 """
     return dict(kind=kind, filename=f"{kind}.vult", digest=digest, evidence=evidence,
-                control=control, source=source)
+                control=control, source=source, circuit=circuit.graph(), **preview)

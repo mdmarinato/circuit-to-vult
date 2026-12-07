@@ -1,0 +1,6 @@
+Independent RC low-pass reference
+Vin in 0 DC 0 AC 1
+Rseries in out 10k
+Cshunt out 0 100n
+.ac dec 12 20 20000
+.end

@@ -1,0 +1,11 @@
+{
+  "schema_version": 1,
+  "ports": {"input": "in", "output": "out", "ground": "0"},
+  "components": [
+    {"designator": "R1", "kind": "r", "terminals": ["in", "mid"], "value_si": 1000, "unit": "ohms", "adjustable": false},
+    {"designator": "C1", "kind": "c", "terminals": ["0", "mid"], "value_si": 1e-7, "unit": "F", "adjustable": false},
+    {"designator": "R2", "kind": "r", "terminals": ["mid", "out"], "value_si": 4700, "unit": "ohms", "adjustable": false},
+    {"designator": "C2", "kind": "c", "terminals": ["0", "out"], "value_si": 4.7e-8, "unit": "F", "adjustable": false},
+    {"designator": "R3", "kind": "r", "terminals": ["0", "out"], "value_si": 10000, "unit": "ohms", "adjustable": false}
+  ]
+}

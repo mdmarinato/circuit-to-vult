@@ -8,6 +8,7 @@ import json
 from pathlib import Path
 import subprocess
 from tempfile import TemporaryDirectory
+from xml.etree import ElementTree
 
 from jsonschema import Draft202012Validator
 import numpy as np
@@ -114,7 +115,7 @@ def frequency_response(samples, frequencies, sample_rate=SAMPLE_RATE):
     return np.exp(-1j * np.outer(omega, np.arange(IMPULSE_LENGTH))) @ samples
 
 
-def verify(ngspice, work):
+def verify(ngspice, work, kicad_xml=None):
     corpus = ROOT / "tests/corpus/rc"
     schema = json.loads((ROOT / "docs/schema/rc-circuit-v1.json").read_text())
     Draft202012Validator.check_schema(schema)
@@ -139,7 +140,7 @@ def verify(ngspice, work):
         measured = frequency_response(compiled_impulse(model["source"], output), frequencies)
         results[kind] = response_errors(kind, measured, reference)
 
-    results.update(verify_loaded_cascade(ngspice, corpus, work))
+    results.update(verify_loaded_cascade(ngspice, corpus, work, kicad_xml))
     deck = (corpus / "loaded_cascade.cir").read_text(encoding="utf-8")
     output = work / "spice_import"
     output.mkdir()
@@ -205,7 +206,15 @@ def response_errors(name, measured, reference):
     }
 
 
-def verify_loaded_cascade(ngspice, corpus, work):
+def numbered_pins(xml):
+    return {
+        f"{node.get('ref')}.{node.get('pin')}": net.get("name")
+        for net in ElementTree.fromstring(xml).findall("nets/net")
+        for node in net.findall("node")
+    }
+
+
+def verify_loaded_cascade(ngspice, corpus, work, kicad_xml=None):
     output = work / "loaded_cascade"
     pdf = corpus / "loaded_cascade.pdf"
     export(pdf, output)
@@ -217,6 +226,13 @@ def verify_loaded_cascade(ngspice, corpus, work):
     base = json.loads((output / "circuit.json").read_text(encoding="utf-8"))
     expected = json.loads((corpus / "loaded_cascade.json").read_text(encoding="utf-8"))
     verify_graph("loaded_cascade", base, expected)
+    committed_xml = (corpus / "loaded_cascade.xml").read_text(encoding="utf-8")
+    reference_xml = kicad_xml if kicad_xml is not None else committed_xml
+    reference_graph = import_kicad_rc(reference_xml)
+    verify_graph("loaded_cascade PDF vs KiCad", base, reference_graph)
+    pin_map = numbered_pins(reference_xml)
+    if pin_map != numbered_pins(committed_xml):
+        raise ValueError("Fresh KiCad pin assignments differ from the versioned export")
     deck = (corpus / "loaded_cascade.cir").read_text(encoding="utf-8")
     cases = {
         "loaded_cascade": (base, deck),
@@ -273,6 +289,15 @@ def verify_loaded_cascade(ngspice, corpus, work):
     results["cascade_c1_changed"]["gain_delta_near_1khz_db"] = gain_delta
 
     designators = {part["designator"] for part in base["components"]}
+    results["loaded_cascade"]["topology"] = {
+        "pdf_sha256": provenance["pdf_sha256"],
+        "schematic_sha256": sha256((corpus / "loaded_cascade.kicad_sch").read_bytes()).hexdigest(),
+        "reference": "fresh_kicad_export" if kicad_xml is not None else "versioned_kicad_export",
+        "kicad_pin_to_net": pin_map,
+        "pdf_terminal_identity": "unordered_passive_pairs",
+        "matched_components": len(designators),
+        "solver_operations": provenance["solver_coverage"]["components"],
+    }
     assert set(provenance["component_locations"]) == designators
     assert set(provenance["solver_coverage"]["components"]) == designators
 
@@ -371,9 +396,11 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--ngspice", default="ngspice", help="ngspice executable")
     parser.add_argument("--report", type=Path, help="Write the comparison results as JSON")
+    parser.add_argument("--kicad-netlist", type=Path, help="Check a fresh XML export of the cascade")
     args = parser.parse_args()
+    kicad_xml = args.kicad_netlist.read_text(encoding="utf-8") if args.kicad_netlist else None
     with TemporaryDirectory() as directory:
-        results = verify(args.ngspice, Path(directory))
+        results = verify(args.ngspice, Path(directory), kicad_xml)
     report = json.dumps({
         "sample_rate_hz": SAMPLE_RATE,
         "analog_sweep_hz": [20, 20_000],

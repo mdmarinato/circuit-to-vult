@@ -77,3 +77,18 @@ Add `--nearby-values` to either spatial audit command. For each reference design
 | Korg annotated crop, native text | 3 | 2 | 3 |
 
 A designator is counted once per metric, including if any occurrence qualifies when OCR repeats it. These are candidate-ranking metrics. Nearby words can belong to adjacent components, so automatic assignment remains pending until symbol geometry and independent value fixtures support a reliable match.
+
+### Paired KiCad and PDF fixture
+
+The loaded cascade has a [KiCad schematic](../tests/corpus/rc/loaded_cascade.kicad_sch), a [vector PDF](../tests/corpus/rc/loaded_cascade.pdf) drawn independently with the same circuit, and an [independent SPICE deck](../tests/corpus/rc/loaded_cascade.cir). The normal verification gate compares the PDF graph against the versioned KiCad XML export before evaluating the compiled response. For a fresh export:
+
+```sh
+kicad-cli sch export netlist --format kicadxml -o /tmp/cascade.xml tests/corpus/rc/loaded_cascade.kicad_sch
+python scripts/verify_rc_spice.py --kicad-netlist /tmp/cascade.xml
+```
+
+The fresh export must match the versioned numbered pin assignments. The PDF comparison checks both nets on each resistor or capacitor as an unordered pair, along with the value and ports. The report ties the PDF and schematic hashes to the KiCad pin map and the solver operations for each component. With KiCad 9.0.2, all five components and four nets matched. The compiled 48 kHz model reached 1.78 mV peak step error and stayed within 0.01 dB and 0.1° over all 37 AC points.
+
+[KiCad Schematic API](https://github.com/circuit-synth/kicad-sch-api) and [SynthSpec](https://github.com/absmach/synth) remain candidates for generating additional fixtures. This fixture uses KiCad CLI for the reference and the existing ngspice runner for electrical checks.
+
+[Noaidi at the reviewed revision](https://github.com/Thorwegian/noaidi-fpga-synth-kicad/tree/5447b36d2cb477dd8188e8ab7c9528481470cb36) uses SKiDL source in `circuit/` and compares its generated netlist with the KiCad PCB. Its PCB, code and netlist strategy are suitable for a later pin-to-pad comparison. The reviewed tree supplies no matching board-level schematic PDF and `.kicad_sch` pair. The FPGA gateware supplies the oscillator and signal-processing behavior, so the board connectivity alone cannot serve as a reference for synthesized audio.

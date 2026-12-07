@@ -70,3 +70,15 @@ class KiCadFixtureTests(TestCase):
     def test_monochrome_export_rejects_open_pin(self):
         with self.assertRaisesRegex(ValueError, "unresolved monochrome KiCad wire or symbol"):
             analyze(ROOT / "fixtures/kicad/high_pass_open_mono.pdf")
+
+    def test_color_exports_without_popups_preserve_pin_graph_and_vult(self):
+        for name in ("rc", "high_pass"):
+            with self.subTest(circuit=name):
+                folder = ROOT / "fixtures/kicad"
+                color = analyze(folder / f"{name}.pdf")
+                plain = analyze(folder / f"{name}_no_popups.pdf")
+                self.assertEqual(plain["source"], color["source"])
+                self.assertEqual(
+                    [(part["id"], part["literal"], part["pins"]) for part in plain["graph"]["components"]],
+                    [(part["id"], part["literal"], part["pins"]) for part in color["graph"]["components"]],
+                )

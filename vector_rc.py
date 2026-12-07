@@ -272,6 +272,18 @@ def trace_vector_rc(page):
         reject("ambiguous resistor shape")
     scale = min(w, h) / 12
     words = vector_words(page, scale)
+    if kicad:
+        # KiCad can place rotated fields on one baseline, yielding a joined word.
+        separated = []
+        for word in words:
+            match = None
+            if not word["upright"]:
+                match = re.fullmatch(r"(\d+(?:\.\d+)?(?:meg|[kmunpM])?)([RC]\d+)", word["text"])
+            if match:
+                separated.extend({**word, "text": field} for field in match.groups())
+            else:
+                separated.append(word)
+        words = separated
     dots = []
     for junction in junctions:
         dw, dh = junction["width"], junction["height"]
@@ -371,28 +383,30 @@ def trace_vector_rc(page):
         wire_ends = {point for line in wire_lines
                      for point in orthogonal_segment((line["x0"], line["top"]), (line["x1"], line["bottom"]))}
     for kind,terminals,unit in [('R',rp,r'(?:ohms?|Ω)?'),('C',cp,r'F?')]:
+        source_terminals = terminals
         if kicad:
-            matches = kicad_components(page, terminals, kind)
-            if len(matches) != 1:
-                reject("missing or ambiguous KiCad component properties")
-            name, value, annotation = matches[0]
-            match = re.fullmatch(r'(\d+(?:\.\d+)?)(meg|[kmunpM]?)'+unit, value, re.I)
-            if not match:
-                reject("unsupported KiCad component value")
-            number, suffix = match.groups()
-            suffix = "meg" if suffix == "M" else suffix.lower()
             # Symbol pin stems connect the body terminals to the wire endpoints.
-            external = []
+            source_terminals = []
             for terminal in terminals:
                 contacts = {point for wire in wires if terminal in wire for point in wire
                             if point != terminal and point in wire_ends}
                 if len(contacts) != 1:
                     reject("missing or ambiguous KiCad pin connection")
-                external.append(contacts.pop())
-            origins[name] = {"label": [annotation[k] for k in ("x0", "top", "x1", "bottom")],
-                             "terminals": external}
-            rows.append(" ".join([name, *(terminal_nets[p] for p in terminals), number + suffix]))
-            continue
+                source_terminals.append(contacts.pop())
+            matches = kicad_components(page, terminals, kind)
+            if len(matches) > 1:
+                reject("ambiguous KiCad component properties")
+            if matches:
+                name, value, annotation = matches[0]
+                match = re.fullmatch(r'(\d+(?:\.\d+)?)(meg|[kmunpM]?)'+unit, value, re.I)
+                if not match:
+                    reject("unsupported KiCad component value")
+                number, suffix = match.groups()
+                suffix = "meg" if suffix == "M" else suffix.lower()
+                origins[name] = {"label": [annotation[k] for k in ("x0", "top", "x1", "bottom")],
+                                 "terminals": source_terminals}
+                rows.append(" ".join([name, *(terminal_nets[p] for p in terminals), number + suffix]))
+                continue
         refs=[w for w in words if re.fullmatch(kind+r'\d+',w['text'],re.I)]
         if len(refs)!=1 or dist(word_center(refs[0]),center(terminals))>45 * scale:
             reject("missing or ambiguous component designator")
@@ -409,6 +423,6 @@ def trace_vector_rc(page):
         suffix='meg' if suffix=='M' else suffix.lower()
         name = refs[0]["text"].lower()
         origins[name] = {"label": [refs[0][k] for k in ("x0", "top", "x1", "bottom")],
-                         "terminals": terminals}
+                         "terminals": source_terminals}
         rows.append(" ".join([name, *(terminal_nets[p] for p in terminals), number + suffix]))
     return "\n".join(rows), origins

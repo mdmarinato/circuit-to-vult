@@ -1,4 +1,5 @@
-"""Convert the reference schematic or an RC cell specified in a PDF."""
+"""Read supported circuit PDFs and emit Vult for verified topologies."""
+from bisect import bisect_right
 import json
 from io import BytesIO
 import hashlib
@@ -19,6 +20,7 @@ from vector_rc import trace_vector_rc
 
 ROOT = Path(__file__).resolve().parent
 MONOTRON = "ce0d8d050366265ff3b909af76357342763815105aacfebd1146abd0c52020ae"
+PDF_INPUT_ERROR = "Use a supported RC drawing or one selectable .netlist block."
 
 
 def convert(pdf):
@@ -26,41 +28,51 @@ def convert(pdf):
     return result["filename"], result["source"]
 
 
-def read_pdf_sections(pdf):
+def _read_pdf_graph(pdf, error):
     try:
         with pdfplumber.open(pdf) as doc:
             if len(doc.pages) > 20:
                 raise ValueError("Upload a PDF with at most 20 pages.")
             pages = [page.extract_text() or "" for page in doc.pages]
-            drawing = None
             if len(pages) == 1 and ".netlist" not in pages[0].lower():
-                drawing = trace_vector_rc(doc.pages[0])
+                text, origins = trace_vector_rc(doc.pages[0])
+                return parse_netlist(text, page=1, vector_origins=origins), text
     except ValueError:
         raise
     except Exception as exc:
         raise ValueError("The PDF is invalid, encrypted, or unreadable.") from exc
-    sections = [(number, match[1], page.count("\n", 0, match.start(1)) + 1)
-                for number, page in enumerate(pages, 1) for match in NETLIST_BLOCK.finditer(page.lower())]
-    if drawing is not None:
-        return [(1, drawing[0], 1)], drawing[1]
-    return sections, None
 
-
-def pdf_circuit_graph(pdf, error="Use a supported RC drawing or one selectable .netlist block."):
-    sections, origins = read_pdf_sections(pdf)
-    if len(sections) != 1:
+    joined = "\n".join(pages)
+    blocks = list(NETLIST_BLOCK.finditer(joined))
+    if len(blocks) != 1:
         raise ValueError(error)
-    page, text, first_line = sections[0]
-    return parse_netlist(text, page=page, first_line=first_line, vector_origins=origins)
+    block = blocks[0]
+    first_line = joined.count("\n", 0, block.start(1)) + 1
+    graph = parse_netlist(block[1], first_line=first_line)
+    page_starts = []
+    line = 1
+    for text in pages:
+        page_starts.append(line)
+        line += text.count("\n") + 1
+    for component in graph["components"]:
+        global_line = component["origin"]["line"]
+        index = bisect_right(page_starts, global_line) - 1
+        component["origin"] = {
+            "kind": "pdf_text", "page": index + 1, "line": global_line - page_starts[index] + 1,
+        }
+    return graph, block[1]
+
+
+def pdf_circuit_graph(pdf, error=PDF_INPUT_ERROR):
+    graph, _ = _read_pdf_graph(pdf, error)
+    return graph
 
 
 def studio_netlist(pdf):
     if hashlib.sha256(pdf.read_bytes()).hexdigest() == MONOTRON:
         return None
-    sections, _ = read_pdf_sections(pdf)
-    if len(sections) != 1:
-        raise ValueError("Use a supported RC drawing or one selectable .netlist block.")
-    return f".netlist\n{sections[0][1].strip()}\n.end"
+    _, text = _read_pdf_graph(pdf, PDF_INPUT_ERROR)
+    return f".netlist\n{text.lower().strip()}\n.end"
 
 
 def analyze(pdf):
@@ -82,7 +94,7 @@ def analyze(pdf):
             return dict(kind="reference", filename="monotron_delay.vult", digest=digest,
                         evidence=evidence, source=(Path(work) / "vultgen/monotron_delay.vult").read_text())
     graph = pdf_circuit_graph(
-        pdf, "Unrecognized schematic. Include one RC cell as selectable text between .netlist and .end."
+        pdf, "Unrecognized schematic. Use a supported vector drawing or include one selectable .netlist block."
     )
     return analyze_graph(graph, digest)
 

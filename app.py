@@ -24,8 +24,9 @@ class ConverterHandler(BaseHTTPRequestHandler):
             crop = ROOT / "fixtures/monotron/r71-c21.png"
             self.reply(200, "image/png", crop.read_bytes())
             return
-        if self.path == "/examples/vector_rc.pdf":
-            self.reply(200, "application/pdf", (ROOT / "examples/vector_rc.pdf").read_bytes(), "vector_rc.pdf")
+        if self.path in ("/examples/vector_rc.pdf", "/examples/loaded_rc_multipage.pdf"):
+            example = ROOT / self.path.lstrip("/")
+            self.reply(200, "application/pdf", example.read_bytes(), example.name)
             return
         if self.path == "/workbench":
             self.reply(200, "text/html; charset=utf-8", (ROOT / "web/workbench.html").read_bytes())

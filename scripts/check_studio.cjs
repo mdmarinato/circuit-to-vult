@@ -47,6 +47,10 @@ async function main() {
   });
   try {
     const page = await browser.newPage();
+    await page.route("**/*", route => {
+      const requestUrl = new URL(route.request().url());
+      return requestUrl.origin === url ? route.continue() : route.abort();
+    });
     page.setDefaultTimeout(10000);
     const errors = [];
     page.on("pageerror", error => errors.push(error.message));
@@ -134,6 +138,11 @@ async function main() {
     assert.match(await page.locator("#source-selection").textContent(), /C1 terminals/);
 
     const ladder = fs.readFileSync("examples/loaded_rc.cir", "utf8");
+    const multipagePdf = "examples/loaded_rc_multipage.pdf";
+    await page.locator("#file").setInputFiles(multipagePdf);
+    await page.locator("#graph-sources").getByText("PDF page 1 · line 3").waitFor({ state: "attached" });
+    await page.locator("#graph-sources").getByText("PDF page 2 · line 3").waitFor({ state: "attached" });
+
     const dc = [];
     for (const load of ["22k", "44k"]) {
       const netlist = ladder.replace("22k", load);
@@ -225,12 +234,15 @@ async function main() {
     assert.ok(await page.locator("#audit-simulate").isHidden());
     await page.goto(url + "/workbench");
     for (const [fixtureName, title, filename] of [
-      ["loaded_rc", "Two-stage RC ladder", "rc_ladder.vult"],
-      ["series_rlc", "Series RLC low-pass", "rlc_low_pass.vult"],
-      ["sallen_key", "Unity-gain Sallen-Key low-pass", "sallen_key.vult"],
+      ["loaded_rc.cir", "Two-stage RC ladder", "rc_ladder.vult"],
+      ["loaded_rc_multipage.pdf", "Two-stage RC ladder", "rc_ladder.vult"],
+      ["series_rlc.cir", "Series RLC low-pass", "rlc_low_pass.vult"],
+      ["sallen_key.cir", "Unity-gain Sallen-Key low-pass", "sallen_key.vult"],
     ]) {
-      await page.locator("input[type=file]").setInputFiles(`examples/${fixtureName}.cir`);
+      await page.locator("input[type=file]").setInputFiles(`examples/${fixtureName}`);
+      const analyzed = page.waitForResponse(res => res.url() === url + "/analyze");
       await page.getByRole("button", { name: "Generate model" }).click();
+      assert.equal((await analyzed).status(), 200);
       await page.getByText(title, { exact: true }).waitFor();
       const ended = page.waitForEvent("download");
       await page.getByRole("link", { name: "Export Vult" }).click();

@@ -15,7 +15,7 @@ The release 1.0 target is a reproducible, offline PDF-to-Vult workflow with docu
 
 **Current checkpoint.** POCs 00–03 are the regression baseline. POC 04 classifies PDF pages, previews scans, and exports one manually reviewed RC scan. Its four pin assignments and two values match the KiCad netlist. The next implementation step is to propose symbol, value and wire annotations for review and test them against the intact and open-pin controls. [Reviewed RC netlist](#reviewed-rc-netlist)
 
-Release gates include an approved project license, cleared bundled material, a published support matrix and an offline release candidate. Record fixture provenance, commands and limits with each result.
+Release gates include cleared bundled material, a published support matrix and an offline release candidate. Record fixture provenance, commands and limits with each result.
 
 ## Verify and rebuild
 
@@ -303,7 +303,7 @@ kicad-cli sch export pdf --exclude-drawing-sheet -o fixtures/kicad/rc.pdf fixtur
 1. Package the Python/Node service and browser assets for installation without registry access. Verify upload, graph, source evidence, Vult export and playback from that package. Replace ScriptProcessorNode with AudioWorklet and add parameter metadata. Evaluate bundling PDF parsing and compilation for the standalone converter. Repeat the golden RC case offline with matching coefficients and clear errors for unsupported PDFs.
 2. Compile the same tested Vult circuit for JavaScript and C++. Use a small C/C++ host harness and the existing fixtures to compare impulse responses and parameter behavior. Document allocation, CPU, memory and real-time behavior. A Java exporter, if pursued, is a code target. VST3, AU or CLAP are plugin formats that can host a DSP core.
 3. Integrate a single concrete destination once the native comparison passes. Firmware typically needs a C/C++ module behind the target's audio and control interfaces. Games may use a native plugin behind a Unity, Unreal, Wwise or FMOD integration. A DAW plugin may use C++ and a framework such as JUCE or iPlug2. Choose the target by its actual use case. Share the graph, compiler input and checks across outputs.
-4. Prepare a versioned example and publish repeatable build and verification instructions. Review the project-wide license choice, Korg material, and third-party notices before distribution. Keep release tags tied to verified deliverables.
+4. Prepare a versioned example and publish repeatable build and verification instructions. Review Korg material and third-party notices before distribution. Keep release tags tied to verified deliverables.
 
 **Acceptance.** A clean machine repeats the offline workflow and the native equivalence test. A selected host meets its defined timing and resource constraints. Native host verification is a separate milestone from the 1.0 converter release.
 
@@ -446,7 +446,7 @@ python scripts/check_studio.py
 
 ## Dependency licenses
 
-Consider MIT for the original circuit2vult code once contributor and source rights are confirmed. Before packaging, inventory and retain the notices for the exact versions of bundled dependencies and audit redistribution rights for Korg schematics, their reproductions and any external fixtures. Record the approved scope and terms in a root license file.
+Original circuit2vult code uses the [MIT License](LICENSE). Before packaging, retain version-specific dependency notices and verify redistribution rights for Korg schematics, their reproductions and external fixtures.
 
 | Project | Use here | License |
 | --- | --- | --- |

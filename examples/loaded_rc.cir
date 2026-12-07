@@ -1,0 +1,7 @@
+.netlist
+R1 in stage 10k
+R2 stage out 15k
+C1 stage 0 100n
+C2 out 0 47n
+RLOAD out 0 22k
+.end

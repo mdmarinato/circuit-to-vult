@@ -1,5 +1,6 @@
 """Run the Studio, Vult and ngspice checks with a local Chromium instance."""
 
+import base64
 import ctypes
 from http.server import HTTPServer
 import json
@@ -12,13 +13,15 @@ from threading import Thread
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
+sys.path.insert(0, str(ROOT / "tests"))
 from app import ConverterHandler
 from monotron_audit import audit_monotron
+from test_vector_topology import vector_fixture
 
 FREQUENCIES = (125, 500, 2000, 6000, 12000)
 
 
-def spice_responses(netlist):
+def spice_responses(variants):
     spice = ctypes.CDLL("libngspice.so.0")
     spice.ngSpice_Init(*([None] * 7))
 
@@ -30,11 +33,9 @@ def spice_responses(netlist):
     with tempfile.TemporaryDirectory() as tmp:
         circuit = Path(tmp) / "branch.cir"
         result = Path(tmp) / "response.txt"
-        for capacitance in ("3300p", "6600p"):
-            parts = netlist.splitlines()[1:-1]
-            body = "\n".join(part.replace("3300p", capacitance) if part.startswith("C21 ") else part
-                             for part in parts)
-            circuit.write_text(f"Korg passive branch test circuit\nVIN in 0 AC 1\n{body}\n.end\n")
+        for name, netlist in variants.items():
+            body = "\n".join(netlist.splitlines()[1:-1])
+            circuit.write_text(f"Passive test circuit\nVIN in 0 AC 1\n{body}\n.end\n")
             command(f"source {circuit}")
             readings = []
             for frequency in FREQUENCIES:
@@ -49,7 +50,7 @@ def spice_responses(netlist):
                 gain = 20 * math.log10(math.hypot(real, imag))
                 phase = math.degrees(math.atan2(imag, real))
                 readings.append([frequency, gain, phase])
-            responses[capacitance] = readings
+            responses[name] = readings
     return responses
 
 
@@ -61,7 +62,17 @@ if __name__ == "__main__":
         worker = Thread(target=server.serve_forever, daemon=True)
         worker.start()
         try:
-            request = {"url": f"http://127.0.0.1:{server.server_port}", "spice": spice_responses(audit["netlist"])}
+            ladder = (ROOT / "examples/loaded_rc.cir").read_text()
+            request = {
+                "url": f"http://127.0.0.1:{server.server_port}",
+                "spice": spice_responses({
+                    "3300p": audit["netlist"],
+                    "6600p": audit["netlist"].replace("3300p", "6600p"),
+                    "22k": ladder,
+                    "44k": ladder.replace("22k", "44k"),
+                }),
+                "rotated_pdf": base64.b64encode(vector_fixture(rotation=270)).decode("ascii"),
+            }
             subprocess.run(["node", ROOT / "scripts/check_studio.cjs"], cwd=ROOT,
                            input=json.dumps(request), text=True, check=True)
         finally:

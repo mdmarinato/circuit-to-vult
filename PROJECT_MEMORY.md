@@ -25,8 +25,12 @@ Circuit2DSP turns circuit descriptions into inspectable DSP. Circuit Studio is t
 
 The [example audit](docs/example-evidence.md) records the actual test results. The general reference extraction still has incomplete pin coverage. The dedicated Korg audit verifies only the annotated passive branch. The standalone instrument continues to use behavioral templates.
 
+## Latest verification
+
+Studio now renders the source vector PDF beside the circuit graph. Selecting a component highlights its terminals. The browser check verifies that both capacitor markers align with the rendered wiring after a 270° page rotation.
+
+The [loaded RC netlist](examples/loaded_rc.cir) exports to Vult through the Workbench. For 22 kΩ and 44 kΩ output loads, studio and compiled impulses agree, and both gain and phase match ngspice at five prewarped frequencies. See the [example audit](docs/example-evidence.md).
+
 ## Next experiment
 
-The reader now accepts the three-bar ground symbol when the wire terminates at the center of its longest bar. The rotated and resized fixtures preserve the RC graph and Vult source. A 0.25-point gap remains open, and an output wired to a ground symbol is rejected as a conflict. Run `python -m unittest discover -s tests -p test_vector_topology.py -v` to repeat the checks.
-
-Next, display the source PDF beside the graph and highlight a component's terminals when selected. Verify that the overlay aligns after page rotation. Then extend verified Vult generation to loaded multi-element networks. See the [roadmap](docs/roadmap.md) for acceptance criteria and later work.
+Extend graph-based generation to an RLC resonator and compare its impulse, gain, and phase with the Studio and ngspice. Use a separate fixture to test additional ground symbols rather than broadening the three-bar heuristic without evidence. Keep the reference hardware fidelity milestones in the [roadmap](docs/roadmap.md).

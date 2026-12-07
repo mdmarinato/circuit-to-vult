@@ -1,5 +1,6 @@
 """Convert the reference schematic or an RC cell specified in a PDF."""
 import json
+from io import BytesIO
 import hashlib
 import math
 from pathlib import Path
@@ -11,6 +12,7 @@ import tempfile
 import pdfplumber
 
 from circuit_graph import NETLIST_BLOCK, component_statement, parse_netlist
+from rc_ladder import ladder_source
 from vector_rc import trace_vector_rc
 
 ROOT = Path(__file__).resolve().parent
@@ -80,10 +82,35 @@ def analyze(pdf):
     graph = pdf_circuit_graph(
         pdf, "Unrecognized schematic. Include one RC cell as selectable text between .netlist and .end."
     )
+    return analyze_graph(graph, digest)
+
+
+def analyze_netlist(data):
+    return analyze_graph(parse_netlist(data.decode("utf-8-sig")), hashlib.sha256(data).hexdigest())
+
+
+def pdf_preview(pdf, page_number):
+    with pdfplumber.open(pdf) as doc:
+        page = doc.pages[page_number - 1]
+        x0, y0, x1, y1 = page.cropbox
+        resolution = min(144, 1200 * 72 / max(x1 - x0, y1 - y0))
+        image = page.to_image(resolution=resolution, antialias=True)
+        buffer = BytesIO()
+        image.original.save(buffer, format="PNG")
+        return image.bbox, buffer.getvalue()
+
+
+def analyze_graph(graph, digest):
     parts = {}
     control = None
     first_origin = graph["components"][0]["origin"]
     evidence = ["Page 1 · Vector symbols and wire endpoints traced to IN, OUT and GND."] if first_origin["kind"] == "pdf_vector" else []
+    if len(graph["components"]) >= 4:
+        source = ladder_source(graph)
+        evidence.extend(component_statement(part).upper() for part in graph["components"])
+        evidence.append("Two-stage RC ladder · trapezoidal nodal update at 48 kHz.")
+        return dict(kind="rc_ladder", filename="rc_ladder.vult", digest=digest, evidence=evidence,
+                    control=None, source=source, graph=graph)
     for component in graph["components"]:
         name = component["id"]
         variable = component["kind"] == "vr"
@@ -94,9 +121,10 @@ def analyze(pdf):
         a, b = (pin["node"] for pin in component["pins"])
         magnitude = component["value"]
         parts[key] = ({a, b}, magnitude)
-        page = component["origin"]["page"]
+        origin = component["origin"]
+        location = f'Page {origin["page"]}' if "page" in origin else f'Netlist line {origin["line"]}'
         unit = "ohms" if key == "r" else "F"
-        evidence.append(f"Page {page} · {component_statement(component).upper()} → "
+        evidence.append(f"{location} · {component_statement(component).upper()} → "
                         f"{key.upper()} between {a} and {b} ({magnitude:g} {unit}).")
         if variable:
             control = name.upper()

@@ -32,6 +32,14 @@ i{color:var(--dim);font-style:normal}b.v{color:var(--c);font-weight:600}
 .comp text{fill:var(--ink);font-size:13px;text-anchor:middle;paint-order:stroke;stroke:var(--bg);stroke-width:4px}
 .comp.hl path.base{stroke:var(--a);stroke-width:3}.comp.hl text{font-weight:700}
 .nd{cursor:pointer;filter:url(#g)}.nt{fill:var(--dim);font-size:11px;text-anchor:middle;letter-spacing:.1em}
+#source-sheet{position:relative;background:#fff;border-radius:8px;overflow:hidden}
+#source-image{display:block;width:100%;height:auto}
+#source-markers{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+#source-preview{margin:0 0 .8rem}
+#source-preview figcaption{margin-bottom:.4rem;color:var(--dim)}
+#graph-sources button{margin-right:.4rem}
+#graph-sources button[aria-pressed=true]{border-color:var(--b);font-weight:600}
+#source-markers circle{fill:#c2188a;stroke:#fff;stroke-width:1.2;vector-effect:non-scaling-stroke}
 #drop{outline:2px dashed var(--a);outline-offset:-6px}
 </style></head><body>
 <header><h1>Circuit Studio</h1>
@@ -60,7 +68,15 @@ i{color:var(--dim);font-style:normal}b.v{color:var(--c);font-weight:600}
 <span>Listening at <b class="v" id="pn"></b> · click any glowing node to move the probe</span></div>
 <div id="ctl"></div>
 <details id="graph-evidence" hidden><summary>Component sources</summary><ul id="graph-sources"></ul></details></section>
-<aside class="card"><div class="tabs"><button id="t1" class="on">Model equations</button><button id="t2">Netlist</button></div>
+<aside class="card">
+<figure id="source-preview" hidden>
+  <figcaption id="source-selection" aria-live="polite"></figcaption>
+  <div id="source-sheet">
+    <img id="source-image" alt="Uploaded schematic page">
+    <svg id="source-markers" preserveAspectRatio="none" aria-hidden="true"></svg>
+  </div>
+</figure>
+<div class="tabs"><button id="t1" class="on">Model equations</button><button id="t2">Netlist</button></div>
 <pre id="code"></pre><textarea id="net" spellcheck="false" hidden aria-label="Netlist"></textarea>
 <p style="color:var(--dim);margin:.6rem 0 0;font-size:12px">Hover a line or a part to link them. Upload a PDF with a text netlist block (<code>.netlist … .end</code>); the hosted Studio also reads supported RC drawings through the Python converter.</p></aside>
 </main>
@@ -167,7 +183,36 @@ function gen(){const L=(c,t)=>`<span class="ln" data-c="${c}">${t}</span>`;let h
  h+='\n'+L('',`fun process(u) { solve KCL (${M}×${M}) ; return ${nm(probe)}; }`);C.forEach(c=>{if(c.k=='C')h+=L(c.n,`ih_${c.n} = 2·geq_${c.n}·Δv − ih_${c.n};`);if(c.k=='L')h+=L(c.n,`ih_${c.n} = 2·geq_${c.n}·Δv + ih_${c.n};`)});
  $('#code').innerHTML=h}
 function controls(){$('#ctl').innerHTML=[...C].filter(c=>c.k!='O').sort((a,b)=>a.k.localeCompare(b.k)).map(c=>`<label class="k" data-c="${c.n}"><span>${c.n}</span><output>${fmt(c.v)}</output><input type="range" min="-1" max="1" step=".01" value="${Math.log10(c.v/c.v0)}" data-n="${c.n}" aria-label="${c.n}"></label>`).join('')}
-function showGraphSources(graph){
+let sourceParts=[], sourcePage;
+function selectSource(name){
+  if(!sourcePage)return;
+  const part=sourceParts.find(component=>component.id.toUpperCase()===name
+    && component.origin.page===sourcePage.page && component.pins.some(pin=>pin.point));
+  if(!part)return;
+  $('#source-selection').textContent='PDF page '+sourcePage.page+' · '+name+' terminals';
+  $('#source-markers').replaceChildren(...part.pins.filter(pin=>pin.point).map(pin=>{
+    const marker=document.createElementNS('http://www.w3.org/2000/svg','circle');
+    marker.setAttribute('cx',pin.point[0]);
+    marker.setAttribute('cy',pin.point[1]);
+    marker.setAttribute('r',Math.max(1.2,Math.min(4,(sourcePage.bounds[2]-sourcePage.bounds[0])/160)));
+    return marker;
+  }));
+  document.querySelectorAll('#graph-sources button').forEach(button=>{
+    button.setAttribute('aria-pressed',String(button.textContent===name));
+  });
+}
+function showGraphSources(graph, preview){
+  sourceParts=graph?.components||[];
+  sourcePage=preview;
+  $('#source-preview').hidden=!preview;
+  $('#source-markers').replaceChildren();
+  if(preview){
+    const [x0,y0,x1,y1]=preview.bounds;
+    $('#source-markers').setAttribute('viewBox',[x0,y0,x1-x0,y1-y0].join(' '));
+    $('#source-image').src='data:image/png;base64,'+preview.png;
+  }else{
+    $('#source-image').removeAttribute('src');
+  }
   $('#graph-evidence').hidden=!graph;
   $('#graph-sources').replaceChildren(...(graph?.components||[]).map(component=>{
     const item=document.createElement('li');
@@ -178,11 +223,24 @@ function showGraphSources(graph){
        :origin.kind==='test_fixture'?'Simulation test load'
        :origin.page?'PDF page '+origin.page+' · line '+origin.line:'Netlist line '+origin.line);
     const pins=component.pins.map(pin=>pin.node.toUpperCase()+(pin.point?' ('+pin.point.join(', ')+' pt)':''));
-    item.textContent=name+' · '+pins.join(' → ')+' · '+source;
+    if(preview && origin.page===preview.page && component.pins.some(pin=>pin.point)){
+      const button=document.createElement('button');
+      button.type='button';
+      button.textContent=name;
+      button.onclick=()=>selectSource(name);
+      item.append(button, pins.join(' → ')+' · '+source);
+    }else{
+      item.textContent=name+' · '+pins.join(' → ')+' · '+source;
+    }
     return item;
   }));
+  if(preview){
+    $('#graph-evidence').open=true;
+    const first=$('#graph-sources button');
+    if(first)selectSource(first.textContent);
+  }
 }
-function load(t,graph){
+function load(t,graph,preview){
   const previous=[C,nodes,NI,N,M,Ainv,probe,x];
   try{
     if(graph)loadGraph(graph);
@@ -197,7 +255,7 @@ function load(t,graph){
   draw();gen();controls();
   $('#msg').textContent='';
   $('#net').value=t.replace(/^\s+/,'');
-  showGraphSources(graph);
+  showGraphSources(graph,preview);
 }
 function frame(){if(!playing)run(800);if(dirty){dirty=0;try{build();gen()}catch(e){$('#msg').textContent=e.message}}
  C.forEach((c,k)=>{if(c.k=='O')return;const w=$('#w'+k);if(!w)return;const o=+w.dataset.o||0;w.dataset.o=o-c.vd*40;w.style.strokeDashoffset=w.dataset.o;w.style.opacity=.3+Math.min(.7,Math.abs(c.vd||0)*1.4);const l=$('#l'+k);if(l)l.textContent=fmt(c.v)});
@@ -206,7 +264,12 @@ function frame(){if(!playing)run(800);if(dirty){dirty=0;try{build();gen()}catch(
  const sc=$('#scope'),g=sc.getContext('2d'),st=getComputedStyle(document.documentElement);g.clearRect(0,0,300,70);
  [[rin,st.getPropertyValue('--dim')],[ring,st.getPropertyValue('--a')]].forEach(([b,c])=>{g.strokeStyle=c;g.lineWidth=1.5;g.beginPath();for(let i=0;i<300;i++){const y=35-Math.max(-1.3,Math.min(1.3,b[(rw+i)%300]))*24;i?g.lineTo(i,y):g.moveTo(i,y)}g.stroke()});
  requestAnimationFrame(frame)}
-$('#svg').addEventListener('click',e=>{const i=e.target.dataset?.i;if(i){probe=+i;$('#pn').textContent=nm(probe);gen()}});
+$('#svg').addEventListener('click',e=>{
+  const part=e.target.closest('.comp[data-c]');
+  if(part)selectSource(part.dataset.c);
+  const i=e.target.dataset?.i;
+  if(i){probe=+i;$('#pn').textContent=nm(probe);gen()}
+});
 const hl=n=>{document.querySelectorAll('.hl').forEach(e=>e.classList.remove('hl'));n.forEach(a=>a&&document.querySelectorAll(`[data-c~="${a}"]`).forEach(e=>e.classList.add('hl')))};
 document.addEventListener('mouseover',e=>{const t=e.target.closest&&e.target.closest('[data-c]');hl(t?t.dataset.c.split(' '):[])});
 $('#ctl').addEventListener('input',e=>{const c=C.find(c=>c.n==e.target.dataset.n);if(c){c.v=c.v0*Math.pow(10,+e.target.value);e.target.parentNode.querySelector('output').textContent=fmt(c.v);dirty=1}});
@@ -259,7 +322,7 @@ if(location.pathname==='/studio'){
 async function hostedGraph(file){
   const isPdf=/\.pdf$/i.test(file.name);
   const response=await fetch('/circuit-graph',{method:'POST',body:file,
-    headers:{'Content-Type':isPdf?'application/pdf':'text/plain'}});
+    headers:{'Content-Type':isPdf?'application/pdf':'text/plain','X-Circuit-Preview':'1'}});
   if(response.ok)return response.json();
   if(response.status===409)return null;
   throw Error(await response.text());
@@ -281,7 +344,7 @@ async function openFile(file){
       :{netlist:/\.pdf$/i.test(file.name)?await pdfNetlist(file):await file.text()};
     if(version!==uploadVersion)return;
     if(model===null){await openAudit();return;}
-    load(model.netlist,model.graph);
+    load(model.netlist,model.graph,model.preview);
   }catch(error){
     if(version===uploadVersion)$('#msg').textContent=error.message;
   }

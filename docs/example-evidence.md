@@ -60,3 +60,10 @@ The hosted Studio and RC Vult generator now share a versioned circuit graph. The
 
 
 A three-bar ground symbol can replace the GND label in the same vector fixtures. Its lead must physically end on the center of the longest bar. The symbol preserves the graph and Vult source under quarter-turn rotation and uniform resizing. A 0.25-point gap leaves the capacitor lead ungrounded and blocks conversion. Grounding the labeled output also blocks conversion because the net assignments disagree.
+
+
+## PDF overlay and loaded RC ladder
+
+The Chromium check uploads a 270° vector PDF, selects C1, and checks that both overlay markers coincide with the schematic ink at the extracted terminal coordinates. The Studio renders the uploaded page through the Python service and displays points in the same rotated page coordinate system.
+
+The [loaded ladder](../examples/loaded_rc.cir) uses two series resistors and a capacitor to ground at each stage. The Vult export includes the effect of the optional output load. At 48 kHz, maximum Studio–Vult impulse differences were 2.051 × 10⁻¹⁴ with a 22 kΩ load and 5.175 × 10⁻¹⁴ with 44 kΩ. Both loads agreed with ngspice within 0.01 dB and 0.1° at the five prewarped frequencies used by the audit. The measured DC gain changed from 22/47 to 44/69, matching the resistive divider. Chromium also verified the Workbench Vult download.

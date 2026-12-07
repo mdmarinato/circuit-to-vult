@@ -2,7 +2,7 @@ const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const { chromium } = require("playwright");
 
-const { url, spice } = JSON.parse(fs.readFileSync(0, "utf8"));
+const { url, spice, rotated_pdf } = JSON.parse(fs.readFileSync(0, "utf8"));
 const rate = 48000;
 const fixture = fs.readFileSync("examples/vector_rc.pdf");
 
@@ -97,6 +97,58 @@ async function main() {
     }
     console.log(`Maximum Studio–Vult impulse error: ${maxError.toExponential(3)}`);
 
+    await page.locator("#file").setInputFiles({
+      name: "rotated.pdf", mimeType: "application/pdf", buffer: Buffer.from(rotated_pdf, "base64"),
+    });
+    await page.locator("#source-preview").waitFor();
+    await page.getByRole("button", { name: "C1", exact: true }).click();
+    await page.waitForFunction(() => {
+      const image = document.querySelector("#source-image");
+      return image.complete && image.naturalWidth > 0;
+    });
+    const overlay = await page.evaluate(() => {
+      const svg = document.querySelector("#source-markers");
+      const [x0, y0, width, height] = svg.getAttribute("viewBox").split(" ").map(Number);
+      const image = document.querySelector("#source-image");
+      const canvas = document.createElement("canvas");
+      canvas.width = image.naturalWidth;
+      canvas.height = image.naturalHeight;
+      const context = canvas.getContext("2d");
+      context.drawImage(image, 0, 0);
+      return [...svg.querySelectorAll("circle")].map(circle => {
+        const x = Math.round((Number(circle.getAttribute("cx")) - x0) * canvas.width / width);
+        const y = Math.round((Number(circle.getAttribute("cy")) - y0) * canvas.height / height);
+        const pixels = context.getImageData(x - 2, y - 2, 5, 5).data;
+        return pixels.some((value, i) => i % 4 === 0 && value < 120);
+      });
+    });
+    assert.deepEqual(overlay, [true, true]);
+    console.log("Rotated PDF overlay matches both capacitor terminals on the rendered page");
+
+    const ladder = fs.readFileSync("examples/loaded_rc.cir", "utf8");
+    const dc = [];
+    for (const load of ["22k", "44k"]) {
+      const netlist = ladder.replace("22k", load);
+      const compiled = await page.request.post(url + "/analyze", {
+        data: netlist, headers: { "Content-Type": "text/plain" },
+      });
+      assert.equal(compiled.status(), 200);
+      const model = await compiled.json();
+      assert.equal(model.kind, "rc_ladder");
+      const { impulse, vult } = await studioResponse(page, netlist, model.kernel);
+      const error = Math.max(...impulse.map((sample, i) => Math.abs(sample - vult[i])));
+      assert.ok(error < 1e-8, String(error));
+      for (const [frequency, gain, phase] of spice[load]) {
+        const measured = response(vult, frequency);
+        assert.ok(Math.abs(measured[0] - gain) < 0.01, `${frequency} Hz gain`);
+        assert.ok(Math.abs(measured[1] - phase) < 0.1, `${frequency} Hz phase`);
+      }
+      dc.push(vult.reduce((sum, sample) => sum + sample, 0));
+      console.log(`RC ladder (${load} load): Studio–Vult impulse error ${error.toExponential(3)}`);
+    }
+    assert.ok(Math.abs(dc[0] - 22 / 47) < 1e-8);
+    assert.ok(Math.abs(dc[1] - 44 / 69) < 1e-8);
+
     await page.locator("#file").setInputFiles("examples/monotron_DELAY_sch.pdf");
     await page.locator("#audit-panel").waitFor();
     assert.equal(await page.locator("#audit-terminals li").count(), 6);
@@ -105,7 +157,8 @@ async function main() {
     assert.match(netlist, /R71 in series 4.7k\nC21 series out 3300p\nR73 in out 5.6k/);
     let maxGain = 0, maxPhase = 0;
     const measured = {};
-    for (const [capacitance, reference] of Object.entries(spice)) {
+    for (const capacitance of ["3300p", "6600p"]) {
+      const reference = spice[capacitance];
       const { impulse } = await studioResponse(page, netlist.replace("3300p", capacitance));
       measured[capacitance] = reference.map(([frequency, gain, phase]) => {
         const actual = response(impulse, frequency);
@@ -122,6 +175,14 @@ async function main() {
     await page.waitForFunction(() => [...document.querySelectorAll("#audit-terminals li")]
       .filter(row => row.textContent.endsWith("· open")).length === 2);
     assert.ok(await page.locator("#audit-simulate").isHidden());
+    await page.goto(url + "/workbench");
+    await page.locator("input[type=file]").setInputFiles("examples/loaded_rc.cir");
+    await page.getByRole("button", { name: "Generate model" }).click();
+    await page.getByText("Two-stage RC ladder", { exact: true }).waitFor();
+    const ended = page.waitForEvent("download");
+    await page.getByRole("link", { name: "Export Vult" }).click();
+    const download = await ended;
+    assert.equal(download.suggestedFilename(), "rc_ladder.vult");
     assert.deepEqual(errors, []);
   } finally {
     await browser.close();

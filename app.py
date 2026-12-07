@@ -1,12 +1,13 @@
 from http.server import BaseHTTPRequestHandler, HTTPServer
 from pathlib import Path
+import base64
 import hashlib
 import json
 import subprocess
 import tempfile
 
 from circuit_graph import parse_netlist, to_netlist
-from converter import MONOTRON, ROOT, analyze, pdf_circuit_graph, studio_netlist
+from converter import MONOTRON, ROOT, analyze, analyze_netlist, pdf_circuit_graph, pdf_preview, studio_netlist
 from monotron_audit import audit_monotron
 
 
@@ -46,8 +47,13 @@ class ConverterHandler(BaseHTTPRequestHandler):
         self.end_headers()
         self.wfile.write(body)
 
-    def reply_graph(self, graph):
+    def reply_graph(self, graph, pdf=None):
         payload = {"graph": graph, "netlist": to_netlist(graph)}
+        origin = graph["components"][0]["origin"]
+        if pdf is not None and origin["kind"] == "pdf_vector":
+            bounds, png = pdf_preview(pdf, origin["page"])
+            payload["preview"] = {"bounds": bounds, "page": origin["page"],
+                                  "png": base64.b64encode(png).decode("ascii")}
         self.reply(200, "application/json", json.dumps(payload).encode())
 
     def do_POST(self):
@@ -60,7 +66,8 @@ class ConverterHandler(BaseHTTPRequestHandler):
                 self.reply(413, "text/plain", "Upload a file of up to 10 MB.".encode())
                 return
             data = self.rfile.read(size)
-            if self.path == "/circuit-graph" and self.headers.get_content_type() == "text/plain":
+            text_input = self.headers.get_content_type() == "text/plain" and not data.startswith(b"%PDF")
+            if self.path == "/circuit-graph" and text_input:
                 self.reply_graph(parse_netlist(data.decode("utf-8-sig")))
                 return
             with tempfile.TemporaryDirectory() as work:
@@ -70,7 +77,8 @@ class ConverterHandler(BaseHTTPRequestHandler):
                     if hashlib.sha256(data).hexdigest() == MONOTRON:
                         self.reply(409, "text/plain", b"Open the Monotron branch audit.")
                     else:
-                        self.reply_graph(pdf_circuit_graph(pdf))
+                        preview = pdf if self.headers.get("X-Circuit-Preview") == "1" else None
+                        self.reply_graph(pdf_circuit_graph(pdf), preview)
                     return
                 if self.path == "/netlist":
                     netlist = studio_netlist(pdf)
@@ -79,7 +87,7 @@ class ConverterHandler(BaseHTTPRequestHandler):
                         return
                     self.reply(200, "text/plain; charset=utf-8", netlist.encode())
                     return
-                result = analyze(pdf)
+                result = analyze_netlist(data) if text_input else analyze(pdf)
                 if self.path == "/analyze":
                     if result["kind"] != "reference":
                         compiler = ROOT / "node_modules/.bin/vultc"

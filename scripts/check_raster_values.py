@@ -14,11 +14,13 @@ from raster_rc_geometry import locate_symbols
 VALUE = re.compile(r"(?:\d+(?:\.\d+)?|\.\d+)[kmunp]")
 
 
-def read_line(image, bounds, dpi):
+def read_line(image, bounds, dpi, rotation=0, mode=7):
     left, top, right, bottom = bounds
     crop = image[max(0, top):bottom, max(0, left):right]
     if not crop.size:
         return ""
+    if rotation:
+        crop = np.rot90(crop, rotation)
     if dpi < 300:
         scale = 300 / dpi
         crop = cv2.resize(crop, None, fx=scale, fy=scale, interpolation=cv2.INTER_CUBIC)
@@ -27,11 +29,11 @@ def read_line(image, bounds, dpi):
     if not encoded:
         raise ValueError("Could not encode the OCR crop.")
     result = subprocess.run(
-        ["tesseract", "stdin", "stdout", "--psm", "7", "-c",
+        ["tesseract", "stdin", "stdout", "--psm", str(mode), "-c",
          "tessedit_char_whitelist=0123456789.kKmunpRC"],
         input=data.tobytes(), capture_output=True, check=True, timeout=15,
     )
-    return result.stdout.decode().strip().replace(" ", "")
+    return result.stdout.decode().strip()
 
 
 def value_candidates(image, dpi):
@@ -51,9 +53,22 @@ def value_candidates(image, dpi):
             text = read_line(image, bounds, dpi)
             readings.append({"box_xyxy": bounds, "text": text})
         suffixes = "k" if kind == "R" else "munp"
-        plausible = {row["text"].replace("K", "k") for row in readings
-                     if VALUE.fullmatch(row["text"].replace("K", "k"))
-                     and row["text"][-1:].lower() in suffixes}
+
+        def plausible_values():
+            return {token for row in readings for token in row["text"].replace("K", "k").split()
+                    if VALUE.fullmatch(token) and token[-1] in suffixes}
+
+        plausible = plausible_values()
+        if not plausible and dpi >= 144:
+            # Rotated fields can extend farther above the body. Parse whole
+            # OCR tokens so overlapping designators cannot become values.
+            above = [round(point) for point in
+                     (x, y - 21 * unit, right, y - 0.5 * unit)]
+            for rotation in (1, 3):
+                text = read_line(image, above, dpi, rotation=rotation, mode=11)
+                readings.append({"box_xyxy": above, "rotation_degrees_ccw": rotation * 90,
+                                 "text": text})
+            plausible = plausible_values()
         yield {"kind": kind, "body_xywh": [x, y, width, height], "readings": readings,
                "value_candidate": next(iter(plausible)) if len(plausible) == 1 else None}
 

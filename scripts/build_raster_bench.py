@@ -21,7 +21,7 @@ def render(output, dpi):
     low_boxes = {"R1": (366.8, 241.8, 382, 247.8), "C1": (404.3, 263.8, 416.5, 269)}
     high_boxes = {"C1": (371.8, 238.7, 377, 250.9), "R1": (407.4, 258.8, 413.4, 274)}
     boxes_by_case = {"low-pass": low_boxes, "high-pass": high_boxes, "open-pin": high_boxes,
-                     "short-lead": high_boxes,
+                     "short-lead": high_boxes, "rotated-fields": low_boxes,
                      "crossing": {"R1": (84, 64, 126, 78), "C1": (179, 111, 201, 120)},
                      "junction": {"R1": (84, 64, 126, 78), "C1": (179, 111, 201, 120)}}
     cases = [
@@ -30,6 +30,7 @@ def render(output, dpi):
         ("open-pin", "high_pass_open_mono_no_popups.pdf", {**high, "R1.2": None}, None),
         ("crossing", None, low, False),
         ("junction", None, None, True),
+        ("rotated-fields", "rc_rotated_fields.pdf", low, None),
         ("short-lead", "high_pass_short.pdf", high, None),
     ]
     output.mkdir(parents=True, exist_ok=True)
@@ -54,7 +55,8 @@ def render(output, dpi):
             manifest.append({
                 "image": filename, "source": provenance, "dpi": dpi,
                 "size": list(image.size), "crop_pdf_points": bounds,
-                "expected_values_si": {"R1": 10000, "C1": 100e-9},
+                "expected_values_si": ({"R1": 22000, "C1": 220e-9} if name == "rotated-fields"
+                                       else {"R1": 10000, "C1": 100e-9}),
                 "expected_pin_nets": pins,
                 "crossing_joins": junction,
                 "exportable": pins is not None and None not in pins.values(),

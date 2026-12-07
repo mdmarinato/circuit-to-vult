@@ -143,7 +143,7 @@ On CPU, direct image inference detected the synthetic AND gate at 0° with confi
 
 #### Reproduce the raster benchmark
 
-Run `python scripts/build_raster_bench.py /tmp/circuit2vult-raster --dpi 144` to render six grayscale fixtures and a manifest. The low-pass and high-pass use the KiCad pin references. The open-pin case keeps R1.2 disconnected. Two synthetic crossings test the same geometry with and without a junction dot. The dotted case creates a net conflict and must block export. [Raster benchmark](scripts/build_raster_bench.py) · [KiCad pin checks](tests/test_kicad_fixture.py) · [Crossing fixtures](tests/test_vector_topology.py)
+Run `python scripts/build_raster_bench.py /tmp/circuit2vult-raster --dpi 144` to render seven grayscale fixtures and a manifest. The low-pass and high-pass use the KiCad pin references. The open-pin case keeps R1.2 disconnected. Two synthetic crossings test the same geometry with and without a junction dot. The dotted case creates a net conflict and must block export. [Raster benchmark](scripts/build_raster_bench.py) · [KiCad pin checks](tests/test_kicad_fixture.py) · [Crossing fixtures](tests/test_vector_topology.py)
 
 The benchmark also probes the known open lead before and after a 5×5 morphological closing, using Pillow to reproduce the operation described in SketchLogic. At 72 DPI, the blank rows in the measured strip dropped from 3 to 0. At 144 and 300 DPI they stayed at 6 and 13, respectively. This is pixel evidence of a false bridge at low resolution. Keep the original image available to review inferred joins. CircuitNet classifier weights remain unavailable in the reviewed tree and releases. SketchLogic wire tracing and IRis export remain unevaluated. [SketchLogic gap-healing source](https://github.com/ShahzaibAhmad05/SketchLogic/blob/908a55b76bd7ec4c2f134700c0527a7eec3a350c/sketchlogic/connector/image_handler.py)
 
@@ -173,11 +173,11 @@ Run `python scripts/check_raster_values.py /tmp/circuit2vult-raster` with the op
 
 | DPI | Correct values | Unresolved | Incorrect candidates |
 | --- | ---: | ---: | ---: |
-| 72 | 0/8 | 8 | 0 |
-| 144 | 7/8 | 1 | 0 |
-| 300 | 7/8 | 1 | 0 |
+| 72 | 0/10 | 10 | 0 |
+| 144 | 9/10 | 1 | 0 |
+| 300 | 9/10 | 1 | 0 |
 
-The counts cover the four KiCad raster inputs, including the open-pin and short-lead variants. At 144 and 300 DPI, the rotated resistor value in the low-pass layout stayed unresolved. The two synthetic crossing inputs are available for inspection and are outside the table. Candidate values remain benchmark evidence. Before generating Vult from an image, the workflow also needs verified text association, wire endpoints and junctions.
+The counts cover five KiCad raster inputs, including the open-pin, short-lead and rotated-field variants. A second OCR pass rotates the crop above a component in both directions and accepts only complete value tokens. At 144 and 300 DPI, it recovers 22k on the separated rotated field and the nearby capacitor reads 220n. In the original low-pass fixture the rotated 10k value intersects the R1 designation in the rendered image, and the result stays unresolved. [Rotated-field schematic](fixtures/kicad/rc_rotated_fields.kicad_sch) · [PDF](fixtures/kicad/rc_rotated_fields.pdf) The two synthetic crossing inputs are available for inspection and are outside the table. Candidate values remain benchmark evidence. Before generating Vult from an image, the workflow also needs verified text association, wire endpoints and junctions.
 
 ### Phase 1 · Project foundation and reproducible development
 

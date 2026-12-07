@@ -66,3 +66,14 @@ python scripts/audit_pdf_labels.py /path/to/vc-LFO-schematic.pdf tests/corpus/vc
 | Combined | 66 | 17 |
 
 The 600 dpi pass gives the best single-pass coverage here. The merged report finds seven further designators at the cost of thirteen additional unexpected strings. Review the 14 missing designators by region, including U1, U2 and SW1, and verify the positions and associated values of the recognized labels before using them for topology.
+
+### Review candidate values near designators
+
+Add `--nearby-values` to either spatial audit command. For each reference designator found, the report lists up to five words within 18 PDF points ranked by distance between bounding box edges. Each alternative includes its location and OCR confidence where available. The known value is used only to score the resulting list. Comparison ignores whitespace and case and does not combine adjacent words or normalize units.
+
+| Reference and text source | Labels found | Reference value ranked first | Reference value among first five |
+| --- | ---: | ---: | ---: |
+| vc-LFO, 600 dpi OCR | 59 | 43 | 51 |
+| Korg annotated crop, native text | 3 | 2 | 3 |
+
+A designator is counted once per metric, including if any occurrence qualifies when OCR repeats it. These are candidate-ranking metrics. Nearby words can belong to adjacent components, so automatic assignment remains pending until symbol geometry and independent value fixtures support a reliable match.

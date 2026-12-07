@@ -446,6 +446,8 @@ python scripts/check_studio.py
 
 ## Dependency licenses
 
+Consider MIT for the original circuit2vult code once contributor and source rights are confirmed. Before packaging, inventory and retain the notices for the exact versions of bundled dependencies and audit redistribution rights for Korg schematics, their reproductions and any external fixtures. Record the approved scope and terms in a root license file.
+
 | Project | Use here | License |
 | --- | --- | --- |
 | Vult, by Leonardo Laguna Ruiz | Locked compiler used for the RC kernels and standalone instrument | MIT. See the license supplied with [the pinned npm package](https://www.npmjs.com/package/vult/v/0.4.15). |

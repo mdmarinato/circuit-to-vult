@@ -4,7 +4,7 @@ from unittest import TestCase
 
 import pdfplumber
 
-from converter import ROOT
+from converter import ROOT, analyze
 
 
 class KiCadFixtureTests(TestCase):
@@ -27,3 +27,17 @@ class KiCadFixtureTests(TestCase):
             for pin, wire in nets.items():
                 with self.subTest(pin=pin):
                     self.assertIn(wire, wires)
+
+    def test_pdf_import_matches_native_pin_graph_and_reference_vult(self):
+        result = analyze(ROOT / "fixtures/kicad/rc.pdf")
+        parts = {part["id"]: part for part in result["graph"]["components"]}
+        expected = {
+            "r1": (10000, [("1", "in", (363.6, 244.8)), ("2", "out", (385.2, 244.8))]),
+            "c1": (100e-9, [("1", "out", (410.4, 255.6)), ("2", "0", (410.4, 277.2))]),
+        }
+        self.assertEqual(parts.keys(), expected.keys())
+        for name, (value, pins) in expected.items():
+            with self.subTest(component=name):
+                self.assertAlmostEqual(parts[name]["value"], value)
+                self.assertEqual([(p["role"], p["node"], p["point"]) for p in parts[name]["pins"]], pins)
+        self.assertEqual(result["source"], analyze(ROOT / "examples/vector_rc.pdf")["source"])

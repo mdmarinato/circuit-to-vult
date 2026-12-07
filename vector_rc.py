@@ -161,15 +161,41 @@ def triangular_ground_lead(points, lines, scale):
     raise ValueError("Vector RC drawing: unsupported triangular ground shape.")
 
 
+KICAD_WIRE = (0.0, 0.588235, 0.0)
+KICAD_SYMBOL = (0.517647, 0.0, 0.0)
+
+
+def kicad_components(page, terminals, kind):
+    """Read the literal reference/value pair in KiCad property popups."""
+    matches = []
+    for annotation in page.annots:
+        if not all(annotation["x0"] <= x <= annotation["x1"]
+                   and annotation["top"] <= y <= annotation["bottom"] for x, y in terminals):
+            continue
+        payload = annotation["data"].get("A", {}).get("JS")
+        if not isinstance(payload, bytes):
+            continue
+        match = re.fullmatch(
+            rb'ShM\(\[\s*\["Reference = ([RC][0-9]+)"\],\s*\["Value = ([^"\r\n]{1,40})"\],\s*\]\);',
+            payload,
+        )
+        if match and match[1].startswith(kind.encode()):
+            matches.append((match[1].decode().lower(), match[2].decode("utf-8", errors="replace"), annotation))
+    return matches
+
+
 def trace_vector_rc(page):
     def reject(reason):
         raise ValueError(f"Vector RC drawing: {reason}.")
 
-    rectangles = list(page.rects)
+    kicad = page.pdf.metadata.get("Producer") == "KiCad PDF"
+    rectangles = [rect for rect in page.rects if not kicad or rect["stroking_color"] == KICAD_SYMBOL]
     junctions = []
     triangles = []
     lines = []
     for curve in page.curves:
+        if kicad and curve["stroking_color"] not in (KICAD_WIRE, KICAD_SYMBOL):
+            continue
         if filled_junction(curve):
             junctions.append(curve)
             continue
@@ -192,7 +218,8 @@ def trace_vector_rc(page):
             reject("unsupported vector path")
         rectangles.append(curve)
     lines.extend(orthogonal_segment((line["x0"], line["top"]), (line["x1"], line["bottom"]))
-                 for line in page.lines)
+                 for line in page.lines
+                 if not kicad or line["stroking_color"] in (KICAD_WIRE, KICAD_SYMBOL))
     if len(rectangles) != 1 or not 4 <= len(lines) <= 80 or page.images:
         reject("expected one rectangular resistor, two capacitor plates and straight wires")
     rect = rectangles[0]
@@ -204,7 +231,7 @@ def trace_vector_rc(page):
     dots = []
     for junction in junctions:
         dw, dh = junction["width"], junction["height"]
-        if not (scale <= min(dw, dh) and max(dw, dh) <= 6 * scale
+        if not (scale <= min(dw, dh) and max(dw, dh) <= (7 if kicad else 6) * scale
                 and max(dw, dh) <= 1.2 * min(dw, dh)):
             reject("unsupported filled junction shape")
         dots.append(((junction["x0"] + junction["x1"]) / 2,
@@ -296,7 +323,32 @@ def trace_vector_rc(page):
         terminal_nets[point] = labels.pop()
     rows=[]
     origins = {}
+    if kicad:
+        wire_ends = {point for line in page.lines if line["stroking_color"] == KICAD_WIRE
+                     for point in orthogonal_segment((line["x0"], line["top"]), (line["x1"], line["bottom"]))}
     for kind,terminals,unit in [('R',rp,r'(?:ohms?|Ω)?'),('C',cp,r'F?')]:
+        if kicad:
+            matches = kicad_components(page, terminals, kind)
+            if len(matches) != 1:
+                reject("missing or ambiguous KiCad component properties")
+            name, value, annotation = matches[0]
+            match = re.fullmatch(r'(\d+(?:\.\d+)?)(meg|[kmunpM]?)'+unit, value, re.I)
+            if not match:
+                reject("unsupported KiCad component value")
+            number, suffix = match.groups()
+            suffix = "meg" if suffix == "M" else suffix.lower()
+            # Symbol pin stems connect the body terminals to the wire endpoints.
+            external = []
+            for terminal in terminals:
+                contacts = {point for wire in wires if terminal in wire for point in wire
+                            if point != terminal and point in wire_ends}
+                if len(contacts) != 1:
+                    reject("missing or ambiguous KiCad pin connection")
+                external.append(contacts.pop())
+            origins[name] = {"label": [annotation[k] for k in ("x0", "top", "x1", "bottom")],
+                             "terminals": external}
+            rows.append(" ".join([name, *(terminal_nets[p] for p in terminals), number + suffix]))
+            continue
         refs=[w for w in words if re.fullmatch(kind+r'\d+',w['text'],re.I)]
         if len(refs)!=1 or dist(word_center(refs[0]),center(terminals))>45 * scale:
             reject("missing or ambiguous component designator")

@@ -121,7 +121,9 @@ kicad-cli sch export netlist --format kicadxml -o /tmp/rc.xml fixtures/kicad/rc.
 kicad-cli sch export pdf --exclude-drawing-sheet -o fixtures/kicad/rc.pdf fixtures/kicad/rc.kicad_sch
 ```
 
-**Next experiment.** Separate KiCad symbol, wire and text geometry before passing the wires to the orthogonal tracer. Use the four verified terminals to check the resulting graph. The current converter still rejects the drawing's diagonal annotation strokes. [Vector evidence](#vector-topology-fixtures) · [Multi-segment path evidence](#multi-segment-vector-paths)
+**KiCad RC import.** The reader separates the default KiCad PDF wire and symbol colors from annotation strokes. It reads literal component fields from property popups as data and traces the visible wire geometry. The bundled KiCad 9.0.2 export matches all four native terminal connections and produces the same Vult source as the equivalent vector RC example. This path requires the default color theme and component property popups. Monochrome exports and other themes remain outside verified coverage. All 33 Python tests, example checks and the Chromium/Vult/ngspice suite passed.
+
+**Next experiment.** Export a second KiCad RC topology and test for ambiguous or disconnected pins before broadening the PDF import. [Vector evidence](#vector-topology-fixtures) · [Multi-segment path evidence](#multi-segment-vector-paths)
 
 ### Phase 6 · Graph-derived linear DSP and response validation
 

@@ -1,0 +1,86 @@
+"""Graph-based Vult export for fixed second-order low-pass circuits."""
+
+import math
+
+
+def second_order_model(graph):
+    components = graph["components"]
+    kinds = {part["kind"] for part in components}
+    if "o" in kinds:
+        kind = "sallen_key"
+        label = "Unity-gain Sallen-Key low-pass"
+        linear, quadratic = sallen_key_terms(graph)
+    else:
+        kind = "rlc_low_pass"
+        label = "Series RLC low-pass"
+        linear, quadratic = series_rlc_terms(graph)
+    return kind, label, low_pass_source(label, linear, quadratic)
+
+
+def series_rlc_terms(graph):
+    inner = set(graph["nodes"]) - {"in", "out", "0"}
+    if len(inner) != 1 or len(graph["components"]) != 3:
+        raise ValueError("Use a series R and L from IN to OUT and a capacitor from OUT to ground.")
+    stage, = inner
+    parts = {part["kind"]: part for part in graph["components"]}
+    if set(parts) != {"r", "l", "c"}:
+        raise ValueError("Series RLC export requires one fixed resistor, one inductor, and one capacitor.")
+    series = {terminals(parts["r"]), terminals(parts["l"])}
+    if series != {frozenset(("in", stage)), frozenset((stage, "out"))} or terminals(parts["c"]) != {"out", "0"}:
+        raise ValueError("Use a series R and L from IN to OUT and a capacitor from OUT to ground.")
+    capacitance = parts["c"]["value"]
+    return parts["r"]["value"] * capacitance, parts["l"]["value"] * capacitance
+
+
+def sallen_key_terms(graph):
+    components = graph["components"]
+    amplifiers = [part for part in components if part["kind"] == "o"]
+    if len(components) != 5 or len(amplifiers) != 1:
+        raise ValueError("Sallen-Key export requires two fixed resistors, two capacitors and one ideal op-amp.")
+    output, minus, plus = (pin["node"] for pin in amplifiers[0]["pins"])
+    inner = set(graph["nodes"]) - {"in", "out", "0", plus}
+    if output != "out" or minus != output or plus in {"in", "out", "0"} or len(inner) != 1:
+        raise ValueError("Use an ideal unity-gain follower at OUT for the Sallen-Key circuit.")
+    stage, = inner
+    passive = {(part["kind"], terminals(part)): part["value"]
+               for part in components if part["kind"] != "o"}
+    positions = (("r", frozenset(("in", stage))), ("r", frozenset((stage, plus))),
+                 ("c", frozenset((stage, "out"))), ("c", frozenset((plus, "0"))))
+    if set(passive) != set(positions):
+        raise ValueError("Use two series resistors to the follower input, a feedback capacitor from OUT "
+                         "to the resistor junction and a capacitor from the follower input to ground.")
+    r1, r2, feedback, ground = (passive[key] for key in positions)
+    return (r1 + r2) * ground, r1 * r2 * feedback * ground
+
+
+def terminals(part):
+    return frozenset(pin["node"] for pin in part["pins"])
+
+
+def low_pass_source(label, linear, quadratic):
+    # Apply s = 2*fs*(1-z^-1)/(1+z^-1) to 1/(quadratic*s*s + linear*s + 1).
+    k = 96_000
+    p, q = linear * k, quadratic * k * k
+    denominator = 1 + p + q
+    if not math.isfinite(denominator) or min(p, q) <= 0:
+        raise ValueError("The component values exceed the supported numerical range.")
+    b = 1 / denominator
+    a1, a2 = (2 - 2 * q) / denominator, (1 - p + q) / denominator
+    if not (abs(a2) < 1 and 1 + a1 + a2 > 0 and 1 - a1 + a2 > 0):
+        raise ValueError("The rounded coefficients do not define a stable filter at 48 kHz.")
+    return f"""// {label}, bilinear transform at 48000 Hz.
+fun filter_sample(x:real, setting:real) : real {{
+  mem state_1;
+  mem state_2;
+  val y = ({b:.16e}) * x + state_1;
+  val next_1 = ({2 * b:.16e}) * x - ({a1:.16e}) * y + state_2;
+  val next_2 = ({b:.16e}) * x - ({a2:.16e}) * y;
+  state_1 = next_1;
+  state_2 = next_2;
+  return y;
+}}
+fun process(x:real) : real {{ return filter_sample(x, 1.0); }}
+fun noteOn(note:int, velocity:int, channel:int) {{}}
+fun noteOff(note:int, channel:int) {{}}
+fun controlChange(control:int, value:int, channel:int) {{}}
+"""

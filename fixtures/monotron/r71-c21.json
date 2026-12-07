@@ -1,0 +1,15 @@
+{
+  "source": "examples/monotron_DELAY_sch.pdf",
+  "page": 1,
+  "units": "PDF points from the upper-left corner",
+  "crop": [550, 42, 790, 210],
+  "wire_window": [600, 173, 734, 190],
+  "junctions": {"in": [624.98, 174.93], "out": [666.70, 174.93]},
+  "components": {
+    "R71": {"value": "4.7k", "pins": {"left": {"point": [630.75, 188.82], "node": "in"}, "right": {"point": [640.14, 188.82], "node": "series"}}},
+    "C21": {"value": "3300p", "pins": {"left": {"point": [654.19, 188.82], "node": "series"}, "right": {"point": [658.36, 188.82], "node": "out"}}},
+    "R73": {"value": "5.6k", "pins": {"left": {"point": [641.18, 174.93], "node": "in"}, "right": {"point": [650.57, 174.93], "node": "out"}}}
+  },
+  "open_wire": [[642.36, 188.82], [649.32, 188.82]],
+  "test_load": "10k"
+}

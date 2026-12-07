@@ -4,14 +4,14 @@
 [hidden]{display:none!important}*{box-sizing:border-box}body{margin:0;background:#eff1eb;color:#21342c;font:16px/1.6 "DM Sans",system-ui,sans-serif}main{max-width:760px;margin:5vh auto;padding:24px}h1{font-size:3rem;letter-spacing:-.05em;margin:.3em 0}h2{font-size:1.3rem}section,form{padding:24px;background:white;border:1px solid #bcc8bd;border-radius:12px;margin:1rem 0}a{color:#225e48}button{background:#204e3d;color:white;padding:9px 16px;border:0;border-radius:5px;font:inherit;cursor:pointer}input{max-width:100%;font:inherit}label{display:block;margin-bottom:.75rem}pre{overflow:auto;max-height:20rem;background:#eff3ed;padding:12px}summary{cursor:pointer}output{display:block}
 </style><main><nav><a href="/">circuit2vult</a> / Converter</nav><h1>Circuit converter</h1>
 <p>Upload the reference schematic or a single RC filter as a vector drawing or text netlist. Inspect the mapping before playing the model.</p>
-<form><label>Schematic PDF · up to 10 MB <input required type="file" accept="application/pdf"></label><button>Generate model</button>
+<form><label>Schematic PDF or netlist · up to 10 MB <input required type="file" accept=".pdf,.txt,.cir,.net"></label><button>Generate model</button>
 <details><summary>Supported RC input</summary><p>For a vector drawing, use one IEC rectangular resistor, one parallel-plate capacitor, straight horizontal or vertical wires and selectable labels IN, OUT and GND. Place each value beside its designator. <a href="/examples/vector_rc.pdf">Download a working drawing</a>.</p><p>Include one resistor and one capacitor on the same page. Use VR1 for a two-terminal variable resistor. Its value sets the maximum resistance. Swap the components for a high-pass filter.</p><pre>.netlist
 VR1 in out 10k
 C1 out 0 100n
 .end</pre></details></form><output id="status" role="status"></output>
 <section id="result" hidden><h2 id="title"></h2><h3>Extraction evidence</h3><ul id="evidence"></ul>
 <details><summary>Input PDF fingerprint (SHA-256)</summary><pre id="hash"></pre></details>
-<details><summary>Generated Vult</summary><pre id="source"></pre></details><a id="download">Download Vult</a>
+<details><summary>Generated Vult</summary><pre id="source"></pre></details><a id="download">Export Vult</a>
 <div id="preview"><h3>Audition</h3><p>A quiet sawtooth test signal feeds the compiled filter.</p><label id="parameter" hidden><span></span> <input type="range" min="1" max="100" value="100"> <output></output></label><button id="play">Play test signal</button></div>
 <a id="reference" href="/monotron" hidden>Open reference instrument</a></section></main>
 <script>
@@ -48,10 +48,14 @@ form.onsubmit=async event=>{
   event.preventDefault();form.querySelector('button').disabled=true;el('result').hidden=true;
   await stop();if(sourceURL)URL.revokeObjectURL(sourceURL);el('status').textContent='Reading schematic…';
   try{
-    const response=await fetch('/analyze',{method:'POST',body:form.querySelector('input').files[0]});
+    const file=form.querySelector('input').files[0];
+    const response=await fetch('/analyze',{method:'POST',body:file,
+      headers:{'Content-Type':/\.pdf$/i.test(file.name)?'application/pdf':'text/plain'}});
     if(!response.ok)throw Error(await response.text());
     const data=await response.json(), reference=data.kind==='reference';
-    el('title').textContent=reference?'Reference circuit':data.kind.replace('_','-')+' RC filter';
+    const titles={reference:'Reference circuit',rc_ladder:'Two-stage RC ladder',
+      rlc_low_pass:'Series RLC low-pass',sallen_key:'Unity-gain Sallen-Key low-pass'};
+    el('title').textContent=titles[data.kind]||data.kind.replace('_','-')+' RC filter';
     el('hash').textContent=data.digest;el('source').textContent=data.source;
     el('evidence').replaceChildren(...data.evidence.map(text=>{const li=document.createElement('li');li.textContent=text;return li;}));
     sourceURL=URL.createObjectURL(new Blob([data.source],{type:'text/plain'}));

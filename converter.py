@@ -1,5 +1,6 @@
 """Convert the reference schematic or an RC cell specified in a PDF."""
 import json
+from io import BytesIO
 import hashlib
 import math
 from pathlib import Path
@@ -10,16 +11,55 @@ import tempfile
 
 import pdfplumber
 
-from vector_rc import read_vector_rc
+from circuit_graph import NETLIST_BLOCK, component_statement, parse_netlist
+from rc_ladder import ladder_source
+from second_order import second_order_model
+from vector_rc import trace_vector_rc
 
 ROOT = Path(__file__).resolve().parent
 MONOTRON = "ce0d8d050366265ff3b909af76357342763815105aacfebd1146abd0c52020ae"
-SUFFIX = {"": 1, "k": 1e3, "meg": 1e6, "m": 1e-3, "u": 1e-6, "n": 1e-9, "p": 1e-12}
 
 
 def convert(pdf):
     result = analyze(pdf)
     return result["filename"], result["source"]
+
+
+def read_pdf_sections(pdf):
+    try:
+        with pdfplumber.open(pdf) as doc:
+            if len(doc.pages) > 20:
+                raise ValueError("Upload a PDF with at most 20 pages.")
+            pages = [page.extract_text() or "" for page in doc.pages]
+            drawing = None
+            if len(pages) == 1 and ".netlist" not in pages[0].lower():
+                drawing = trace_vector_rc(doc.pages[0])
+    except ValueError:
+        raise
+    except Exception as exc:
+        raise ValueError("The PDF is invalid, encrypted, or unreadable.") from exc
+    sections = [(number, match[1], page.count("\n", 0, match.start(1)) + 1)
+                for number, page in enumerate(pages, 1) for match in NETLIST_BLOCK.finditer(page.lower())]
+    if drawing is not None:
+        return [(1, drawing[0], 1)], drawing[1]
+    return sections, None
+
+
+def pdf_circuit_graph(pdf, error="Use a supported RC drawing or one selectable .netlist block."):
+    sections, origins = read_pdf_sections(pdf)
+    if len(sections) != 1:
+        raise ValueError(error)
+    page, text, first_line = sections[0]
+    return parse_netlist(text, page=page, first_line=first_line, vector_origins=origins)
+
+
+def studio_netlist(pdf):
+    if hashlib.sha256(pdf.read_bytes()).hexdigest() == MONOTRON:
+        return None
+    sections, _ = read_pdf_sections(pdf)
+    if len(sections) != 1:
+        raise ValueError("Use a supported RC drawing or one selectable .netlist block.")
+    return f".netlist\n{sections[0][1].strip()}\n.end"
 
 
 def analyze(pdf):
@@ -40,45 +80,59 @@ def analyze(pdf):
                     evidence.append(f'{block["nome"]}: {len(matches)} candidates; e.g. {sample["designador"]} on page {sample["pagina"]}.')
             return dict(kind="reference", filename="monotron_delay.vult", digest=digest,
                         evidence=evidence, source=(Path(work) / "vultgen/monotron_delay.vult").read_text())
-    try:
-        with pdfplumber.open(pdf) as doc:
-            if len(doc.pages) > 20:
-                raise ValueError("Upload a PDF with at most 20 pages.")
-            pages = [page.extract_text() or "" for page in doc.pages]
-            drawing = None
-            if len(pages) == 1 and ".netlist" not in pages[0].lower():
-                drawing = read_vector_rc(doc.pages[0])
-    except ValueError:
-        raise
-    except Exception as exc:
-        raise ValueError("The PDF is invalid, encrypted, or unreadable.") from exc
-    sections = [(number, match) for number, page in enumerate(pages, 1)
-                for match in re.findall(r"^\s*\.netlist\s*$([\s\S]*?)^\s*\.end\s*$", page.lower(), re.M)]
-    if drawing is not None:
-        sections = [(1, drawing)]
-    if len(sections) != 1:
-        raise ValueError("Unrecognized schematic. Include one RC cell as selectable text between .netlist and .end.")
+    graph = pdf_circuit_graph(
+        pdf, "Unrecognized schematic. Include one RC cell as selectable text between .netlist and .end."
+    )
+    return analyze_graph(graph, digest)
+
+
+def analyze_netlist(data):
+    return analyze_graph(parse_netlist(data.decode("utf-8-sig")), hashlib.sha256(data).hexdigest())
+
+
+def pdf_preview(pdf, page_number):
+    with pdfplumber.open(pdf) as doc:
+        page = doc.pages[page_number - 1]
+        x0, y0, x1, y1 = page.cropbox
+        resolution = min(144, 1200 * 72 / max(x1 - x0, y1 - y0))
+        image = page.to_image(resolution=resolution, antialias=True)
+        buffer = BytesIO()
+        image.original.save(buffer, format="PNG")
+        return image.bbox, buffer.getvalue()
+
+
+def analyze_graph(graph, digest):
     parts = {}
-    page, section = sections[0]
     control = None
-    evidence = ["Page 1 · Vector symbols and wire endpoints traced to IN, OUT and GND."] if drawing else []
-    for line in section.strip().splitlines():
-        fields = line.split()
-        if not fields or fields[0].startswith("*"):
-            continue
-        if len(fields) != 4:
-            raise ValueError("Invalid netlist line.")
-        name, a, b, raw = fields
-        value = re.fullmatch(r"(\d+(?:\.\d*)?|\.\d+)(meg|[kmunp]?)", raw)
-        variable = re.fullmatch(r"vr[0-9]+", name) is not None
-        key = "r" if variable else name[0]
-        if not re.fullmatch(r"(?:vr|r|c)[0-9]+", name) or key in parts or not value:
+    first_origin = graph["components"][0]["origin"]
+    evidence = ["Page 1 · Vector symbols and wire endpoints traced to IN, OUT and GND."] if first_origin["kind"] == "pdf_vector" else []
+    if any(part["kind"] in ("l", "o") for part in graph["components"]):
+        kind, label, source = second_order_model(graph)
+        evidence.extend(component_statement(part).upper() for part in graph["components"])
+        evidence.append(f"{label} · bilinear transform at 48 kHz.")
+        return dict(kind=kind, filename=f"{kind}.vult", digest=digest, evidence=evidence,
+                    control=None, source=source, graph=graph)
+    if len(graph["components"]) >= 4:
+        source = ladder_source(graph)
+        evidence.extend(component_statement(part).upper() for part in graph["components"])
+        evidence.append("Two-stage RC ladder · trapezoidal nodal update at 48 kHz.")
+        return dict(kind="rc_ladder", filename="rc_ladder.vult", digest=digest, evidence=evidence,
+                    control=None, source=source, graph=graph)
+    for component in graph["components"]:
+        name = component["id"]
+        variable = component["kind"] == "vr"
+        key = "r" if variable else component["kind"]
+        if (not re.fullmatch(r"(?:vr|r|c)[0-9]+", name) or key in parts
+                or component["literal"].endswith("g")):
             raise ValueError("Use one resistor and one capacitor with positive values.")
-        magnitude = float(value[1]) * SUFFIX[value[2]]
-        if not math.isfinite(magnitude) or magnitude <= 0:
-            raise ValueError("Component values must be finite and positive.")
+        a, b = (pin["node"] for pin in component["pins"])
+        magnitude = component["value"]
         parts[key] = ({a, b}, magnitude)
-        evidence.append(f"Page {page} · {line.strip().upper()} → {key.upper()} between {a} and {b} ({magnitude:g} {'ohms' if key == 'r' else 'F'}).")
+        origin = component["origin"]
+        location = f'Page {origin["page"]}' if "page" in origin else f'Netlist line {origin["line"]}'
+        unit = "ohms" if key == "r" else "F"
+        evidence.append(f"{location} · {component_statement(component).upper()} → "
+                        f"{key.upper()} between {a} and {b} ({magnitude:g} {unit}).")
         if variable:
             control = name.upper()
     if set(parts) != {"r", "c"}:
@@ -119,4 +173,4 @@ fun noteOff(note:int, channel:int) {{}}
 fun controlChange(control:int, value:int, channel:int) {{}}
 """
     return dict(kind=kind, filename=f"{kind}.vult", digest=digest, evidence=evidence,
-                control=control, source=source)
+                control=control, source=source, graph=graph)

@@ -1,14 +1,29 @@
 from http.server import BaseHTTPRequestHandler, HTTPServer
 from pathlib import Path
+import base64
+import hashlib
 import json
 import subprocess
 import tempfile
 
-from converter import ROOT, analyze
+from circuit_graph import parse_netlist, to_netlist
+from converter import MONOTRON, ROOT, analyze, analyze_netlist, pdf_circuit_graph, pdf_preview, studio_netlist
+from monotron_audit import audit_monotron
 
 
 class ConverterHandler(BaseHTTPRequestHandler):
     def do_GET(self):
+        if self.path == "/studio":
+            self.reply(200, "text/html; charset=utf-8", (ROOT / "web/circuit-studio.html").read_bytes())
+            return
+        if self.path in ("/studio/monotron-audit", "/studio/monotron-audit?case=open"):
+            audit = audit_monotron(open_wire=self.path.endswith("?case=open"))
+            self.reply(200, "application/json", json.dumps(audit).encode())
+            return
+        if self.path == "/studio/monotron-crop":
+            crop = ROOT / "fixtures/monotron/r71-c21.png"
+            self.reply(200, "image/png", crop.read_bytes())
+            return
         if self.path == "/examples/vector_rc.pdf":
             self.reply(200, "application/pdf", (ROOT / "examples/vector_rc.pdf").read_bytes(), "vector_rc.pdf")
             return
@@ -32,19 +47,47 @@ class ConverterHandler(BaseHTTPRequestHandler):
         self.end_headers()
         self.wfile.write(body)
 
+    def reply_graph(self, graph, pdf=None):
+        payload = {"graph": graph, "netlist": to_netlist(graph)}
+        origin = graph["components"][0]["origin"]
+        if pdf is not None and origin["kind"] == "pdf_vector":
+            bounds, png = pdf_preview(pdf, origin["page"])
+            payload["preview"] = {"bounds": bounds, "page": origin["page"],
+                                  "png": base64.b64encode(png).decode("ascii")}
+        self.reply(200, "application/json", json.dumps(payload).encode())
+
     def do_POST(self):
-        if self.path not in ("/convert", "/analyze"):
+        if self.path not in ("/convert", "/analyze", "/netlist", "/circuit-graph"):
             self.send_error(404)
             return
         try:
             size = int(self.headers.get("Content-Length", "0"))
             if not 0 < size <= 10 * 1024 * 1024:
-                self.reply(413, "text/plain", "Upload a PDF of up to 10 MB.".encode())
+                self.reply(413, "text/plain", "Upload a file of up to 10 MB.".encode())
+                return
+            data = self.rfile.read(size)
+            text_input = self.headers.get_content_type() == "text/plain" and not data.startswith(b"%PDF")
+            if self.path == "/circuit-graph" and text_input:
+                self.reply_graph(parse_netlist(data.decode("utf-8-sig")))
                 return
             with tempfile.TemporaryDirectory() as work:
                 pdf = Path(work) / "entrada.pdf"
-                pdf.write_bytes(self.rfile.read(size))
-                result = analyze(pdf)
+                pdf.write_bytes(data)
+                if self.path == "/circuit-graph":
+                    if hashlib.sha256(data).hexdigest() == MONOTRON:
+                        self.reply(409, "text/plain", b"Open the Monotron branch audit.")
+                    else:
+                        preview = pdf if self.headers.get("X-Circuit-Preview") == "1" else None
+                        self.reply_graph(pdf_circuit_graph(pdf), preview)
+                    return
+                if self.path == "/netlist":
+                    netlist = studio_netlist(pdf)
+                    if netlist is None:
+                        self.reply(409, "text/plain", b"The Monotron pin graph is incomplete. Open /workbench to inspect the extraction evidence.")
+                        return
+                    self.reply(200, "text/plain; charset=utf-8", netlist.encode())
+                    return
+                result = analyze_netlist(data) if text_input else analyze(pdf)
                 if self.path == "/analyze":
                     if result["kind"] != "reference":
                         compiler = ROOT / "node_modules/.bin/vultc"

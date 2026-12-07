@@ -53,3 +53,7 @@ Run `.venv/bin/python scripts/check_studio.py` from the repository root. This ch
 
 
 The hosted Studio and RC Vult generator now share a versioned circuit graph. The Chromium check compares PDF and text topology through their actual upload paths, checks terminal coordinates and text line numbers, and confirms that the PDF graph used by the Studio is the one returned by Vult analysis. The Korg audit only passes a graph to the solver when all inspected terminals match.
+
+## Vector topology fixtures
+
+`tests/test_vector_topology.py` builds small vector PDFs with known wiring. The 90°, 180° and 270° page rotations and the 0.45× and 2.5× scale variants retain the original RC graph and byte-identical Vult source. An unmarked crossing keeps OUT and ground separate whether the two wires are continuous or split at the intersection. A filled dot at the same crossing joins the wires, so the converter reports conflicting labels. A T-junction connects when a wire ends in the middle of another segment. These fixtures cover the isolated RC reader. Additional symbol families, unlabeled ground symbols and broader drawing conventions are listed in the [roadmap](roadmap.md).

@@ -1,14 +1,10 @@
 # Circuit2DSP
 
-Generate portable Vult DSP from supported circuit descriptions for firmware, game audio, VST plugins, DIY synths and browser instruments. The Korg schematic is the first proof of concept. **cyBORG Delay monotrem** is a 48 kHz behavioral model based on the Korg Monotron Delay schematic. Its panel exposes the ribbon, volume, LFO rate and depth, filter cutoff, delay time, and feedback.
+Circuit2DSP turns supported circuit descriptions into inspectable digital signal processing. **Circuit Studio** is the browser interface for inspecting and simulating a circuit. **Vult** is the first code export target. The repository and Python package retain the `circuit-to-vult` and `circuit2vult` names.
 
-## Play the instrument
+## Quick start
 
-Download the [standalone instrument](./monotron.html) using GitHub's **Download raw file** action, then open it in a browser. Press and slide on the ribbon to start audio. The **Signal lab** section includes the original reference PDF, the compiler input, SHA-256 fingerprints, and an offline copy of the entire page.
-
-## Run Circuit Studio and the Vult converter
-
-Use Python 3.11 or later. From the repository root:
+Install Python 3.11 or newer, Node.js and npm, then run these commands from the repository root.
 
 ```sh
 python -m venv .venv
@@ -18,38 +14,43 @@ npm ci
 python app.py
 ```
 
-Open `/studio` on port 3000 to inspect and listen to a supported linear circuit. Load a text netlist, a PDF with a selectable `.netlist` block, or the [vector RC drawing](examples/vector_rc.pdf). The hosted Studio uses Python to read PDFs and simulates the extracted netlist in the browser. The same HTML also runs standalone with text files or pasted netlists. Standalone PDF text extraction requires network access to pdf.js. Hosted uploads share the same circuit graph as RC Vult generation. Open **Component sources** to inspect PDF terminal coordinates or netlist line numbers.
+| Route | What it does |
+| --- | --- |
+| `/studio` | Load the [vector RC example](examples/vector_rc.pdf), a text netlist, or a PDF containing a selectable `.netlist` block. Explore node voltages, change component values and listen to the output. Open **Component sources** to see PDF terminal coordinates or netlist line numbers. |
+| `/workbench` | Inspect PDF extraction evidence, listen to supported RC filters running the compiled Vult kernel, and use **Export Vult** to download the source. |
+| `/monotron` | Play the **cyBORG Delay monotrem** reference instrument. Its Signal Lab provides the compiler input, fingerprints and the reference schematic. |
 
-Open `/workbench` to inspect PDF extraction evidence and export Vult. It generates and auditions compiled DSP for first-order RC filters. A two-terminal variable resistor named VR1 (or another VR number) generates a resistance control. The drawing reader traces orthogonal wires between an IEC resistor and two capacitor plates, using nearby selectable values and IN, OUT and GND labels.
+The server listens on port 3000. For local development, open `http://localhost:3000/studio` on the machine running the server. In a managed Cloud environment, use its shared browser or configured preview.
 
-Open `/monotron` to play the standalone reference instrument. The converter identifies the bundled Korg schematic by its SHA-256 digest and exports its behavioral model. Studio simulation of the Korg circuit requires a verified pin graph.
+## Supported workflows
 
-## Rebuild the standalone lab
+- **Vector PDFs.** The reader handles an isolated first-order low-pass or high-pass RC cell with one IEC rectangular resistor, two parallel capacitor plates, orthogonal wires, and selectable component values and IN, OUT, and GND labels. Fixtures verify quarter-turn rotations, uniform resizing, T-junctions, and marked and unmarked crossings. Unknown symbols, ambiguous terminals and conflicting labels stop conversion. See [verification notes](docs/example-evidence.md).
+- **Linear netlists.** Studio accepts resistors, two-terminal variable resistors, capacitors, inductors and ideal op-amps. Hosted PDF and netlist uploads use a shared graph with component and terminal provenance. Studio simulates the graph in JavaScript. The Vult generator derives coefficients from the graph for first-order RC filters at 48 kHz. Use a `VR` designator for a variable resistance in a supported Vult RC model.
+- **Korg schematic audit.** Upload the bundled [Monotron Delay schematic](examples/monotron_DELAY_sch.pdf) or select **Audit Korg schematic** in Studio. The audit checks the annotated R71/C21/R73 branch and shows the pins on the source crop. The intact branch can be simulated with an ideal input and an explicit 10 kΩ test load. The synthetic open-wire case identifies the two disconnected terminals and disables branch simulation.
+- **Offline playback.** Download [`monotron.html`](monotron.html) and open it in a browser. Press and slide on the ribbon to start audio. The complete instrument uses behavioral models for oscillator, modulation, filter, delay and amplifier. Its fidelity to physical hardware has yet to be measured. [Circuit Studio's HTML](web/circuit-studio.html) also runs independently with pasted netlists and text files. Its standalone PDF text reader loads PDF.js over the network.
 
-With the Python dependencies installed, use Node.js and npm to run the pinned Vult compiler:
+## Verify and rebuild
 
 ```sh
+python -m unittest discover -s tests -v
+python scripts/check_examples.py
+python scripts/check_studio.py
 python scripts/build_lab.py --compiler node_modules/.bin/vultc
 ```
 
-The build extracts the reference circuit blocks, generates the Vult model, appends the browser compilation entry point, and runs `vultc -jscode`. It embeds the compiler output, source and schematic in `monotron.html`. The browser sends the live panel settings to the compiled `Player_monotron_delay_do` function. No server or compiler is required for playback.
+The Studio check requires Playwright for Node, Chromium and the ngspice shared library. It compares 48 kHz impulse responses from the browser solver and compiled Vult, and checks gain and phase for the isolated Korg branch against ngspice. See [test requirements, test conditions and results](docs/example-evidence.md#studio-verification-at-48-khz).
 
-## Repository layout
+The lab build regenerates the tracked `monotron.html` using the locked Vult compiler. It embeds the reference PDF, exact compiler input, and generated JavaScript. Playback requires only the HTML and a browser.
+
+## Project map
 
 | Path | Purpose |
 | --- | --- |
-| `app.py`, `converter.py`, `index.html` | Development server, PDF conversion, and upload interface |
-| `examples/monotron_DELAY_sch.pdf` | Korg reference schematic |
-| `circuit2vult/` | Schematic extraction, connectivity, block classification, and DSP generation |
-| `web/` | Editable lab interface and Vult compiler entry point |
-| `web/circuit-studio.html` | Linear netlist simulator and visual inspection interface |
-| `scripts/build_lab.py` | Reproducible lab build |
-| `monotron.html` | Generated offline instrument |
+| `app.py`, `converter.py`, `circuit_graph.py` | HTTP routes, PDF ingestion, shared netlist graph and RC code export |
+| `vector_rc.py` | Vector RC symbol recognition, wire tracing and source coordinates |
+| `web/circuit-studio.html`, `web/workbench.html` | Browser simulation and Vult export interfaces |
+| `monotron_audit.py`, `fixtures/monotron/` | Scoped Korg pin audit, reference annotation and schematic crop |
+| `circuit2vult/` | General reference extraction, block classification and Vult generation |
+| `scripts/`, `tests/` | Reproducible lab build, regression tests and browser verification |
 
-The reference DSP uses behavioral templates. Agreement with measurements from a physical Monotron Delay has yet to be established. The schematic and original product identification are attributed to Korg.
-
-## Attribution and use
-
-circuit2vult is independent of Korg. Korg and Monotron are trademarks of their respective owner. [Official Korg schematic (PDF)](https://www.korg.com/download/global/monotron_delay_schematic/monotron_DELAY_sch.pdf). Use materials for which you have the necessary rights. Conversion grants no third-party intellectual property rights.
-
-[Project memory, activation guide and roadmap](PROJECT_MEMORY.md)
+[Roadmap](docs/roadmap.md) · [Project history and handoff](PROJECT_MEMORY.md) · [Licensing and credits](docs/credits-and-licenses.md)

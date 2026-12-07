@@ -9,13 +9,68 @@ def read_vector_rc(page):
     return trace_vector_rc(page)[0]
 
 
+def vector_words(page, scale):
+    words = page.extract_words(return_chars=True, x_tolerance=3 * scale, y_tolerance=3 * scale)
+    for word in words:
+        a, b, *_ = word["chars"][0]["matrix"]
+        if (a < 0 and word["upright"]) or (b > 0 and not word["upright"]):
+            word["text"] = word["text"][::-1]
+    return words
+
+
+def wire_graph(wires, dots, dot_tolerance):
+    """Connect wire segments, keeping the two axes separate at unmarked crosses."""
+    axes = [0 if a[1] == b[1] else 1 for a, b in wires]
+    contacts = defaultdict(set)
+    graph = [set() for _ in wires]
+    crossings = set()
+
+    def on(point, segment):
+        return all(lo <= value <= hi for lo, value, hi in zip(segment[0], point, segment[1]))
+
+    for point in {end for wire in wires for end in wire}:
+        contacts[point].update(i for i, wire in enumerate(wires) if on(point, wire))
+    for i, j in combinations(range(len(wires)), 2):
+        if axes[i] == axes[j]:
+            continue
+        h, v = (i, j) if axes[i] == 0 else (j, i)
+        point = (wires[v][0][0], wires[h][0][1])
+        if on(point, wires[h]) and on(point, wires[v]):
+            crossings.add(point)
+            contacts[point].update((h, v))
+
+    marked = set()
+    for dot in dots:
+        candidates = [point for point in crossings if dist(point, dot) <= dot_tolerance]
+        if len(candidates) != 1:
+            raise ValueError("Vector RC drawing: junction dot does not identify one wire intersection.")
+        marked.add(candidates[0])
+
+    for point, segments in contacts.items():
+        arms = {(axes[i], end[axes[i]] > point[axes[i]])
+                for i in segments for end in wires[i] if end[axes[i]] != point[axes[i]]}
+        for i, j in combinations(segments, 2):
+            if axes[i] == axes[j] or len(arms) < 4 or point in marked:
+                graph[i].add(j)
+                graph[j].add(i)
+    return graph
+
+
+def filled_junction(curve):
+    operators = [op[0] for op in curve["path"]]
+    return curve["fill"] and operators in (["m", "c", "c", "c", "c", "h"], ["m", "c", "c", "c", "c"])
+
+
 def trace_vector_rc(page):
     def reject(reason):
         raise ValueError(f"Vector RC drawing: {reason}.")
 
-    words = page.extract_words()
     rectangles = list(page.rects)
+    junctions = []
     for curve in page.curves:
+        if filled_junction(curve):
+            junctions.append(curve)
+            continue
         path = curve["path"]
         points = [op[1] for op in path if op[0] in ("m", "l")]
         corners = {(x, y) for x in (curve["x0"], curve["x1"])
@@ -38,11 +93,21 @@ def trace_vector_rc(page):
     x, y, w, h = rect["x0"], rect["top"], rect["width"], rect["height"]
     if min(w,h) <= 0 or max(w,h) < 1.5 * min(w,h):
         reject("ambiguous resistor shape")
+    scale = min(w, h) / 12
+    words = vector_words(page, scale)
+    dots = []
+    for junction in junctions:
+        dw, dh = junction["width"], junction["height"]
+        if not (scale <= min(dw, dh) and max(dw, dh) <= 6 * scale
+                and max(dw, dh) <= 1.2 * min(dw, dh)):
+            reject("unsupported filled junction shape")
+        dots.append(((junction["x0"] + junction["x1"]) / 2,
+                     (junction["top"] + junction["bottom"]) / 2))
     pins = ([(x,y+h/2),(x+w,y+h/2)] if w>h else [(x+w/2,y),(x+w/2,y+h)])
     center = lambda pair: tuple((a+b)/2 for a,b in zip(*pair))
     ends = {p for line in lines for p in line}
     def snap(point):
-        nearby = [p for p in ends if dist(p,point)<=0.6]
+        nearby = [p for p in ends if dist(p,point)<=0.6 * scale]
         if len(nearby)!=1:
             reject("missing or ambiguous component terminal")
         return nearby[0]
@@ -55,62 +120,79 @@ def trace_vector_rc(page):
         if a[axis]!=c[axis] or b[axis]!=d[axis] or (c[1]==d[1])!=horizontal:
             continue
         gap=dist(a,c)
-        if not 1 <= gap <= dist(a,b)*0.75:
+        if not scale <= gap <= dist(a,b)*0.75:
             continue
         midpoints = [center(lines[k]) for k in (i,j)]
-        if all(any(dist(m,p)<=0.6 for p in ends) for m in midpoints):
+        if all(any(dist(m,p)<=0.6 * scale for p in ends) for m in midpoints):
             plates.append((i,j,midpoints))
     if len(plates)!=1:
         reject("could not identify one wired pair of capacitor plates")
     i,j,mids=plates[0]
     cp=list(map(snap,mids))
-    wires=[line for k,line in enumerate(lines) if k not in (i,j)]
-    vertices={p for line in wires for p in line}
-    graph=defaultdict(set)
-    for a,b in wires:
-        chain=sorted(p for p in vertices if all(lo<=v<=hi for lo,v,hi in zip(a,p,b)))
-        for first,second in zip(chain,chain[1:]):
-            graph[first].add(second)
-            graph[second].add(first)
+    wires = [line for k, line in enumerate(lines) if k not in (i, j)]
+    vertices = {point for wire in wires for point in wire}
+    graph = wire_graph(wires, dots, 0.6 * scale)
+
     def word_center(word):
-        return ((word['x0']+word['x1'])/2,(word['top']+word['bottom'])/2)
-    nets={}
-    for node,pattern in [('in','IN'),('out','OUT'),('0','GND|0')]:
-        labels=[w for w in words if re.fullmatch(pattern,w['text'],re.I)]
-        if len(labels)!=1:
-            reject("label the three nets IN, OUT and GND")
-        points=sorted((dist(word_center(labels[0]),p),p) for p in vertices)
-        if points[0][0]>30 or (len(points)>1 and points[1][0]-points[0][0]<2):
-            reject("ambiguous net label")
-        stack=[points[0][1]]
+        return ((word["x0"] + word["x1"]) / 2, (word["top"] + word["bottom"]) / 2)
+
+    def endpoint_segments(point):
+        return [i for i, wire in enumerate(wires) if point in wire]
+
+    def connected(seed):
+        seen = set()
+        stack = [seed]
         while stack:
-            p=stack.pop()
-            if p in nets:
-                if nets[p]!=node: reject("conflicting net labels")
-                continue
-            nets[p]=node
-            stack.extend(graph[p])
-    if vertices!=nets.keys() or any(p not in nets for p in rp+cp):
+            segment = stack.pop()
+            if segment not in seen:
+                seen.add(segment)
+                stack.extend(graph[segment])
+        return seen
+
+    nets = {}
+    for node, pattern in [("in", "IN"), ("out", "OUT"), ("0", "GND|0")]:
+        labels = [word for word in words if re.fullmatch(pattern, word["text"], re.I)]
+        if len(labels) != 1:
+            reject("label the three nets IN, OUT and GND")
+        points = sorted((dist(word_center(labels[0]), p), p) for p in vertices)
+        if points[0][0] > 30 * scale or (len(points) > 1 and points[1][0] - points[0][0] < 2 * scale):
+            reject("ambiguous net label")
+        seeds = endpoint_segments(points[0][1])
+        segments = connected(seeds[0])
+        if not set(seeds) <= segments:
+            reject("net label touches an unmarked crossing")
+        for segment in segments:
+            if segment in nets and nets[segment] != node:
+                reject("conflicting net labels")
+            nets[segment] = node
+
+    if len(nets) != len(wires):
         reject("unresolved wire or terminal")
+    terminal_nets = {}
+    for point in rp + cp:
+        labels = {nets[i] for i in endpoint_segments(point)}
+        if len(labels) != 1:
+            reject("unresolved or ambiguous component terminal")
+        terminal_nets[point] = labels.pop()
     rows=[]
     origins = {}
     for kind,terminals,unit in [('R',rp,r'(?:ohms?|Ω)?'),('C',cp,r'F?')]:
         refs=[w for w in words if re.fullmatch(kind+r'\d+',w['text'],re.I)]
-        if len(refs)!=1 or dist(word_center(refs[0]),center(terminals))>45:
+        if len(refs)!=1 or dist(word_center(refs[0]),center(terminals))>45 * scale:
             reject("missing or ambiguous component designator")
         values=[]
         for word in words:
             raw=word['text'].replace('µ','u').replace('μ','u')
             match=re.fullmatch(r'(\d+(?:\.\d+)?)(meg|[kmunpM]?)'+unit,raw,re.I)
-            if match and raw!='0' and dist(word_center(refs[0]),word_center(word))<=40:
+            if match and raw!='0' and dist(word_center(refs[0]),word_center(word))<=40 * scale:
                 values.append((dist(word_center(refs[0]),word_center(word)),match))
         values.sort(key=lambda entry:entry[0])
-        if not values or (len(values)>1 and values[1][0]-values[0][0]<3):
+        if not values or (len(values)>1 and values[1][0]-values[0][0]<3 * scale):
             reject("missing or ambiguous component value")
         number,suffix=values[0][1].groups()
         suffix='meg' if suffix=='M' else suffix.lower()
         name = refs[0]["text"].lower()
         origins[name] = {"label": [refs[0][k] for k in ("x0", "top", "x1", "bottom")],
                          "terminals": terminals}
-        rows.append(" ".join([name, *(nets[p] for p in terminals), number + suffix]))
+        rows.append(" ".join([name, *(terminal_nets[p] for p in terminals), number + suffix]))
     return "\n".join(rows), origins

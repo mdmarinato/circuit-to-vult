@@ -110,9 +110,9 @@ The [README](#quick-start) owns setup and usage. Use Python 3.11 or newer, the p
 - The three-bar ground symbol requires a lead at the center of its longest bar. A nearby detached symbol cannot ground the floating lead. Grounding an OUT net with conflicting evidence is rejected.
 - Equivalent line segments and multi-vertex paths yield the same graph, terminal coordinates and Vult. A 0.25-point fixture gap stays open, and a PDF move operation does not add a physical segment. Diagonal wire paths remain outside current coverage.
 
-**Latest check.** A sideways capacitor with bent leads preserves the expected pin graph and Vult coefficients at 0° and 90°. The 27 Python tests, example checks, and Chromium/Vult/ngspice suite passed.
+**Latest check.** A sideways capacitor with bent leads preserves the pin graph and Vult coefficients at 0° and 90°. The three-bar ground symbol also accepts uneven spacing with bounded gaps in the same direction. A 3/5-point fixture preserved the graph and coefficients at 0°, 90° and 270°. The same fixture with a 0.25-point lead gap was rejected. All 29 Python tests, the example checks and the Chromium/Vult/ngspice suite passed.
 
-**Next experiment.** Add an annotated alternative ground symbol with a nearby decoy or an open connection. Define the expected graph before changing the recognizer. Check rotated rendering and the existing ground, junction and crossing fixtures. Report supported cases, unresolved cases and incorrect joins separately. Review broader drawing conventions only as fixtures establish their behavior. [Vector evidence](#vector-topology-fixtures) · [Multi-segment path evidence](#multi-segment-vector-paths)
+**Next experiment.** Annotate a triangular ground symbol and verify its lead, including an open connection and rotation. Keep diagonal wiring outside this symbol subject to the existing rejection check. [Vector evidence](#vector-topology-fixtures) · [Multi-segment path evidence](#multi-segment-vector-paths)
 
 ### Phase 6 · Graph-derived linear DSP and response validation
 

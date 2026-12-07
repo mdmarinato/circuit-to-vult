@@ -72,9 +72,11 @@ def ground_symbols(lines, scale):
             first, second, third = sorted(triple, key=lambda bar: bar[3], reverse=True)
             i, level, center, length = first
             step = second[1] - level
+            next_step = third[1] - second[1]
             if (not 6 * scale <= length <= 24 * scale
                     or not scale <= abs(step) <= 6 * scale
-                    or abs(third[1] - second[1] - step) > 0.4 * scale
+                    or not scale <= abs(next_step) <= 6 * scale
+                    or not 0.5 <= next_step / step <= 2.0
                     or any(abs(bar[2] - center) > 0.25 * scale for bar in (second, third))
                     or not 0.45 * length <= second[3] <= 0.85 * length
                     or not 0.25 * length <= third[3] <= 0.75 * second[3]):

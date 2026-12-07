@@ -9,7 +9,7 @@ from converter import analyze
 
 def vector_fixture(rotation=0, scale=1, crossing=False, split=False, dot=False, tee=False,
                    ground_symbol=False, ground_gap=0, ground_label=False, ground_on_output=False,
-                   routed_wire=None, sideways_capacitor=False):
+                   routed_wire=None, sideways_capacitor=False, ground_offsets=(0, 4, 8)):
     wires = [
         "45 139 m 85 139 l", "125 139 m 190 139 l", "190 139 m 237 139 l",
         "190 139 m 190 98 l", "180 98 m 200 98 l", "180 91 m 200 91 l",
@@ -43,7 +43,7 @@ def vector_fixture(rotation=0, scale=1, crossing=False, split=False, dot=False, 
         else:
             wires[6] = f"190 91 m 190 {y + ground_gap} l"
         wires.extend(f"{x - half} {y - offset} m {x + half} {y - offset} l"
-                     for half, offset in ((9, 0), (6, 4), (3, 8)))
+                     for half, offset in zip((9, 6, 3), ground_offsets))
     if routed_wire:
         # The output branch takes a two-corner detour before reaching the capacitor.
         route = ["190 139 m 190 126 l", "190 126 m 172 126 l",
@@ -175,3 +175,14 @@ class VectorTopologyTests(TestCase):
                 self.assert_same_circuit(
                     self.analyze_fixture(sideways_capacitor=True, rotation=rotation)
                 )
+
+    def test_uneven_ground_bar_spacing_preserves_circuit(self):
+        for rotation in (0, 90, 270):
+            with self.subTest(rotation=rotation):
+                self.assert_same_circuit(self.analyze_fixture(
+                    ground_symbol=True, ground_offsets=(0, 3, 8), rotation=rotation
+                ))
+
+    def test_uneven_ground_bars_do_not_bridge_open_lead(self):
+        with self.assertRaisesRegex(ValueError, "ground symbol has no connected lead"):
+            self.analyze_fixture(ground_symbol=True, ground_offsets=(0, 3, 8), ground_gap=0.25)

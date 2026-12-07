@@ -229,9 +229,10 @@ def trace_vector_rc(page):
     monochrome = kicad and bool(page.lines) and all(
         line["stroking_color"] == (0.0, 0.0, 0.0) for line in page.lines
     )
-    if monochrome:
+    bare_monochrome = monochrome and not page.annots
+    if monochrome and not bare_monochrome:
         wire_lines, symbol_lines = monochrome_kicad_geometry(page)
-    elif kicad:
+    elif kicad and not bare_monochrome:
         wire_lines = [line for line in page.lines if line["stroking_color"] == KICAD_WIRE]
         symbol_lines = [line for line in page.lines if line["stroking_color"] == KICAD_SYMBOL]
     rectangles = [rect for rect in page.rects if not kicad or monochrome or rect["stroking_color"] == KICAD_SYMBOL]
@@ -262,9 +263,7 @@ def trace_vector_rc(page):
                 or any(a[0] != b[0] and a[1] != b[1] for a,b in zip(points, points[1:]+points[:1]))):
             reject("unsupported vector path")
         rectangles.append(curve)
-    lines.extend(orthogonal_segment((line["x0"], line["top"]), (line["x1"], line["bottom"]))
-                 for line in (wire_lines + symbol_lines if kicad else page.lines))
-    if len(rectangles) != 1 or not 4 <= len(lines) <= 80 or page.images:
+    if len(rectangles) != 1 or page.images:
         reject("expected one rectangular resistor, two capacitor plates and straight wires")
     rect = rectangles[0]
     x, y, w, h = rect["x0"], rect["top"], rect["width"], rect["height"]
@@ -284,6 +283,22 @@ def trace_vector_rc(page):
             else:
                 separated.append(word)
         words = separated
+    if bare_monochrome:
+        # KiCad renders selectable text and matching visible glyph strokes.
+        # Discard only strokes wholly inside the padded text bounds.
+        padding = 5 * scale
+        drawing_lines = [
+            line for line in page.lines
+            if not any(word["x0"] - padding <= line["x0"] <= line["x1"] <= word["x1"] + padding
+                       and word["top"] - padding <= line["top"] <= line["bottom"] <= word["bottom"] + padding
+                       for word in words)
+        ]
+    else:
+        drawing_lines = wire_lines + symbol_lines if kicad else page.lines
+    lines.extend(orthogonal_segment((line["x0"], line["top"]), (line["x1"], line["bottom"]))
+                 for line in drawing_lines)
+    if not 4 <= len(lines) <= 80:
+        reject("expected straight RC wires and capacitor plates")
     dots = []
     for junction in junctions:
         dw, dh = junction["width"], junction["height"]
@@ -379,7 +394,9 @@ def trace_vector_rc(page):
         terminal_nets[point] = labels.pop()
     rows=[]
     origins = {}
-    if kicad:
+    if bare_monochrome:
+        wire_ends = {point for point in vertices if len(endpoint_segments(point)) > 1}
+    elif kicad:
         wire_ends = {point for line in wire_lines
                      for point in orthogonal_segment((line["x0"], line["top"]), (line["x1"], line["bottom"]))}
     for kind,terminals,unit in [('R',rp,r'(?:ohms?|Ω)?'),('C',cp,r'F?')]:

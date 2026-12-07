@@ -82,3 +82,19 @@ class KiCadFixtureTests(TestCase):
                     [(part["id"], part["literal"], part["pins"]) for part in plain["graph"]["components"]],
                     [(part["id"], part["literal"], part["pins"]) for part in color["graph"]["components"]],
                 )
+
+    def test_monochrome_without_popups_preserves_pins_and_vult(self):
+        folder = ROOT / "fixtures/kicad"
+        for name in ("rc", "high_pass"):
+            with self.subTest(circuit=name):
+                color = analyze(folder / f"{name}.pdf")
+                bare = analyze(folder / f"{name}_mono_no_popups.pdf")
+                self.assertEqual(bare["source"], color["source"])
+                self.assertEqual(
+                    [(part["id"], part["pins"]) for part in bare["graph"]["components"]],
+                    [(part["id"], part["pins"]) for part in color["graph"]["components"]],
+                )
+
+    def test_monochrome_without_popups_rejects_open_pin(self):
+        with self.assertRaisesRegex(ValueError, "unresolved wire or terminal"):
+            analyze(ROOT / "fixtures/kicad/high_pass_open_mono_no_popups.pdf")

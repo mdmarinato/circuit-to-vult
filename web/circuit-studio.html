@@ -37,7 +37,20 @@ i{color:var(--dim);font-style:normal}b.v{color:var(--c);font-weight:600}
 <header><h1>Circuit Studio</h1>
 <select id="pre" aria-label="Example circuit"></select>
 <label class="btn">Upload PDF / netlist<input id="file" type="file" accept=".pdf,.txt,.cir,.net" hidden></label>
-<button id="play">▶ Listen</button></header>
+<button id="play">▶ Listen</button>
+<button id="audit" hidden>Audit Korg schematic</button></header>
+<section id="audit-panel" class="card" hidden>
+<h2>Korg Monotron Delay · R71 / C21</h2>
+<p id="audit-source"></p>
+<div style="position:relative;max-width:780px">
+  <img id="audit-crop" alt="Korg schematic crop showing R71 and C21 in series, in parallel with R73" style="width:100%;display:block">
+  <svg id="audit-markers" aria-hidden="true" preserveAspectRatio="none" style="position:absolute;inset:0;width:100%;height:100%;pointer-events:none"></svg>
+</div>
+<label><input type="checkbox" id="audit-open"> Inspect the open-wire test case</label>
+<ul id="audit-terminals"></ul>
+<p id="audit-load"></p>
+<button id="audit-simulate" hidden>Simulate verified branch</button>
+</section>
 <main>
 <section class="card"><div id="stage"><svg id="svg" viewBox="0 0 1000 520" role="img" aria-label="Live circuit visualization"></svg><canvas id="scope" width="300" height="70"></canvas></div>
 <div id="msg" role="status"></div>
@@ -75,12 +88,16 @@ function build(){const T=1/fs,ops=C.filter(c=>c.k=='O');M=N+1+ops.length;const A
  for(const c of C){if(c.k=='R')c.g=1/c.v;if(c.k=='C')c.g=2*c.v*fs;if(c.k=='L')c.g=T/(2*c.v);if(c.g){st(c.a,c.b,c.g);c.h=c.h||0}}
  const i0=NI.in-1;A[i0][N]=1;A[N][i0]=1;ops.forEach((o,j)=>{const r=N+1+j;o.r=r;if(o.o)A[o.o-1][r]=1;if(o.a)A[r][o.a-1]-=1;if(o.b)A[r][o.b-1]+=1});Ainv=inv(A)}
 const rhs=()=>new Float64Array(M);let R_=null;
-function run(n,out){R_=R_&&R_.length==M?R_:rhs();const w=$('#wave').value,f=40*Math.pow(100,+$('#freq').value),vol=+$('#vol').value;
- for(let s=0;s<n;s++){ph=(ph+f/fs)%1;const u=w=='saw'?2*ph-1:w=='square'?(ph<.5?1:-1):w=='sine'?Math.sin(6.2832*ph):Math.random()*2-1;
+function step(u){
+  R_=R_&&R_.length==M?R_:rhs();
   R_.fill(0);R_[N]=u;for(const c of C)if(c.h!==undefined){const h=c.h*(c.k=='C'?1:-1);if(c.a)R_[c.a-1]+=h;if(c.b)R_[c.b-1]-=h}
   for(let i=0;i<M;i++){const r=Ainv[i];let q=0;for(let j=0;j<M;j++)q+=r[j]*R_[j];x[i]=q}
   for(const c of C)if(c.g){const vd=(c.a?x[c.a-1]:0)-(c.b?x[c.b-1]:0);c.vd=vd;if(c.k=='R')c.i=vd*c.g;else if(c.k=='C'){c.i=c.g*vd-c.h;c.h=2*c.g*vd-c.h}else{c.i=c.g*vd+c.h;c.h=2*c.g*vd+c.h}}
-  const y=x[probe-1];if(!isFinite(y)){C.forEach(c=>c.h=c.h&&0);x.fill(0);if(out)out[s]=0;continue}
+  return x[probe-1];
+}
+function run(n,out){const w=$('#wave').value,f=40*Math.pow(100,+$('#freq').value),vol=+$('#vol').value;
+ for(let s=0;s<n;s++){ph=(ph+f/fs)%1;const u=w=='saw'?2*ph-1:w=='square'?(ph<.5?1:-1):w=='sine'?Math.sin(6.2832*ph):Math.random()*2-1;
+  const y=step(u);if(!isFinite(y)){C.forEach(c=>c.h=c.h&&0);x.fill(0);if(out)out[s]=0;continue}
   if(out)out[s]=Math.tanh(y*vol*2);if(!(s&7)){ring[rw%300]=y;rin[rw++%300]=u}}}
 function layout(){const adj=nodes.map(()=>[]);C.forEach(c=>{const p=c.k=='O'?[c.o,c.a,c.b]:[c.a,c.b];p.forEach(a=>p.forEach(b=>a!=b&&adj[a].push(b)))});
  const d={[NI.in]:0},q=[NI.in];while(q.length){const a=q.shift();adj[a].forEach(b=>{if(b&&!(b in d)){d[b]=d[a]+1;q.push(b)}})}nodes.forEach((_,i)=>i&&!(i in d)&&(d[i]=0));
@@ -139,10 +156,49 @@ $('#play').onclick=async()=>{if(playing){proc.disconnect();playing=0;$('#play').
  ctx=ctx||new AudioContext();await ctx.resume();if(ctx.sampleRate!=fs){fs=ctx.sampleRate;build();gen()}proc=ctx.createScriptProcessor(1024,0,1);proc.onaudioprocess=e=>run(1024,e.outputBuffer.getChannelData(0));proc.connect(ctx.destination);playing=1;$('#play').className='on';$('#play').textContent='■ Stop'};
 async function pdfText(f){if(!window.pdfjsLib){await new Promise((ok,no)=>{const s=document.createElement('script');s.src='https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js';s.onload=ok;s.onerror=()=>no(Error('PDF reader could not load (offline?). Paste the netlist instead.'));document.head.appendChild(s)});pdfjsLib.GlobalWorkerOptions.workerSrc='https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js'}
  const d=await pdfjsLib.getDocument({data:await f.arrayBuffer(),isEvalSupported:false}).promise;let t='';for(let i=1;i<=Math.min(d.numPages,20);i++){const c=await(await d.getPage(i)).getTextContent();let y=null;for(const it of c.items){const q=Math.round(it.transform[5]);t+=(y!==null&&q!==y?'\n':' ')+it.str;y=q}t+='\n'}return t}
+async function openAudit(){
+  const open=$('#audit-open').checked;
+  const response=await fetch('/studio/monotron-audit'+(open?'?case=open':''));
+  if(!response.ok)throw Error('Could not load the schematic audit.');
+  const audit=await response.json();
+  $('#audit-source').textContent=audit.source+' · page '+audit.page+' · coordinates measured from the top left';
+  const crop=$('#audit-crop');
+  crop.src='/studio/monotron-crop';
+  const [left,top,right,bottom]=audit.crop;
+  const markers=$('#audit-markers');
+  markers.setAttribute('viewBox',[left,top,right-left,bottom-top].join(' '));
+  markers.replaceChildren(...audit.terminals.map(pin=>{
+    const circle=document.createElementNS('http://www.w3.org/2000/svg','circle');
+    circle.setAttribute('cx',pin.point[0]);
+    circle.setAttribute('cy',pin.point[1]);
+    circle.setAttribute('r',1.6);
+    circle.setAttribute('fill',pin.status==='verified'?'#00685b':'#bf3b16');
+    return circle;
+  }));
+  $('#audit-terminals').replaceChildren(...audit.terminals.map(pin=>{
+    const row=document.createElement('li');
+    row.textContent=pin.component+' '+pin.side+' · ('+pin.point.join(', ')+') pt · '+pin.expected+' · '+pin.status;
+    return row;
+  }));
+  $('#audit-load').textContent=open
+    ?'The wire is removed from the extracted geometry for this test. The image shows the original PDF.'
+    :'Simulation uses an ideal input source and a '+audit.test_load+'Ω test load at OUT.';
+  $('#audit-simulate').hidden=!audit.netlist;
+  $('#audit-simulate').onclick=()=>load(audit.netlist);
+  $('#audit-panel').hidden=false;
+  $('#msg').textContent='';
+}
+if(location.pathname==='/studio'){
+  $('#audit').hidden=false;
+  const showAudit=()=>openAudit().catch(error=>{$('#msg').textContent=error.message});
+  $('#audit').onclick=showAudit;
+  $('#audit-open').onchange=showAudit;
+}
 async function pdfNetlist(file){
   if(location.pathname==='/studio'){
     const response=await fetch('/netlist',{method:'POST',body:file});
     if(response.ok)return response.text();
+    if(response.status===409)return null;
     throw Error(await response.text());
   }
   const text=await pdfText(file);
@@ -157,7 +213,9 @@ async function openFile(file){
   $('#msg').textContent='Reading '+file.name+'…';
   try{
     const text=/\.pdf$/i.test(file.name)?await pdfNetlist(file):await file.text();
-    if(version===uploadVersion)load(text);
+    if(version!==uploadVersion)return;
+    if(text===null){await openAudit();return;}
+    load(text);
   }catch(error){
     if(version===uploadVersion)$('#msg').textContent=error.message;
   }

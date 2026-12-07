@@ -5,12 +5,21 @@ import subprocess
 import tempfile
 
 from converter import ROOT, analyze, studio_netlist
+from monotron_audit import audit_monotron
 
 
 class ConverterHandler(BaseHTTPRequestHandler):
     def do_GET(self):
         if self.path == "/studio":
             self.reply(200, "text/html; charset=utf-8", (ROOT / "web/circuit-studio.html").read_bytes())
+            return
+        if self.path in ("/studio/monotron-audit", "/studio/monotron-audit?case=open"):
+            audit = audit_monotron(open_wire=self.path.endswith("?case=open"))
+            self.reply(200, "application/json", json.dumps(audit).encode())
+            return
+        if self.path == "/studio/monotron-crop":
+            crop = ROOT / "fixtures/monotron/r71-c21.png"
+            self.reply(200, "image/png", crop.read_bytes())
             return
         if self.path == "/examples/vector_rc.pdf":
             self.reply(200, "application/pdf", (ROOT / "examples/vector_rc.pdf").read_bytes(), "vector_rc.pdf")

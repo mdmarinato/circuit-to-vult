@@ -44,4 +44,8 @@ The lab links to the [official schematic](https://www.korg.com/download/global/m
 
 ## Next session
 
-Begin with milestone 1. Use the real PDF crop and the independently labeled pin graph as the deliverable. A successful compile or an audible result alone cannot establish schematic fidelity. Keep the existing RC upload and reference instrument working while adding coverage.
+The [bundled-example audit](docs/example-evidence.md) records the manual R71/C21 pin graph, the competing labels and the open-wire experiment for baseline `7bb715b`. Run `.venv/bin/python scripts/check_examples.py` to reproduce the RC value perturbations and reference generator comparison. Both RC components were recorded and independently changing either value changed the compiled response. The reference reports R71 and C21 values but lacks all four terminal connections. The next experiment is to recognize the resistor path, capacitor plates, bent wire paths and filled junctions in the annotated crop, then repeat the four terminal comparisons on the intact and open cases. Keep the existing RC upload and reference instrument working while adding coverage.
+
+## Studio audit follow-up
+
+The scoped R71/C21 audit now checks all four annotated terminals and both R73 terminals from PDF vector geometry. In the open-wire test the series terminals separate and the Studio offers no simulation for that case. The Studio and compiled Vult agree for the RC fixture and both value variants at 48 kHz. The Studio's isolated Korg branch with a 10 kΩ test load agrees with ngspice at five prewarped frequencies for both C21 values. The [verification details](docs/example-evidence.md#studio-verification-at-48-khz) record the measured errors and commands. The broader PDF pipeline still needs a shared topology model with source provenance. The instrument demonstration continues to use behavioral templates.

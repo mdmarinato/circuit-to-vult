@@ -1,0 +1,52 @@
+# Component-to-Vult evidence from the bundled PDFs
+
+Run from the repository root after the setup in the README.
+
+```sh
+.venv/bin/python scripts/check_examples.py
+```
+
+The script uses temporary copies of the RC PDF, the locked Vult compiler, and Node to execute the generated filter. For the Korg reference, it runs the extraction and generation pipeline and then varies one extracted value at a time while holding the inferred nets and block assignments fixed.
+
+## Vector RC
+
+The drawing contains two components. The workbench reports both, with R1 between IN and OUT and C1 between OUT and ground. Each run matched the first three samples of the analytical 48 kHz bilinear response to an impulse.
+
+| R1 | C1 | Nominal cutoff | First compiled impulse sample | Vult SHA-256 prefix |
+| --- | --- | --- | --- | --- |
+| 10 kΩ | 100 nF | 159.1549 Hz | 0.0103092784 | `87af9a59d8ad` |
+| 20 kΩ | 100 nF | 79.5775 Hz | 0.0051813472 | `475ca22bb736` |
+| 10 kΩ | 200 nF | 79.5775 Hz | 0.0051813472 | `475ca22bb736` |
+
+The fixture variants update only one selectable value. Doubling either component doubles the RC time constant, so both edits produce the same new Vult source. The existing gap test verifies that an open capacitor connection is rejected.
+
+## Korg Monotron Delay
+
+Baseline commit `7bb715b`. [Bundled schematic](../examples/monotron_DELAY_sch.pdf), page 1. [Official source](https://www.korg.com/download/global/monotron_delay_schematic/monotron_DELAY_sch.pdf).
+
+![Korg schematic crop showing R71 and C21 below R73, with the C18 and R65 junction at left and the R78 path to audio at right](monotron-r71-c21.png)
+
+The crop spans `(550, 42, 790, 210)` in PDF points, with the origin at the top left. Approximate terminal positions below use the points where the illustrated device meets its lead. Left and right are local pin names assigned for this annotation.
+
+| Terminal | Page point (x, y) | Expected connection traced on the drawing | Extracted connection |
+| --- | --- | --- | --- |
+| R71 left | (630.75, 188.82) | Left junction with R73 left and the C18/R65 junction | Missing |
+| R71 right | (640.14, 188.82) | The short series wire to C21 left | Missing |
+| C21 left | (654.19, 188.82) | The short series wire to R71 right | Missing |
+| C21 right | (658.36, 188.82) | Right junction with R73 right and the lower end of R78 | Missing |
+
+The filled junctions at approximately `(624.98, 174.93)` and `(666.70, 174.93)` connect both branches. The four terminals span three electrical nodes, with R71 right and C21 left sharing the middle node. The PDF gives those nodes no net labels. The printed `audio` label is on the other side of R78. The nearby R73 label and its 5.6 kΩ value belong to the parallel branch. The nearby C19 also reads 3300 pF and belongs to a separate branch.
+
+The extractor returned 142 candidates, with value text for 132 and at least one connected pin for 63. A manual spot check confirmed R71 at 4.7 kΩ, C21 at 3300 pF and R73 at 5.6 kΩ. R51 (10 kΩ) and C19 (3300 pF) appear in the drawing and are missing from the candidate inventory. The counts describe the current extractor output. A complete page annotation and pin-level accuracy measurement remain open.
+
+For the open-wire experiment, removing only the horizontal segment from x=642.36 to x=649.32 at y=188.82 in the extraction JSON should split the R71-right/C21-left connection into two dangling leads. Rerunning `nets.py` changed the intermediate wire grouping, but all four target terminals were missing in both runs, so the two terminal graphs could not be compared.
+
+Both R71 and C21 appear in the generated source's component comments. Doubling each value independently left the executable Vult statements unchanged. This reference follows behavioral block templates. The next experiment is to recover the four target terminals and make the annotated branch produce a value-dependent transfer function.
+
+## Studio verification at 48 kHz
+
+Run `.venv/bin/python scripts/check_studio.py` from the repository root. This check needs Node with Playwright available, Chromium (set `CHROMIUM_PATH` to override `/usr/bin/chromium`), the locked Vult compiler, and the ngspice shared library (`libngspice.so.0` on Debian). It starts a temporary HTTP server and uses the browser's actual Studio solver.
+
+- Each vector RC PDF and its equivalent text netlist produced the same component graph and the same 4096-sample impulse. The maximum sample difference against compiled Vult was 1.776 × 10⁻¹³. The digital cutoffs were 159.1492 Hz at 10 kΩ / 100 nF and 79.5768 Hz when either value was doubled. Gain was −3.0103 dB at each corresponding cutoff.
+- The [annotated fixture](../fixtures/monotron/r71-c21.json) supplies terminal coordinates and expected connectivity. The scoped audit follows vector lines and path edges in the crop from those coordinates. It verified the four R71/C21 terminals and both R73 terminals on the intact PDF. The synthetic open-wire case removes exactly one extracted segment, separates the series terminals, and disables branch simulation. Regression tests also cover a missing terminal and an unintended join.
+- With an ideal input source and an explicit 10 kΩ test load at OUT, the Studio matched ngspice to within 5.937 × 10⁻⁹ dB and 6.389 × 10⁻⁹° in the observed run. Both C21 values (3300 pF and 6600 pF) were compared at 125, 500, 2000, 6000 and 12000 Hz. The ngspice analog frequencies were prewarped to account for the Studio's bilinear transform. This comparison covers the isolated passive branch under the stated test conditions. The package does not model the surrounding VCF or the full hardware circuit through this audit.

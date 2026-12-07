@@ -121,11 +121,13 @@ kicad-cli sch export netlist --format kicadxml -o /tmp/rc.xml fixtures/kicad/rc.
 kicad-cli sch export pdf --exclude-drawing-sheet -o fixtures/kicad/rc.pdf fixtures/kicad/rc.kicad_sch
 ```
 
-**KiCad RC import.** The reader separates the default KiCad PDF wire and symbol colors from annotation strokes. It reads literal component fields from property popups as data and traces the visible wire geometry. The bundled KiCad 9.0.2 export matches all four native terminal connections and produces the same Vult source as the equivalent vector RC example. This path requires the default color theme and component property popups. Monochrome exports and other themes remain outside verified coverage. All 33 Python tests, example checks and the Chromium/Vult/ngspice suite passed.
+**KiCad RC import.** The reader separates the default KiCad PDF wire and symbol colors from annotation strokes. It reads literal component fields from property popups as data and traces the visible wire geometry. The bundled KiCad 9.0.2 export matches all four native terminal connections and produces the same Vult source as the equivalent vector RC example. The color path uses the default theme and component property popups. All 33 Python tests, example checks and the Chromium/Vult/ngspice suite passed.
 
 **KiCad high-pass validation.** The second export swaps the capacitor and resistor. The imported pin graph matches the native netlist at all four terminals and selects the high-pass Vult generator. Moving the ground wire endpoint from 97.79 mm to 99.06 mm opens R1.2. KiCad reports that pin as unconnected, and the PDF converter rejects the open circuit. All 35 Python tests, example checks and the Chromium/Vult/ngspice suite passed. [High-pass schematic](fixtures/kicad/high_pass.kicad_sch) · [Connected export](fixtures/kicad/high_pass.pdf) · [Open-pin export](fixtures/kicad/high_pass_open.pdf)
 
-**Next experiment.** Test these two circuits with another KiCad export theme and identify which geometry and property cues survive the change. [Vector evidence](#vector-topology-fixtures) · [Multi-segment path evidence](#multi-segment-vector-paths)
+**Monochrome KiCad export.** KiCad 9.0.2 keeps net and component property popups when exporting with `--black-and-white`. The reader matches net popup bounds to drawn wire segments and follows their physical contacts to the component symbols. The monochrome low-pass and high-pass fixtures produce identical graph and Vult output to their color counterparts. The monochrome open-pin fixture is rejected. All 37 Python tests, the example checks and the Chromium/Vult/ngspice suite passed. [Low-pass](fixtures/kicad/rc_mono.pdf) · [High-pass](fixtures/kicad/high_pass_mono.pdf) · [Open-pin example](fixtures/kicad/high_pass_open_mono.pdf)
+
+**Next experiment.** Verify exports without property popups and determine which annotations can be recovered reliably from selectable text or vector glyphs. [Vector evidence](#vector-topology-fixtures) · [Multi-segment path evidence](#multi-segment-vector-paths)
 
 ### Phase 6 · Graph-derived linear DSP and response validation
 

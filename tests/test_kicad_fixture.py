@@ -57,3 +57,16 @@ class KiCadFixtureTests(TestCase):
     def test_high_pass_pdf_does_not_bridge_the_open_resistor_pin(self):
         with self.assertRaisesRegex(ValueError, "unresolved wire or terminal"):
             analyze(ROOT / "fixtures/kicad/high_pass_open.pdf")
+
+    def test_monochrome_exports_match_color_graphs_and_vult(self):
+        for name in ("rc", "high_pass"):
+            with self.subTest(circuit=name):
+                folder = ROOT / "fixtures/kicad"
+                color = analyze(folder / f"{name}.pdf")
+                mono = analyze(folder / f"{name}_mono.pdf")
+                self.assertEqual(mono["graph"], color["graph"])
+                self.assertEqual(mono["source"], color["source"])
+
+    def test_monochrome_export_rejects_open_pin(self):
+        with self.assertRaisesRegex(ValueError, "unresolved monochrome KiCad wire or symbol"):
+            analyze(ROOT / "fixtures/kicad/high_pass_open_mono.pdf")

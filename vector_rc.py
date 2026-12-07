@@ -184,17 +184,62 @@ def kicad_components(page, terminals, kind):
     return matches
 
 
+def monochrome_kicad_geometry(page):
+    """Recover RC strokes using KiCad net popup bounds and physical contacts."""
+    def bounds(item):
+        return (item["x0"], item["top"], item["x1"], item["bottom"])
+
+    net_boxes = []
+    for item in page.annots:
+        payload = item["data"].get("A", {}).get("JS")
+        if isinstance(payload, bytes) and payload.startswith(b'ShM([\n["Net = /'):
+            net_boxes.append(bounds(item))
+
+    wires = []
+    for line in page.lines:
+        pad = 3.5 * line["linewidth"]
+        box = tuple(edge + direction * pad for edge, direction in zip(bounds(line), (-1, -1, 1, 1)))
+        if any(max(abs(a - b) for a, b in zip(box, candidate)) < 0.02 for candidate in net_boxes):
+            wires.append(line)
+    ends = {point for line in wires
+            for point in orthogonal_segment((line["x0"], line["top"]), (line["x1"], line["bottom"]))}
+    stems = []
+    inner = set()
+    for line in page.lines:
+        if line in wires or (line["width"] and line["height"]):
+            continue
+        a, b = orthogonal_segment((line["x0"], line["top"]), (line["x1"], line["bottom"]))
+        if (a in ends) != (b in ends):
+            stems.append(line)
+            inner.add(b if a in ends else a)
+    plates = [line for line in page.lines if line not in wires and line not in stems
+              and not (line["width"] and line["height"])
+              and (round((line["x0"] + line["x1"]) / 2, 2),
+                   round((line["top"] + line["bottom"]) / 2, 2)) in inner]
+    if len(wires) < 3 or len(stems) != 4 or len(plates) != 2:
+        raise ValueError("Vector RC drawing: unresolved monochrome KiCad wire or symbol.")
+    return wires, stems + plates
+
+
 def trace_vector_rc(page):
     def reject(reason):
         raise ValueError(f"Vector RC drawing: {reason}.")
 
     kicad = page.pdf.metadata.get("Producer") == "KiCad PDF"
-    rectangles = [rect for rect in page.rects if not kicad or rect["stroking_color"] == KICAD_SYMBOL]
+    monochrome = kicad and bool(page.lines) and all(
+        line["stroking_color"] == (0.0, 0.0, 0.0) for line in page.lines
+    )
+    if monochrome:
+        wire_lines, symbol_lines = monochrome_kicad_geometry(page)
+    elif kicad:
+        wire_lines = [line for line in page.lines if line["stroking_color"] == KICAD_WIRE]
+        symbol_lines = [line for line in page.lines if line["stroking_color"] == KICAD_SYMBOL]
+    rectangles = [rect for rect in page.rects if not kicad or monochrome or rect["stroking_color"] == KICAD_SYMBOL]
     junctions = []
     triangles = []
     lines = []
     for curve in page.curves:
-        if kicad and curve["stroking_color"] not in (KICAD_WIRE, KICAD_SYMBOL):
+        if kicad and not monochrome and curve["stroking_color"] not in (KICAD_WIRE, KICAD_SYMBOL):
             continue
         if filled_junction(curve):
             junctions.append(curve)
@@ -218,8 +263,7 @@ def trace_vector_rc(page):
             reject("unsupported vector path")
         rectangles.append(curve)
     lines.extend(orthogonal_segment((line["x0"], line["top"]), (line["x1"], line["bottom"]))
-                 for line in page.lines
-                 if not kicad or line["stroking_color"] in (KICAD_WIRE, KICAD_SYMBOL))
+                 for line in (wire_lines + symbol_lines if kicad else page.lines))
     if len(rectangles) != 1 or not 4 <= len(lines) <= 80 or page.images:
         reject("expected one rectangular resistor, two capacitor plates and straight wires")
     rect = rectangles[0]
@@ -324,7 +368,7 @@ def trace_vector_rc(page):
     rows=[]
     origins = {}
     if kicad:
-        wire_ends = {point for line in page.lines if line["stroking_color"] == KICAD_WIRE
+        wire_ends = {point for line in wire_lines
                      for point in orthogonal_segment((line["x0"], line["top"]), (line["x1"], line["bottom"]))}
     for kind,terminals,unit in [('R',rp,r'(?:ohms?|Ω)?'),('C',cp,r'F?')]:
         if kicad:

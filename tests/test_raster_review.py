@@ -1,10 +1,11 @@
 import hashlib
 import json
 from unittest import TestCase
+from unittest.mock import patch
 
 from circuit_graph import parse_netlist
 from converter import ROOT, analyze
-from scripts.review_raster_rc import review
+from scripts.review_raster_rc import review, suggest_fields
 
 
 FIXTURES = ROOT / "fixtures/raster"
@@ -32,3 +33,11 @@ class RasterReviewTests(TestCase):
         self.annotation["pdf_sha256"] = hashlib.sha256(scan.read_bytes()).hexdigest()
         with self.assertRaisesRegex(ValueError, r"R1\.2: [1-9][0-9]* preview pixels without ink"):
             review(scan, self.annotation)
+
+    @patch("scripts.review_raster_rc.subprocess.run")
+    def test_ocr_retains_ambiguous_reading_without_suggesting_a_value(self, run):
+        run.return_value.stdout = b"1001"
+        suggestions = suggest_fields(FIXTURES / "high_pass_scan.pdf", self.annotation)
+        self.assertEqual(suggestions[0]["value"]["raw"], "1001")
+        self.assertIsNone(suggestions[0]["value"]["candidate"])
+        self.assertEqual(self.annotation["components"][0]["value"], "100n")

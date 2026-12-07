@@ -4,11 +4,14 @@ import json
 import subprocess
 import tempfile
 
-from converter import ROOT, analyze
+from converter import ROOT, analyze, studio_netlist
 
 
 class ConverterHandler(BaseHTTPRequestHandler):
     def do_GET(self):
+        if self.path == "/studio":
+            self.reply(200, "text/html; charset=utf-8", (ROOT / "web/circuit-studio.html").read_bytes())
+            return
         if self.path == "/examples/vector_rc.pdf":
             self.reply(200, "application/pdf", (ROOT / "examples/vector_rc.pdf").read_bytes(), "vector_rc.pdf")
             return
@@ -33,7 +36,7 @@ class ConverterHandler(BaseHTTPRequestHandler):
         self.wfile.write(body)
 
     def do_POST(self):
-        if self.path not in ("/convert", "/analyze"):
+        if self.path not in ("/convert", "/analyze", "/netlist"):
             self.send_error(404)
             return
         try:
@@ -44,6 +47,13 @@ class ConverterHandler(BaseHTTPRequestHandler):
             with tempfile.TemporaryDirectory() as work:
                 pdf = Path(work) / "entrada.pdf"
                 pdf.write_bytes(self.rfile.read(size))
+                if self.path == "/netlist":
+                    netlist = studio_netlist(pdf)
+                    if netlist is None:
+                        self.reply(409, "text/plain", b"The Monotron pin graph is incomplete. Open /workbench to inspect the extraction evidence.")
+                        return
+                    self.reply(200, "text/plain; charset=utf-8", netlist.encode())
+                    return
                 result = analyze(pdf)
                 if self.path == "/analyze":
                     if result["kind"] != "reference":

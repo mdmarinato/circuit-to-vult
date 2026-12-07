@@ -1,4 +1,4 @@
-# circuit2vult
+# Circuit2DSP
 
 Generate portable Vult DSP from supported circuit descriptions for firmware, game audio, VST plugins, DIY synths and browser instruments. The Korg schematic is the first proof of concept. **cyBORG Delay monotrem** is a 48 kHz behavioral model based on the Korg Monotron Delay schematic. Its panel exposes the ribbon, volume, LFO rate and depth, filter cutoff, delay time, and feedback.
 
@@ -6,7 +6,7 @@ Generate portable Vult DSP from supported circuit descriptions for firmware, gam
 
 Download the [standalone instrument](./monotron.html) using GitHub's **Download raw file** action, then open it in a browser. Press and slide on the ribbon to start audio. The **Signal lab** section includes the original reference PDF, the compiler input, SHA-256 fingerprints, and an offline copy of the entire page.
 
-## Run the converter
+## Run Circuit Studio and the Vult converter
 
 Use Python 3.11 or later. From the repository root:
 
@@ -18,7 +18,11 @@ npm ci
 python app.py
 ```
 
-Open `http://localhost:3000/` to convert a PDF or `http://localhost:3000/monotron` to play the instrument. The converter accepts the bundled reference schematic by its SHA-256 digest. For other PDFs, it reads first-order RC low-pass and high-pass filters from a text netlist or a [single-cell vector drawing](examples/vector_rc.pdf). The drawing reader traces orthogonal wires between an IEC resistor and two capacitor plates, using nearby selectable values and IN, OUT and GND labels. Open `/workbench` to inspect the extracted page, components, nodes and Vult, then audition the compiled filter. A two-terminal variable resistor named VR1 (or another VR number) generates a resistance control. Fixed components produce a fixed filter. The workbench includes the supported netlist format.
+Open `/studio` on port 3000 to inspect and listen to a supported linear circuit. Load a text netlist, a PDF with a selectable `.netlist` block, or the [vector RC drawing](examples/vector_rc.pdf). The hosted Studio uses Python to read PDFs and simulates the extracted netlist in the browser. The same HTML also runs standalone with text files or pasted netlists. Standalone PDF text extraction requires network access to pdf.js.
+
+Open `/workbench` to inspect PDF extraction evidence and export Vult. It generates and auditions compiled DSP for first-order RC filters. A two-terminal variable resistor named VR1 (or another VR number) generates a resistance control. The drawing reader traces orthogonal wires between an IEC resistor and two capacitor plates, using nearby selectable values and IN, OUT and GND labels.
+
+Open `/monotron` to play the standalone reference instrument. The converter identifies the bundled Korg schematic by its SHA-256 digest and exports its behavioral model. Studio simulation of the Korg circuit requires a verified pin graph.
 
 ## Rebuild the standalone lab
 
@@ -38,6 +42,7 @@ The build extracts the reference circuit blocks, generates the Vult model, appen
 | `examples/monotron_DELAY_sch.pdf` | Korg reference schematic |
 | `circuit2vult/` | Schematic extraction, connectivity, block classification, and DSP generation |
 | `web/` | Editable lab interface and Vult compiler entry point |
+| `web/circuit-studio.html` | Linear netlist simulator and visual inspection interface |
 | `scripts/build_lab.py` | Reproducible lab build |
 | `monotron.html` | Generated offline instrument |
 

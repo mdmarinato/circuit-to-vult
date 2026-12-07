@@ -1,0 +1,169 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Circuit Studio · live circuit to sound</title>
+<style>
+:root{--bg:#f3f1ff;--panel:rgba(255,255,255,.72);--ink:#1b1740;--dim:#6b6790;--a:#0a8fb5;--b:#c2188a;--c:#b87000;--line:rgba(80,60,160,.22);box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);color-scheme:light}
+@media(prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#070616;--panel:rgba(20,18,48,.62);--ink:#e9e6ff;--dim:#8f8ab8;--a:#38e8ff;--b:#ff4fd8;--c:#ffc247;--line:rgba(140,120,255,.24);color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#070616;--panel:rgba(20,18,48,.62);--ink:#e9e6ff;--dim:#8f8ab8;--a:#38e8ff;--b:#ff4fd8;--c:#ffc247;--line:rgba(140,120,255,.24);color-scheme:dark}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+*{box-sizing:border-box}body{margin:0;min-height:100vh;color:var(--ink);font:14px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif;background:radial-gradient(60% 50% at 15% 0,color-mix(in srgb,var(--b) 22%,transparent),transparent),radial-gradient(50% 50% at 90% 10%,color-mix(in srgb,var(--a) 22%,transparent),transparent),var(--bg)}
+header{display:flex;flex-wrap:wrap;gap:.6rem;align-items:center;padding:.8rem 1rem}
+h1{font-size:1.05rem;margin:0 .6rem 0 0;letter-spacing:.14em;text-transform:uppercase;background:linear-gradient(90deg,var(--a),var(--b));-webkit-background-clip:text;background-clip:text;color:transparent}
+button,select,.btn{font:inherit;color:var(--ink);background:var(--panel);border:1px solid var(--line);border-radius:999px;padding:.35rem .9rem;cursor:pointer;backdrop-filter:blur(8px)}
+button.on{background:linear-gradient(90deg,var(--a),var(--b));color:#fff;border-color:transparent}
+input[type=range]{accent-color:var(--a);width:100%}
+main{display:grid;grid-template-columns:minmax(0,1fr) minmax(280px,400px);gap:.8rem;padding:0 1rem 1rem}
+@media(max-width:820px){main{grid-template-columns:1fr}}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:18px;backdrop-filter:blur(12px);padding:.7rem;min-width:0}
+#stage{position:relative;min-height:340px}svg{width:100%;height:auto;display:block}
+#scope{position:absolute;left:.8rem;bottom:.8rem;width:34%;height:70px;border:1px solid var(--line);border-radius:10px;background:color-mix(in srgb,var(--bg) 70%,transparent)}
+#msg{color:var(--b);min-height:1.3em;margin:.2rem .3rem}
+.tabs{display:flex;gap:.4rem;margin-bottom:.5rem}
+pre,textarea{margin:0;font:12px/1.65 ui-monospace,Menlo,Consolas,monospace;white-space:pre-wrap;word-break:break-word;max-height:430px;overflow:auto}
+textarea{width:100%;height:300px;color:var(--ink);background:transparent;border:1px solid var(--line);border-radius:10px;padding:.5rem}
+.ln{display:block;border-radius:6px;padding:0 .3rem;transition:background .15s}.ln.hl{background:color-mix(in srgb,var(--a) 28%,transparent)}
+i{color:var(--dim);font-style:normal}b.v{color:var(--c);font-weight:600}
+#ctl{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:.5rem;margin-top:.8rem}
+.k{display:block;padding:.35rem .6rem;border:1px solid var(--line);border-radius:12px;transition:.15s}.k.hl{border-color:var(--a);box-shadow:0 0 14px var(--a)}
+.k span{font-weight:600}.k output{float:right;color:var(--dim)}
+.bar{display:flex;flex-wrap:wrap;gap:.8rem;align-items:center;margin-top:.7rem;color:var(--dim)}.bar label{display:flex;gap:.4rem;align-items:center}.bar input[type=range]{width:110px}
+.comp path.w{fill:none;stroke-width:3;stroke-linecap:round;stroke-dasharray:1 11;filter:url(#g)}.comp path.base{fill:none;stroke:var(--line);stroke-width:1.5}
+.comp text{fill:var(--ink);font-size:13px;text-anchor:middle;paint-order:stroke;stroke:var(--bg);stroke-width:4px}
+.comp.hl path.base{stroke:var(--a);stroke-width:3}.comp.hl text{font-weight:700}
+.nd{cursor:pointer;filter:url(#g)}.nt{fill:var(--dim);font-size:11px;text-anchor:middle;letter-spacing:.1em}
+#drop{outline:2px dashed var(--a);outline-offset:-6px}
+</style></head><body>
+<header><h1>Circuit Studio</h1>
+<select id="pre" aria-label="Example circuit"></select>
+<label class="btn">Upload PDF / netlist<input id="file" type="file" accept=".pdf,.txt,.cir,.net" hidden></label>
+<button id="play">▶ Listen</button></header>
+<main>
+<section class="card"><div id="stage"><svg id="svg" viewBox="0 0 1000 520" role="img" aria-label="Live circuit visualization"></svg><canvas id="scope" width="300" height="70"></canvas></div>
+<div id="msg" role="status"></div>
+<div class="bar"><label>Input <select id="wave"><option>saw</option><option>square</option><option>sine</option><option>noise</option></select></label>
+<label>Pitch <input id="freq" type="range" min="0" max="1" step=".005" value=".45"><output id="fo"></output></label>
+<label>Volume <input id="vol" type="range" min="0" max="1" step=".01" value=".4"></label>
+<span>Listening at <b class="v" id="pn"></b> · click any glowing node to move the probe</span></div>
+<div id="ctl"></div></section>
+<aside class="card"><div class="tabs"><button id="t1" class="on">Model equations</button><button id="t2">Netlist</button></div>
+<pre id="code"></pre><textarea id="net" spellcheck="false" hidden aria-label="Netlist"></textarea>
+<p style="color:var(--dim);margin:.6rem 0 0;font-size:12px">Hover a line or a part to link them. Upload a PDF with a text netlist block (<code>.netlist … .end</code>); the hosted Studio also reads supported RC drawings through the Python converter.</p></aside>
+</main>
+<script>
+const $=s=>document.querySelector(s),SI={g:1e9,meg:1e6,k:1e3,m:1e-3,u:1e-6,n:1e-9,p:1e-12};
+const PRE={"RC low-pass":".netlist\nR1 in out 10k\nC1 out 0 100n\n.end","Two RC + pot (loaded)":".netlist\nVR1 in a 22k\nC1 a 0 10n\nR2 a out 10k\nC2 out 0 4.7n\n.end","Sallen-Key low-pass (op-amp)":".netlist\nR1 in a 10k\nR2 a b 10k\nC1 a out 20n\nC2 b 0 5n\nO1 out out b\n.end","RLC resonant":".netlist\nR1 in a 300\nL1 a out 100m\nC1 out 0 100n\n.end"};
+let C=[],nodes,NI,N,M,Ainv,fs=48000,probe,pos={},x=new Float64Array(1),ctx,proc,playing=0,ph=0,ring=new Float32Array(300),rin=new Float32Array(300),rw=0,dirty=0,ES=[];
+const fmt=v=>{const a=Math.abs(v);for(const[s,u]of[[1e9,'G'],[1e6,'M'],[1e3,'k'],[1,''],[1e-3,'m'],[1e-6,'µ'],[1e-9,'n'],[1e-12,'p']])if(a>=s*.9995)return+(v/s).toPrecision(3)+u;return v.toPrecision(3)};
+const val=s=>{const m=/^([\d.]+)(meg|[gkmunp])?$/i.exec(s||'');if(!m)throw Error('Bad value “'+s+'”');const v=+m[1]*(SI[(m[2]||'').toLowerCase()]||1);if(!Number.isFinite(v)||v<=0)throw Error('Value must be finite and positive');return v};
+const nm=i=>i?nodes[i].toUpperCase():'GND';
+function parse(t){C=[];NI=Object.assign(Object.create(null),{'0':0,gnd:0});nodes=['0'];const id=n=>{n=n.toLowerCase();if(!(n in NI)){NI[n]=nodes.length;nodes.push(n)}return NI[n]};id('in');
+ const m=/\.netlist([\s\S]*?)\.end/i.exec(t);if(!m&&/%PDF/.test(t.slice(0,8)))throw Error('No text netlist found');
+ for(let l of(m?m[1]:t).split('\n')){l=l.trim();if(!l||l[0]=='*'||l[0]=='.')continue;const f=l.split(/\s+/),n=f[0].toUpperCase(),k=n.startsWith('VR')?'R':n[0];
+  if(!/^(?:VR|[RCLO])[A-Z0-9_]+$/.test(n)||f.length!==4||
+     !f.slice(1,k==='O'?4:3).every(node=>/^[a-z0-9_]+$/i.test(node)))throw Error('Invalid component line: '+l);
+  if(C.some(c=>c.n===n))throw Error('Duplicate component: '+n);
+  if(k=='O')C.push({n,k,o:id(f[1]),a:id(f[2]),b:id(f[3])});
+  else if('RCL'.includes(k)&&f.length>=4){if(f[1]==f[2])throw Error(n+' has both ends on one node');C.push({n,k,a:id(f[1]),b:id(f[2]),v:val(f[3]),v0:val(f[3])})}
+  else throw Error('Unsupported line: '+l)}
+ if(!C.length)throw Error('No components found');N=nodes.length-1;probe=NI.out||N;x=new Float64Array(N+1+C.filter(c=>c.k=='O').length)}
+function inv(A){const n=A.length,I=A.map((r,i)=>{const z=new Float64Array(n);z[i]=1;return z});
+ for(let i=0;i<n;i++){let p=i;for(let r=i+1;r<n;r++)if(Math.abs(A[r][i])>Math.abs(A[p][i]))p=r;if(Math.abs(A[p][i])<1e-18)throw Error('Circuit is singular (floating node or no path to ground)');[A[i],A[p]]=[A[p],A[i]];[I[i],I[p]]=[I[p],I[i]];
+  const d=A[i][i];for(let j=0;j<n;j++){A[i][j]/=d;I[i][j]/=d}for(let r=0;r<n;r++)if(r!=i){const f=A[r][i];if(f)for(let j=0;j<n;j++){A[r][j]-=f*A[i][j];I[r][j]-=f*I[i][j]}}}return I}
+function build(){const T=1/fs,ops=C.filter(c=>c.k=='O');M=N+1+ops.length;const A=Array.from({length:M},()=>new Float64Array(M));
+ const st=(a,b,g)=>{if(a){A[a-1][a-1]+=g;if(b)A[a-1][b-1]-=g}if(b){A[b-1][b-1]+=g;if(a)A[b-1][a-1]-=g}};
+ for(const c of C){if(c.k=='R')c.g=1/c.v;if(c.k=='C')c.g=2*c.v*fs;if(c.k=='L')c.g=T/(2*c.v);if(c.g){st(c.a,c.b,c.g);c.h=c.h||0}}
+ const i0=NI.in-1;A[i0][N]=1;A[N][i0]=1;ops.forEach((o,j)=>{const r=N+1+j;o.r=r;if(o.o)A[o.o-1][r]=1;if(o.a)A[r][o.a-1]-=1;if(o.b)A[r][o.b-1]+=1});Ainv=inv(A)}
+const rhs=()=>new Float64Array(M);let R_=null;
+function run(n,out){R_=R_&&R_.length==M?R_:rhs();const w=$('#wave').value,f=40*Math.pow(100,+$('#freq').value),vol=+$('#vol').value;
+ for(let s=0;s<n;s++){ph=(ph+f/fs)%1;const u=w=='saw'?2*ph-1:w=='square'?(ph<.5?1:-1):w=='sine'?Math.sin(6.2832*ph):Math.random()*2-1;
+  R_.fill(0);R_[N]=u;for(const c of C)if(c.h!==undefined){const h=c.h*(c.k=='C'?1:-1);if(c.a)R_[c.a-1]+=h;if(c.b)R_[c.b-1]-=h}
+  for(let i=0;i<M;i++){const r=Ainv[i];let q=0;for(let j=0;j<M;j++)q+=r[j]*R_[j];x[i]=q}
+  for(const c of C)if(c.g){const vd=(c.a?x[c.a-1]:0)-(c.b?x[c.b-1]:0);c.vd=vd;if(c.k=='R')c.i=vd*c.g;else if(c.k=='C'){c.i=c.g*vd-c.h;c.h=2*c.g*vd-c.h}else{c.i=c.g*vd+c.h;c.h=2*c.g*vd+c.h}}
+  const y=x[probe-1];if(!isFinite(y)){C.forEach(c=>c.h=c.h&&0);x.fill(0);if(out)out[s]=0;continue}
+  if(out)out[s]=Math.tanh(y*vol*2);if(!(s&7)){ring[rw%300]=y;rin[rw++%300]=u}}}
+function layout(){const adj=nodes.map(()=>[]);C.forEach(c=>{const p=c.k=='O'?[c.o,c.a,c.b]:[c.a,c.b];p.forEach(a=>p.forEach(b=>a!=b&&adj[a].push(b)))});
+ const d={[NI.in]:0},q=[NI.in];while(q.length){const a=q.shift();adj[a].forEach(b=>{if(b&&!(b in d)){d[b]=d[a]+1;q.push(b)}})}nodes.forEach((_,i)=>i&&!(i in d)&&(d[i]=0));
+ const lv={},md=Math.max(1,...Object.values(d));Object.keys(d).forEach(i=>(lv[d[i]]=lv[d[i]]||[]).push(+i));pos={};
+ Object.entries(lv).forEach(([k,a])=>a.forEach((n,j)=>pos[n]={x:90+k/md*820,y:70+(j+1)*(300/(a.length+1))+(k%2)*26}))}
+function draw(){layout();let s='<defs><filter id="g" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="3" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter></defs><path d="M30 480Q500 455 970 480" fill="none" stroke="var(--line)" stroke-width="2"/><text class="nt" x="500" y="506">GROUND</text>';
+ const gc={};C.forEach((c,k)=>{const col=c.k=='R'?'--c':c.k=='C'?'--a':'--b';let P;
+  if(c.k=='O'){const q=[c.o,c.a,c.b].map(n=>pos[n]),mx=(q[0].x+q[1].x+q[2].x)/3,my=(q[0].y+q[1].y+q[2].y)/3;
+   s+=`<g class="comp" data-c="${c.n}"><path class="base" d="M${q[0].x} ${q[0].y}L${mx} ${my}L${q[1].x} ${q[1].y}M${mx} ${my}L${q[2].x} ${q[2].y}"/><path d="M${mx-18} ${my-18}L${mx+22} ${my}L${mx-18} ${my+18}Z" fill="none" stroke="var(--b)" stroke-width="2.5" filter="url(#g)"/><text x="${mx}" y="${my+34}">${c.n}</text></g>`;return}
+  const A=pos[c.a]||{x:pos[c.b].x,y:470},B=pos[c.b]||{x:pos[c.a].x,y:470};if(!c.a||!c.b){const n=c.a||c.b;gc[n]=(gc[n]||0)+1;const o=(gc[n]-1)*34;(c.a?B:A).x+=o;(c.a?B:A).y=470-o*.15}
+  const mx=(A.x+B.x)/2,my=(A.y+B.y)/2,dx=B.x-A.x,dy=B.y-A.y,l=Math.hypot(dx,dy)||1,cx=mx-dy/l*26,cy=my+dx/l*26,d=`M${A.x} ${A.y}Q${cx} ${cy} ${B.x} ${B.y}`;
+  s+=`<g class="comp" data-c="${c.n}" id="e${k}"><path class="base" d="${d}"/><path class="w" id="w${k}" d="${d}" stroke="var(${col})"/><text x="${(mx+cx)/2}" y="${(my+cy)/2-8}">${c.n} · <tspan id="l${k}">${fmt(c.v)}</tspan></text></g>`});
+ nodes.forEach((n,i)=>{if(!i)return;const p=pos[i];s+=`<g data-c="N:${n}"><circle class="nd" id="n${i}" cx="${p.x}" cy="${p.y}" r="9" fill="var(--a)" data-i="${i}"/><text class="nt" x="${p.x}" y="${p.y-22}">${nm(i)}</text></g>`});
+ $('#svg').innerHTML=s;$('#pn').textContent=nm(probe)}
+function gen(){const L=(c,t)=>`<span class="ln" data-c="${c}">${t}</span>`;let h=L('',`<i>// Circuit2DSP Studio · generated live from the netlist\n// fs = ${fs} Hz · trapezoidal companion models</i>`),v=[];
+ C.forEach(c=>{const e=nm(c.a);if(c.k=='O')h+=L(c.n,`<i>// ${c.n} ideal op-amp: v(${nm(c.b)}) − v(${nm(c.a)}) = 0 → drives ${nm(c.o)}</i>`);
+  else if(c.k=='R')h+=L(c.n,`val g_${c.n} = 1/${fmt(c.v)};   <i>// ${nm(c.a)} ↔ ${nm(c.b)}</i>`);
+  else h+=L(c.n,`val geq_${c.n} = ${fmt(c.g)}; mem ih_${c.n};   <i>// ${c.k=='C'?'2·C·fs':'T/2L'}, ${nm(c.a)} ↔ ${nm(c.b)}</i>`)});
+ h+='\n';for(let i=1;i<=N;i++){const t=[],r=[],cs=['N:'+nodes[i]];
+  if(i==NI.in){h+=L(cs[0],`${nm(i)} = input signal  <i>→</i> <b class="v" data-v="${i}">0</b>`);continue}
+  C.forEach(c=>{const nn=c.k=='O'?(c.o==i?'I_'+c.n:''):'';if(c.k=='O'){if(c.o==i){t.push(nn);cs.push(c.n)}return}
+   if(c.a!=i&&c.b!=i)return;cs.push(c.n);const o=c.a==i?c.b:c.a,g=(c.k=='R'?'g_':'geq_')+c.n;t.push(`${g}·(${nm(i)}−${nm(o)})`);
+   if(c.k!='R'){const sg=(c.k=='C')==(c.a==i)?'+':'−';r.push(sg+' ih_'+c.n)}});
+  h+=L(cs.join(' '),`KCL ${nm(i)}: ${t.join(' + ')} = ${r.join(' ')||'0'}  <i>→</i> <b class="v" data-v="${i}">0</b>`)}
+ h+='\n'+L('',`fun process(u) { solve KCL (${M}×${M}) ; return ${nm(probe)}; }`);C.forEach(c=>{if(c.k=='C')h+=L(c.n,`ih_${c.n} = 2·geq_${c.n}·Δv − ih_${c.n};`);if(c.k=='L')h+=L(c.n,`ih_${c.n} = 2·geq_${c.n}·Δv + ih_${c.n};`)});
+ $('#code').innerHTML=h}
+function controls(){$('#ctl').innerHTML=[...C].filter(c=>c.k!='O').sort((a,b)=>a.k.localeCompare(b.k)).map(c=>`<label class="k" data-c="${c.n}"><span>${c.n}</span><output>${fmt(c.v)}</output><input type="range" min="-1" max="1" step=".01" value="${Math.log10(c.v/c.v0)}" data-n="${c.n}" aria-label="${c.n}"></label>`).join('')}
+function load(t){
+  const previous=[C,nodes,NI,N,M,Ainv,probe,x];
+  try{parse(t);build()}
+  catch(error){
+    [C,nodes,NI,N,M,Ainv,probe,x]=previous;
+    $('#msg').textContent=error.message;
+    return;
+  }
+  draw();gen();controls();
+  $('#msg').textContent='';
+  $('#net').value=t.replace(/^\s+/,'');
+}
+function frame(){if(!playing)run(800);if(dirty){dirty=0;try{build();gen()}catch(e){$('#msg').textContent=e.message}}
+ C.forEach((c,k)=>{if(c.k=='O')return;const w=$('#w'+k);if(!w)return;const o=+w.dataset.o||0;w.dataset.o=o-c.vd*40;w.style.strokeDashoffset=w.dataset.o;w.style.opacity=.3+Math.min(.7,Math.abs(c.vd||0)*1.4);const l=$('#l'+k);if(l)l.textContent=fmt(c.v)});
+ for(let i=1;i<=N;i++){const e=$('#n'+i),v=x[i-1]||0;if(e){e.setAttribute('r',8+Math.min(18,Math.abs(v)*12+(i==probe?4:0)));e.setAttribute('fill',v>=0?'var(--a)':'var(--b)');e.style.opacity=.55+Math.min(.45,Math.abs(v))}}
+ document.querySelectorAll('[data-v]').forEach(e=>e.textContent=(x[e.dataset.v-1]||0).toFixed(3)+' V');
+ const sc=$('#scope'),g=sc.getContext('2d'),st=getComputedStyle(document.documentElement);g.clearRect(0,0,300,70);
+ [[rin,st.getPropertyValue('--dim')],[ring,st.getPropertyValue('--a')]].forEach(([b,c])=>{g.strokeStyle=c;g.lineWidth=1.5;g.beginPath();for(let i=0;i<300;i++){const y=35-Math.max(-1.3,Math.min(1.3,b[(rw+i)%300]))*24;i?g.lineTo(i,y):g.moveTo(i,y)}g.stroke()});
+ requestAnimationFrame(frame)}
+$('#svg').addEventListener('click',e=>{const i=e.target.dataset?.i;if(i){probe=+i;$('#pn').textContent=nm(probe);gen()}});
+const hl=n=>{document.querySelectorAll('.hl').forEach(e=>e.classList.remove('hl'));n.forEach(a=>a&&document.querySelectorAll(`[data-c~="${a}"]`).forEach(e=>e.classList.add('hl')))};
+document.addEventListener('mouseover',e=>{const t=e.target.closest&&e.target.closest('[data-c]');hl(t?t.dataset.c.split(' '):[])});
+$('#ctl').addEventListener('input',e=>{const c=C.find(c=>c.n==e.target.dataset.n);if(c){c.v=c.v0*Math.pow(10,+e.target.value);e.target.parentNode.querySelector('output').textContent=fmt(c.v);dirty=1}});
+$('#net').addEventListener('input',()=>{uploadVersion++;load($('#net').value)});
+$('#freq').oninput=()=>$('#fo').textContent=Math.round(40*Math.pow(100,+$('#freq').value))+' Hz';$('#freq').oninput();
+$('#t1').onclick=()=>{$('#code').hidden=0;$('#net').hidden=1;$('#t1').className='on';$('#t2').className=''};
+$('#t2').onclick=()=>{$('#code').hidden=1;$('#net').hidden=0;$('#t2').className='on';$('#t1').className=''};
+$('#play').onclick=async()=>{if(playing){proc.disconnect();playing=0;$('#play').className='';$('#play').textContent='▶ Listen';return}
+ ctx=ctx||new AudioContext();await ctx.resume();if(ctx.sampleRate!=fs){fs=ctx.sampleRate;build();gen()}proc=ctx.createScriptProcessor(1024,0,1);proc.onaudioprocess=e=>run(1024,e.outputBuffer.getChannelData(0));proc.connect(ctx.destination);playing=1;$('#play').className='on';$('#play').textContent='■ Stop'};
+async function pdfText(f){if(!window.pdfjsLib){await new Promise((ok,no)=>{const s=document.createElement('script');s.src='https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js';s.onload=ok;s.onerror=()=>no(Error('PDF reader could not load (offline?). Paste the netlist instead.'));document.head.appendChild(s)});pdfjsLib.GlobalWorkerOptions.workerSrc='https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js'}
+ const d=await pdfjsLib.getDocument({data:await f.arrayBuffer(),isEvalSupported:false}).promise;let t='';for(let i=1;i<=Math.min(d.numPages,20);i++){const c=await(await d.getPage(i)).getTextContent();let y=null;for(const it of c.items){const q=Math.round(it.transform[5]);t+=(y!==null&&q!==y?'\n':' ')+it.str;y=q}t+='\n'}return t}
+async function pdfNetlist(file){
+  if(location.pathname==='/studio'){
+    const response=await fetch('/netlist',{method:'POST',body:file});
+    if(response.ok)return response.text();
+    throw Error(await response.text());
+  }
+  const text=await pdfText(file);
+  if(!/\.netlist[\s\S]*?\.end/i.test(text))
+    throw Error('No supported circuit found. Use an RC drawing or a PDF with a .netlist block.');
+  return text;
+}
+let uploadVersion=0;
+async function openFile(file){
+  if(!file)return;
+  const version=++uploadVersion;
+  $('#msg').textContent='Reading '+file.name+'…';
+  try{
+    const text=/\.pdf$/i.test(file.name)?await pdfNetlist(file):await file.text();
+    if(version===uploadVersion)load(text);
+  }catch(error){
+    if(version===uploadVersion)$('#msg').textContent=error.message;
+  }
+}
+$('#file').onchange=e=>openFile(e.target.files[0]);
+addEventListener('dragover',e=>{e.preventDefault();document.body.id='drop'});addEventListener('dragleave',()=>document.body.id='');addEventListener('drop',e=>{e.preventDefault();document.body.id='';openFile(e.dataTransfer.files[0])});
+$('#pre').innerHTML=Object.keys(PRE).map(k=>`<option>${k}</option>`).join('');$('#pre').onchange=()=>load(PRE[$('#pre').value]);
+load(PRE["RC low-pass"]);frame();
+</script></body></html>

@@ -22,6 +22,35 @@ def convert(pdf):
     return result["filename"], result["source"]
 
 
+def read_pdf_sections(pdf):
+    try:
+        with pdfplumber.open(pdf) as doc:
+            if len(doc.pages) > 20:
+                raise ValueError("Upload a PDF with at most 20 pages.")
+            pages = [page.extract_text() or "" for page in doc.pages]
+            drawing = None
+            if len(pages) == 1 and ".netlist" not in pages[0].lower():
+                drawing = read_vector_rc(doc.pages[0])
+    except ValueError:
+        raise
+    except Exception as exc:
+        raise ValueError("The PDF is invalid, encrypted, or unreadable.") from exc
+    sections = [(number, match) for number, page in enumerate(pages, 1)
+                for match in re.findall(r"^\s*\.netlist\s*$([\s\S]*?)^\s*\.end\s*$", page.lower(), re.M)]
+    if drawing is not None:
+        sections = [(1, drawing)]
+    return sections, drawing
+
+
+def studio_netlist(pdf):
+    if hashlib.sha256(pdf.read_bytes()).hexdigest() == MONOTRON:
+        return None
+    sections, _ = read_pdf_sections(pdf)
+    if len(sections) != 1:
+        raise ValueError("Use a supported RC drawing or one selectable .netlist block.")
+    return f".netlist\n{sections[0][1].strip()}\n.end"
+
+
 def analyze(pdf):
     digest = hashlib.sha256(pdf.read_bytes()).hexdigest()
     if digest == MONOTRON:
@@ -40,22 +69,7 @@ def analyze(pdf):
                     evidence.append(f'{block["nome"]}: {len(matches)} candidates; e.g. {sample["designador"]} on page {sample["pagina"]}.')
             return dict(kind="reference", filename="monotron_delay.vult", digest=digest,
                         evidence=evidence, source=(Path(work) / "vultgen/monotron_delay.vult").read_text())
-    try:
-        with pdfplumber.open(pdf) as doc:
-            if len(doc.pages) > 20:
-                raise ValueError("Upload a PDF with at most 20 pages.")
-            pages = [page.extract_text() or "" for page in doc.pages]
-            drawing = None
-            if len(pages) == 1 and ".netlist" not in pages[0].lower():
-                drawing = read_vector_rc(doc.pages[0])
-    except ValueError:
-        raise
-    except Exception as exc:
-        raise ValueError("The PDF is invalid, encrypted, or unreadable.") from exc
-    sections = [(number, match) for number, page in enumerate(pages, 1)
-                for match in re.findall(r"^\s*\.netlist\s*$([\s\S]*?)^\s*\.end\s*$", page.lower(), re.M)]
-    if drawing is not None:
-        sections = [(1, drawing)]
+    sections, drawing = read_pdf_sections(pdf)
     if len(sections) != 1:
         raise ValueError("Unrecognized schematic. Include one RC cell as selectable text between .netlist and .end.")
     parts = {}

@@ -1,6 +1,8 @@
 # circuit2vult
 
-Open a supported schematic or netlist in **Circuit2DSP** to inspect connections, adjust values and hear the circuit. Export verified topologies as Vult DSP.
+Convert supported circuit schematics and netlists into Vult DSP.
+
+**Circuit2DSP** is the browser interface for **circuit2vult**. Inspect and audition circuits, then export verified topologies.
 
 [Quick start](#quick-start) · [Supported inputs](#supported-inputs) · [Development plan and validation](PROJECT.md)
 
@@ -16,7 +18,7 @@ npm ci
 python app.py
 ```
 
-Open **http://localhost:3000/**. Once dependencies are installed, PDF import, simulation and Vult export run locally.
+Open **http://localhost:3000/** and try the [RC schematic](examples/vector_rc.pdf). PDF import, simulation and Vult export run locally after setup.
 
 - **Studio** `/studio` inspects, edits and auditions the circuit.
 - **Workbench** `/workbench` reviews the extracted circuit and exports Vult.
@@ -33,4 +35,4 @@ Uploads are limited to 10 MB and PDFs to 20 pages. The local CLI can export a re
 
 ## Attribution and use
 
-circuit2vult by mdmarinato uses Vult by Leonardo Laguna Ruiz. Project-wide licensing is pending. External dependencies and Korg's reference schematic retain their own terms. [Vult](https://www.vult-dsp.com/) · [Korg reference](https://www.korg.com/download/global/monotron_delay_schematic/monotron_DELAY_sch.pdf) · [Dependency licenses](PROJECT.md#dependency-licenses)
+Original circuit2vult code is available under the [MIT License](LICENSE). Vult by Leonardo Laguna Ruiz, other dependencies and Korg's reference schematic retain their own terms. [Vult](https://www.vult-dsp.com/) · [Korg reference](https://www.korg.com/download/global/monotron_delay_schematic/monotron_DELAY_sch.pdf) · [Dependency licenses](PROJECT.md#dependency-licenses)

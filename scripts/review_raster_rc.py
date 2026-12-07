@@ -164,18 +164,56 @@ def locate_fields(image, pins):
     return boxes
 
 
+def suggest_pins(pdf, annotation):
+    """Propose pin positions for the standard-size KiCad RC symbols."""
+    ink = np.asarray(review_image(pdf, annotation)) < 190
+    height, width = ink.shape
+    suggestions = []
+    for body in annotation["symbol_boxes"]:
+        kind, box = body["kind"], body["box"]
+        left, top, right, bottom = box
+        if (kind not in ("R", "C") or any(type(point) is not int for point in box)
+                or not (0 <= left < right < width and 0 <= top < bottom < height)):
+            raise ValueError("Specify an R or C body within the preview.")
+        w, h = right - left, bottom - top
+        if max(w, h) < 1.4 * min(w, h) or max(w, h) > 40:
+            raise ValueError("Expected an orthogonal, standard-size KiCad RC body.")
+        horizontal = (w > h) == (kind == "R")
+        x, y = (left + right) // 2, (top + bottom) // 2
+        center, cross = (x, y) if horizontal else (y, x)
+        extent = width if horizontal else height
+        # The fixture symbols have a 3.81 mm centre-to-pin pitch at 144 DPI.
+        pins = []
+        for direction, edge in zip((-1, 1), (left, right) if horizontal else (top, bottom)):
+            pin = center + direction * 22
+            end = pin + direction * 8
+            if not 0 <= end < extent:
+                raise ValueError("A pin probe extends beyond the preview.")
+            start, stop = sorted((edge, end))
+            band = ink if horizontal else ink.T
+            samples = band[max(0, cross - 1):cross + 2, start:stop + 1].any(axis=0)
+            pins.append({"point": [pin, cross] if horizontal else [cross, pin],
+                         "gap_samples": int((~samples).sum())})
+        suggestions.append({"kind": kind, "box": box, "pins": pins})
+    return suggestions
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("pdf", type=Path)
     parser.add_argument("review", type=Path)
     output = parser.add_mutually_exclusive_group()
     output.add_argument("--suggest-fields", action="store_true", help="Print local OCR suggestions for selected boxes.")
+    output.add_argument("--suggest-pins", action="store_true", help="Probe pin locations near selected symbol bodies.")
     output.add_argument("--vult", action="store_true", help="Print Vult instead of a netlist.")
     args = parser.parse_args()
     try:
         annotation = json.loads(args.review.read_text())
         if args.suggest_fields:
             print(json.dumps(suggest_fields(args.pdf, annotation), indent=2))
+            return
+        if args.suggest_pins:
+            print(json.dumps(suggest_pins(args.pdf, annotation), indent=2))
             return
         netlist, vult = review(args.pdf, annotation)
     except (KeyError, OSError, TypeError, ValueError, subprocess.SubprocessError) as exc:

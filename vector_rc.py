@@ -287,9 +287,14 @@ def trace_vector_rc(page):
         # KiCad renders selectable text and matching visible glyph strokes.
         # Discard only strokes wholly inside the padded text bounds.
         padding = 5 * scale
+        net_labels = [word for word in words if re.fullmatch(r"IN|OUT|GND|0", word["text"], re.I)]
+        # The selectable label starts on the wire axis. Its padded box can
+        # overlap a short vertical wire and the adjoining component stem.
+        label_axes = [word["x0"] for word in net_labels if word["upright"]]
         drawing_lines = [
             line for line in page.lines
-            if not any(word["x0"] - padding <= line["x0"] <= line["x1"] <= word["x1"] + padding
+            if (line["width"] == 0 and any(abs(line["x0"] - axis) < 0.01 for axis in label_axes))
+            or not any(word["x0"] - padding <= line["x0"] <= line["x1"] <= word["x1"] + padding
                        and word["top"] - padding <= line["top"] <= line["bottom"] <= word["bottom"] + padding
                        for word in words)
         ]
@@ -379,7 +384,9 @@ def trace_vector_rc(page):
             continue
         if len(labels) != 1:
             reject("supply IN and OUT labels and a GND label or connected ground symbol")
-        points = sorted((dist(word_center(labels[0]), p), p) for p in vertices)
+        label = labels[0]
+        anchor = (label["x0"], label["bottom"]) if bare_monochrome and label["upright"] else word_center(label)
+        points = sorted((dist(anchor, p), p) for p in vertices)
         if points[0][0] > 30 * scale or (len(points) > 1 and points[1][0] - points[0][0] < 2 * scale):
             reject("ambiguous net label")
         label_net(points[0][1], node)

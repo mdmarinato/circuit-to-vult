@@ -98,3 +98,13 @@ class KiCadFixtureTests(TestCase):
     def test_monochrome_without_popups_rejects_open_pin(self):
         with self.assertRaisesRegex(ValueError, "unresolved wire or terminal"):
             analyze(ROOT / "fixtures/kicad/high_pass_open_mono_no_popups.pdf")
+
+    def test_short_wire_next_to_ground_label_preserves_high_pass(self):
+        folder = ROOT / "fixtures/kicad"
+        reference = analyze(folder / "high_pass.pdf")
+        short_wire = analyze(folder / "high_pass_short.pdf")
+        self.assertEqual(short_wire["source"], reference["source"])
+        self.assertEqual(
+            [part["pins"] for part in short_wire["graph"]["components"]],
+            [part["pins"] for part in reference["graph"]["components"]],
+        )

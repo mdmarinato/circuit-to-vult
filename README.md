@@ -59,6 +59,17 @@ Use the existing checkout. Review `git status -sb` and recent commits, follow th
 
 ## Engineering roadmap
 
+| Phase | Status | Remaining work |
+| --- | --- | --- |
+| 1. Reproducible development | Delivered | Maintain setup and verification commands. |
+| 2. Reference lab and Vult workbench | Delivered | Keep browser playback and exports reproducible. |
+| 3. Korg pin audit | Scoped delivery | Extend the verified R71/C21/R73 annotation to other stages. |
+| 4. Circuit2DSP and shared graph | Delivered for supported inputs | Extend provenance as input coverage grows. |
+| 5. Vector PDF recognition | In progress | Expand beyond isolated RC drawings with annotated examples. |
+| 6. Graph-derived Vult | Partial delivery | Export the audited Korg branch and verify its response. |
+| 7. Hardware fidelity | Planned | Validate stages and compare against physical measurements. |
+| 8. Packaging and native integrations | Planned | Package the service, compare JavaScript and C++, and verify a target integration. |
+
 ### Phase 1 · Project foundation and reproducible development
 
 **Delivered.** The project started in `a56519c`. Commit `5ceed53` added the browser upload service, PDF conversion, extraction stages and the reference schematic. Commit `7bb715b` recorded the first development handoff. The historical plan examined a ZIP and named `0f7c172` as its baseline. The current Git checkout contains the later Studio and audit work.
@@ -131,7 +142,9 @@ kicad-cli sch export pdf --exclude-drawing-sheet -o fixtures/kicad/rc.pdf fixtur
 
 **Monochrome exports without popups.** For the KiCad 9.0.2 fixtures exported with both `--black-and-white` and `--exclude-pdf-property-popups`, selectable text bounds identify annotation strokes. The remaining orthogonal geometry preserves the verified pin connections and Vult output for both filters. The open-pin fixture is rejected. This path requires selectable component and net labels. All 40 Python tests, example checks and the Chromium/Vult/ngspice suite passed. [Low-pass](fixtures/kicad/rc_mono_no_popups.pdf) · [High-pass](fixtures/kicad/high_pass_mono_no_popups.pdf) · [Open pin](fixtures/kicad/high_pass_open_mono_no_popups.pdf)
 
-**Next experiment.** Verify a label adjacent to a short but genuine wire segment to establish where text-bound filtering remains reliable. [Vector evidence](#vector-topology-fixtures) · [Multi-segment path evidence](#multi-segment-vector-paths)
+**Short wire beside a label.** In the KiCad monochrome high-pass fixture, a 1 mm ground wire falls inside the padded text bounds. Preserving vertical strokes on the net label axis and using its text anchor restores the four verified pin connections and identical Vult output. The existing open-pin fixture still fails. [KiCad schematic](fixtures/kicad/high_pass_short.kicad_sch) · [PDF](fixtures/kicad/high_pass_short.pdf)
+
+**Next experiment.** Generate Vult directly from the audited Korg branch and compare it with the established Circuit2DSP and ngspice response. [Vector evidence](#vector-topology-fixtures) · [Multi-segment path evidence](#multi-segment-vector-paths)
 
 ### Phase 6 · Graph-derived linear DSP and response validation
 

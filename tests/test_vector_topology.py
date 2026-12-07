@@ -9,7 +9,7 @@ from converter import analyze
 
 def vector_fixture(rotation=0, scale=1, crossing=False, split=False, dot=False, tee=False,
                    ground_symbol=False, ground_gap=0, ground_label=False, ground_on_output=False,
-                   routed_wire=None, sideways_capacitor=False, ground_offsets=(0, 4, 8)):
+                   routed_wire=None, sideways_capacitor=False, ground_offsets=(0, 4, 8), triangle_ground=False):
     wires = [
         "45 139 m 85 139 l", "125 139 m 190 139 l", "190 139 m 237 139 l",
         "190 139 m 190 98 l", "180 98 m 200 98 l", "180 91 m 200 91 l",
@@ -42,7 +42,8 @@ def vector_fixture(rotation=0, scale=1, crossing=False, split=False, dot=False, 
             wires.append("237 139 m 237 113 l")
         else:
             wires[6] = f"190 91 m 190 {y + ground_gap} l"
-        wires.extend(f"{x - half} {y - offset} m {x + half} {y - offset} l"
+        if not triangle_ground:
+            wires.extend(f"{x - half} {y - offset} m {x + half} {y - offset} l"
                      for half, offset in zip((9, 6, 3), ground_offsets))
     if routed_wire:
         # The output branch takes a two-corner detour before reaching the capacitor.
@@ -60,6 +61,9 @@ def vector_fixture(rotation=0, scale=1, crossing=False, split=False, dot=False, 
         wires[3:4] = route
     commands = [f"{scale} 0 0 {scale} 0 0 cm", "85 133 40 12 re S"]
     commands.extend(f"{wire} S" for wire in wires)
+    if triangle_ground:
+        commands.append("181 52 m 199 52 l 190 42 l h S")
+
     if dot:
         commands.append(
             "257 139 m 257 140.105 256.105 141 255 141 c "
@@ -186,3 +190,14 @@ class VectorTopologyTests(TestCase):
     def test_uneven_ground_bars_do_not_bridge_open_lead(self):
         with self.assertRaisesRegex(ValueError, "ground symbol has no connected lead"):
             self.analyze_fixture(ground_symbol=True, ground_offsets=(0, 3, 8), ground_gap=0.25)
+
+    def test_triangular_ground_preserves_circuit_under_rotation(self):
+        for rotation in (0, 90, 180, 270):
+            with self.subTest(rotation=rotation):
+                self.assert_same_circuit(self.analyze_fixture(
+                    ground_symbol=True, triangle_ground=True, rotation=rotation
+                ))
+
+    def test_triangular_ground_rejects_open_lead(self):
+        with self.assertRaisesRegex(ValueError, "ground symbol has no connected lead"):
+            self.analyze_fixture(ground_symbol=True, triangle_ground=True, ground_gap=0.25)

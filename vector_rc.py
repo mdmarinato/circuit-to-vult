@@ -135,18 +135,50 @@ def path_segments(path):
     return segments
 
 
+def triangular_ground_lead(points, lines, scale):
+    """Resolve a closed, centered triangle with a single lead at its base."""
+    points = [tuple(round(value, 2) for value in point) for point in points]
+    for a, b in combinations(points, 2):
+        axis = 0 if a[1] == b[1] else 1
+        across = 1 - axis
+        if a[across] != b[across]:
+            continue
+        tip, = (point for point in points if point not in (a, b))
+        anchor = tuple((x + y) / 2 for x, y in zip(a, b))
+        depth = tip[across] - anchor[across]
+        if (6 * scale <= dist(a, b) <= 24 * scale
+                and 3 * scale <= abs(depth) <= 16 * scale
+                and abs(tip[axis] - anchor[axis]) <= 0.25 * scale):
+            bounds = tuple(tuple(fn(values) for values in zip(*points)) for fn in (min, max))
+            contacts = [wire for wire in lines if segments_meet(wire, bounds)]
+            if not contacts:
+                raise ValueError("Vector RC drawing: ground symbol has no connected lead.")
+            if len(contacts) == 1 and anchor in contacts[0]:
+                other = next(p for p in contacts[0] if p != anchor)
+                if other[axis] == anchor[axis] and (other[across] - anchor[across]) * depth < 0:
+                    return anchor
+            raise ValueError("Vector RC drawing: unexpected wire contact at ground symbol.")
+    raise ValueError("Vector RC drawing: unsupported triangular ground shape.")
+
+
 def trace_vector_rc(page):
     def reject(reason):
         raise ValueError(f"Vector RC drawing: {reason}.")
 
     rectangles = list(page.rects)
     junctions = []
+    triangles = []
     lines = []
     for curve in page.curves:
         if filled_junction(curve):
             junctions.append(curve)
             continue
         path = curve["path"]
+        if (curve["stroke"] and not curve["fill"]
+                and [op[0] for op in path] == ["m", "l", "l", "h"]
+                and len({op[1] for op in path[:3]}) == 3):
+            triangles.append([op[1] for op in path[:3]])
+            continue
         if (curve["stroke"] and not curve["fill"] and path[0][0] == "m"
                 and all(op[0] in ("m", "l") for op in path)):
             lines.extend(path_segments(path))
@@ -178,6 +210,7 @@ def trace_vector_rc(page):
         dots.append(((junction["x0"] + junction["x1"]) / 2,
                      (junction["top"] + junction["bottom"]) / 2))
     bars, ground_leads = ground_symbols(lines, scale)
+    ground_leads.extend(triangular_ground_lead(points, lines, scale) for points in triangles)
     lines = [line for i, line in enumerate(lines) if i not in bars]
     pins = ([(x,y+h/2),(x+w,y+h/2)] if w>h else [(x+w/2,y),(x+w/2,y+h)])
     center = lambda pair: tuple((a+b)/2 for a,b in zip(*pair))

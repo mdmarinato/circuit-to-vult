@@ -13,6 +13,12 @@ Reconciled against `d4bfb6c`. The [submitted audit](history/AUDIT_AND_GAP_ANALYS
 | P8 · Visual traceability | The workbench shows the PDF overlay, terminals and solver operations and offers source downloads. Extend it with bidirectional schematic/block/source navigation, Vult and compiled JS views, graph and netlist views, source maps, and C++ when the native backend qualifies. Evaluate an offline circuit-and-code drawer with the same traceability. |
 | P9 · Distribution | The standalone reference HTML runs offline. The converter uses Python and Node. Record the compiler packaging decision before adding a distributable converter or executable. |
 
+## Source audit of the uploaded ZIP
+
+The [ZIP source audit](history/ZIP_SOURCE_AUDIT.md) supersedes Part A of the submitted gap analysis. Its task proposals and proof-of-concept criteria remain applicable through this reconciliation. The ZIP run reported 142 component candidates, 213 nets, 13 components with two connected terminals, 59 with neither and 141 with empty pin lists. Treat those as observations tied to that snapshot and its counting method. The zero counts from conflicting validator keys cannot qualify topology. Rerun the inventory against independently reviewed numbered pins and record missing, extra and miswired terminals.
+
+The reported mutation of C21, R71, VR1, C1 and R3 left the generated Monotron modules identical. In the current checkout, the digest route still invokes the legacy generator and presents extracted candidate evidence alongside template DSP. RC sensitivity, CI, compiled playback and ngspice checks have separate evidence in the current roadmap. The ZIP audit did not execute those compiler and simulator checks. Its legacy language and audio findings belong to the legacy pipeline and player review. Migrate JSON keys with a versioned contract and fixture coverage.
+
 ## Apply the audit in the existing delivery order
 
 - **Delivery 1.** Expand the current audit incrementally with a tracked-file inventory and module map, reusing the existing CI and qualification commands. Review language consistency, upload resource limits, response headers and dependencies. Preserve the project's English convention. Evaluate linting and layout changes against demonstrable maintenance needs.

@@ -26,6 +26,12 @@ The submitted audit adds proof-of-concept gates for parameter provenance, visual
 
 The passive coverage milestone passed an end-to-end browser check on the loaded cascade. Selecting R3 showed its 10 kΩ contribution. Correcting it to 2.2 kΩ updated the solver operation and the downloaded manifest matched the corrected Vult source digest.
 
+## Interim proof of concept
+
+Prioritize explicit reference-template labeling wherever the digest route supplies behavioral DSP. Add a sensitivity gate for each block claimed as circuit-derived. Change an electrically relevant value in a fixture, assert a change in executable Vult and confirm the expected change in compiled response against an independent reference. Exclude metadata-only changes from that evidence.
+
+Qualify a held-out RC cascade PDF and a held-out Sallen–Key low-pass PDF with exact pin topology, the sensitivity gate, a schematic-to-code view and an independent SPICE comparison. Apply the existing stricter RC limits to the cascade. Use the proposed 1 dB gain limit for Sallen–Key as a starting criterion and specify the comparison band, operating conditions and phase/transient limits before qualifying it. Then apply the same evidence sequence to the Monotron VCF before claiming full-instrument fidelity. Advance the potentiometer and active-device work in parallel where their fixtures permit. [ZIP source audit](history/ZIP_SOURCE_AUDIT.md)
+
 ## Remaining implementation queue
 
 | Order | Deliverable | First acceptance test |

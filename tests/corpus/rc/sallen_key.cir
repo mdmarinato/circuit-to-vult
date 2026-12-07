@@ -1,0 +1,9 @@
+Independent unity-gain Sallen-Key with an ideal voltage follower
+Vin in 0 DC 0 AC 1
+Rinput in junction 3.3k
+Rseries junction sense 4.7k
+Cfeedback junction out 47n
+Cshunt sense 0 22n
+Ebuffer out 0 sense 0 1
+.ac dec 12 20 20000
+.end

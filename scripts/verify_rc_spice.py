@@ -16,6 +16,7 @@ from export_rc import ROOT, export
 from circuit2vult.kicad_rc_import import import_kicad_rc
 from circuit2vult.spice_rc_import import import_spice_rc
 from circuit2vult.vultgen.rc_network import generate_rc_network
+from circuit2vult.vultgen.sallen_key import generate_sallen_key
 
 SAMPLE_RATE = 48_000
 IMPULSE_LENGTH = 4096
@@ -153,7 +154,27 @@ def verify(ngspice, work):
     source = generate_rc_network(graph, SAMPLE_RATE)
     measured = frequency_response(compiled_impulse(source, output), frequencies)
     results["kicad_xml"] = response_errors("kicad_xml", measured, reference)
+    results.update(verify_sallen_key(ngspice, corpus, work))
     results.update(verify_potentiometer(ngspice, corpus, work))
+    return results
+
+
+def verify_sallen_key(ngspice, corpus, work):
+    deck = (corpus / "sallen_key.cir").read_text(encoding="utf-8")
+    values = json.loads((corpus / "sallen_key.json").read_text(encoding="utf-8"))
+    results = {}
+    for name, shunt, reference_deck in (
+        ("sallen_key", values["shunt_capacitance"], deck),
+        ("sallen_key_c2_changed", 44e-9, deck.replace("sense 0 22n", "sense 0 44n")),
+    ):
+        output = work / name
+        output.mkdir()
+        frequencies, reference = simulate(ngspice, reference_deck, output / "reference")
+        source = generate_sallen_key(**(values | {"shunt_capacitance": shunt}), sample_rate=SAMPLE_RATE)
+        samples = compiled_impulse(source, output)
+        measured = frequency_response(samples, frequencies)
+        results[name] = response_errors(name, measured, reference)
+        results[name]["max_step_error"] = verify_step(ngspice, reference_deck, samples, output)
     return results
 
 

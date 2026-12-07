@@ -1,0 +1,6 @@
+{
+  "r1": 3300,
+  "r2": 4700,
+  "feedback_capacitance": 4.7e-8,
+  "shunt_capacitance": 2.2e-8
+}

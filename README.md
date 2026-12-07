@@ -114,3 +114,13 @@ The reference DSP uses behavioral templates. Agreement with measurements from a 
 circuit2vult is independent of Korg. Korg and Monotron are trademarks of their respective owner. [Official Korg schematic (PDF)](https://www.korg.com/download/global/monotron_delay_schematic/monotron_DELAY_sch.pdf). Use materials for which you have the necessary rights. Conversion grants no third-party intellectual property rights.
 
 [Project memory, activation guide and roadmap](PROJECT_MEMORY.md) · [Phase 0 audit](docs/AUDIT.md)
+
+### Ideal Sallen–Key prototype
+
+Generate a unity-gain Sallen–Key low-pass from the four component values in ohms and farads.
+
+```sh
+python scripts/build_rc_network.py tests/corpus/rc/sallen_key.json --sallen-key --out Circuit.vult
+```
+
+R1 and R2 form the input chain. C1 connects their junction to the follower output and C2 connects the follower input to ground. The model assumes an ideal follower, ideal input drive and an unloaded output. The verification target compares nominal and doubled C2 against an independent ngspice deck at 48 kHz. PDF extraction for this topology is pending.

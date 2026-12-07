@@ -1,6 +1,7 @@
 import hashlib
 import json
-from unittest import TestCase
+import shutil
+from unittest import TestCase, skipUnless
 from unittest.mock import patch
 
 from circuit_graph import parse_netlist
@@ -41,3 +42,12 @@ class RasterReviewTests(TestCase):
         self.assertEqual(suggestions[0]["value"]["raw"], "1001")
         self.assertIsNone(suggestions[0]["value"]["candidate"])
         self.assertEqual(self.annotation["components"][0]["value"], "100n")
+
+    @skipUnless(shutil.which("tesseract"), "local Tesseract is optional")
+    def test_locates_fields_from_annotated_pin_positions(self):
+        del self.annotation["field_boxes"]
+        suggestions = suggest_fields(FIXTURES / "high_pass_scan.pdf", self.annotation)
+        self.assertEqual(
+            [(entry["id"]["candidate"], entry["value"]["candidate"]) for entry in suggestions],
+            [("C1", "100n"), ("R1", "10k")],
+        )

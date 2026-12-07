@@ -1,6 +1,8 @@
 # circuit2vult
 
-**Circuit2DSP** is the browser interface for **circuit2vult**. Inspect and audition supported schematics and netlists, then export verified topologies as Vult DSP.
+Convert supported circuit schematics and netlists into Vult DSP.
+
+**Circuit2DSP** is the browser interface for **circuit2vult**. Inspect and audition circuits, then export verified topologies.
 
 [Quick start](#quick-start) · [Supported inputs](#supported-inputs) · [Development plan and validation](PROJECT.md)
 

@@ -4,6 +4,8 @@ Baseline commit `7bb715b`, including the working-tree RC graph, smoke test, CI a
 
 This audit records Phase 0 observations. Subsequent implementations and the current regression baseline are tracked in the [qualification record](ROADMAP.md).
 
+The [audit reconciliation](AUDIT_RECONCILIATION.md) maps the later submitted gap analysis to the implemented baseline and open qualification work.
+
 ## Public entry points and data flow
 
 | Entry point | Actual path | Observable output |

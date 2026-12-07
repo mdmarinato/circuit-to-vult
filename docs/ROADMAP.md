@@ -4,6 +4,8 @@ Updated 2026-12-07 for the working tree based on `7bb715b`. This is the current 
 
 **Current result.** A supported vector drawing of a loaded RC cascade yields the expected five components and nets. Its compiled 48 kHz Vult response agrees with the independent SPICE deck under the conditions below. The complete Monotron plays through a digest-selected behavioral model. Its component coverage, electrical equivalence and hardware fidelity remain open.
 
+The submitted audit adds proof-of-concept gates for parameter provenance, visual navigation, calibrated audio comparison and distribution. Its findings are mapped to the current implementation and delivery order in the [audit reconciliation](AUDIT_RECONCILIATION.md).
+
 ## The 1:1 target
 
 | Level | Evidence required for a named circuit and operating range | Current evidence |

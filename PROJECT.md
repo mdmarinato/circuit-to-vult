@@ -59,7 +59,7 @@ Nine proofs cover the distinct input and modeling risks. Prefer original fixture
 | 01 | Original KiCad vector RC schematics | Verified low-pass and high-pass graphs, including monochrome exports and an open pin. [Fixtures](fixtures/kicad/) |
 | 02 | Original two-page PDF with a selectable ladder netlist | Verified graph, page and line provenance, and byte-identical Vult relative to the original netlist. [PDF](examples/loaded_rc_multipage.pdf) · [Netlist](examples/loaded_rc.cir) |
 | 03 | Original KiCad RLC and Sallen-Key vector drawings | Verified for the documented export settings. All 17 native pin assignments match across both circuits. The joined crossing and reversed feedback are rejected. [POC 03 evidence](#kicad-second-order-vector-pdfs) |
-| 04 | Printed schematic scan or rasterized PDF | Partial. Page triage and pixel review work locally. One manually annotated RC scan matches the native KiCad pins and values and passes Vult generation. Next, generate proposals for human review. [PDF intake and scan review](#pdf-intake-and-scan-review) |
+| 04 | Printed schematic scan or rasterized PDF | Partial. Page triage and pixel review work locally. One manually annotated RC scan matches the native KiCad pins and values and passes Vult generation. The offline proposal flow covers the reference high-pass scan. Next, extend coverage and bring proposal review into the browser. [PDF intake and scan review](#pdf-intake-and-scan-review) |
 | 05 | Original hand-drawn schematic | Planned. Verify human correction of ambiguous symbols, values and wire joins before export. |
 | 06 | Published Pultec EQP-1A schematic | Planned. Start with the passive EQ section. Document source impedance, load, switch positions and transformer assumptions before extending to other sections. [Pulse Techniques](https://pulsetechniques.com/) |
 | 07 | Published Teletronix LA-2A schematic | Planned. Verify the stage graph, then model the T4 optical element and tube stages with explicit assumptions. Compare gain reduction, attack and recovery against documented model inputs. [Universal Audio](https://www.uaudio.com/) |
@@ -434,6 +434,15 @@ The first offline CLI example uses a single-page [high-pass scan](fixtures/raste
 Optional field suggestions use local Tesseract on selected `field_boxes` in the same 144 DPI coordinates. The output contains the raw reading and a candidate when it matches the supported syntax. The example recovered C1, R1, 100n and 10k. The original capacitor crop clipped the final glyph and produced 1001. The revised crop includes the complete suffix and excludes the nearby plate. A reading without the expected unit prefix remains unresolved. The review JSON remains the source for export. Omit `field_boxes` to locate candidate text regions beside annotated pin pairs. At 144 DPI the KiCad example recovers both references and values this way. Conflicting valid readings stay unresolved. Pin locations and wire paths are still annotated manually.
 
 Use `--suggest-pins` with reviewed `symbol_boxes` to propose terminal positions from the body and standard KiCad fixture dimensions. The CLI checks the visible lead across each proposed pin. On the reference scan, all four positions are within one preview pixel of the reviewed points. The open-pin control retains six blank samples on R1.2. Body selection and confirmation remain manual. The proposal report leaves the review and netlist untouched.
+
+The optional combined proposal command uses OpenCV and Tesseract. Supply a `symbol_region` and three named `net_anchors`. It locates RC bodies in that region, probes their pins, reads nearby fields, and checks straight or single-bend routes against the original ink. The report includes alternatives for review. A unique result for every field and pin yields a `draft_review` with `confirmed: false`. Save that object as a review JSON, check the geometry and net names, then set `confirmed: true` before running the exporter. This first implementation covers the reference KiCad conventions. Ink continuity cannot resolve arbitrary crossings.
+
+On the reference scan the proposal gives two symbols, four field readings and four routes. The confirmed draft compiles to the same Vult as the vector baseline. The open-pin control gives no route at R1.2 and no draft. With OpenCV installed in the optional raster environment, run:
+
+```sh
+python scripts/review_raster_rc.py fixtures/raster/high_pass_scan.pdf fixtures/raster/high_pass_scan_review.json --propose-scan
+python -m unittest discover -s tests -p test_raster_review.py
+```
 
 The netlist reproduces the values and all four pin assignments checked with `kicad-cli sch export netlist --format kicadxml` on the [native high-pass design](fixtures/kicad/high_pass.kicad_sch). Its Vult is byte-identical to the vector export. Rechecking the same paths on the open-pin control reports six missing samples at R1.2 and blocks both outputs.
 

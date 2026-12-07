@@ -13,7 +13,7 @@ The release 1.0 target is a reproducible, offline PDF-to-Vult workflow with docu
 | 3. Reference coverage | Bounded stages for POCs 06 and 07, and sheet links and IC ambiguity for POC 08 | Reviewed graphs with declared scope and source rights. Supported exports pass reproducible SPICE or analytic comparisons. Document unresolved regions and model assumptions. |
 | 4. Release candidate | Offline distribution, published support matrix and signed-off release checks | A clean supported machine installs from local artifacts, imports examples, inspects sources, exports and auditions Vult with external network access blocked. Publish setup, checksums, attribution and known limits. |
 
-POCs 00–02 are the regression baseline. Build POC 03 before expanding the vector reader so the native netlist is an independent reference. Add capabilities once their fixtures and negative cases are defined. Record each result in this document with its scope, reproducible command, provenance and limitations. A stable support matrix, an approved project license, cleared distribution rights for bundled materials, and a passing offline release candidate are required before tagging v1.0. Native integration can use the same graph and validated Vult after this milestone.
+POCs 00–03 form the regression baseline. The next milestone is page triage for raster-only, vector and mixed PDFs, followed by the scanned schematic review path in POC 04. Add capabilities once their fixtures and negative cases are defined. Record each result in this document with its scope, reproducible command, provenance and limitations. A stable support matrix, an approved project license, cleared distribution rights for bundled materials, and a passing offline release candidate are required before tagging v1.0. Native integration can use the same graph and validated Vult after this milestone.
 
 ## Verify and rebuild
 
@@ -34,7 +34,7 @@ The lab build regenerates the tracked `monotron.html` using the locked Vult comp
 | --- | --- |
 | `app.py`, `converter.py`, `circuit_graph.py` | HTTP routes, PDF ingestion, shared netlist graph and RC code export |
 | `vector_rc.py`, `rc_ladder.py`, `second_order.py` | Vector RC recognition, wire tracing, and fixed two-stage RC, RLC, and Sallen-Key export |
-| `vector_kicad.py` | Default-color KiCad RLC recognition and pin provenance |
+| `vector_kicad.py` | Default-color KiCad RLC and ideal Sallen-Key recognition and pin provenance |
 | `web/circuit-studio.html`, `web/workbench.html` | Browser simulation and Vult export interfaces |
 | `monotron_audit.py`, `fixtures/monotron/` | Scoped Korg pin audit, reference annotation and schematic crop |
 | `circuit2vult/` | General reference extraction, block classification and Vult generation |
@@ -56,7 +56,7 @@ Nine proofs cover the distinct input and modeling risks. Prefer original fixture
 | 00 | Korg Monotron Delay service schematic | Historical prototype. Verified R71/C21/R73 branch and open-wire negative fixture. Full playback uses behavioral models. [Official PDF](https://www.korg.com/download/global/monotron_delay_schematic/monotron_DELAY_sch.pdf) |
 | 01 | Original KiCad vector RC schematics | Verified low-pass and high-pass graphs, including monochrome exports and an open pin. [Fixtures](fixtures/kicad/) |
 | 02 | Original two-page PDF with a selectable ladder netlist | Verified graph, page and line provenance, and byte-identical Vult relative to the original netlist. [PDF](examples/loaded_rc_multipage.pdf) · [Netlist](examples/loaded_rc.cir) |
-| 03 | Original KiCad RLC and Sallen-Key vector drawings | Partial. Series RLC matches six native pin connections and exports the same Vult as its text baseline. Both crossing variants are verified. Next, build and verify the Sallen-Key drawing, including op-amp pin roles. [RLC evidence](#kicad-series-rlc-vector-pdfs) · [Sallen-Key text baseline](examples/sallen_key.cir) |
+| 03 | Original KiCad RLC and Sallen-Key vector drawings | Verified for the documented export settings. All 17 native pin assignments match across both circuits. The joined crossing and reversed feedback are rejected. [POC 03 evidence](#kicad-second-order-vector-pdfs) |
 | 04 | Printed schematic scan or rasterized PDF | Partial. Raster proposals are benchmarked locally. Require verified joins, text and pin nets, including an ambiguous scan that requires review. [Raster work](#sketchlogic-and-raster-wire-tracing) |
 | 05 | Original hand-drawn schematic | Planned. Verify human correction of ambiguous symbols, values and wire joins before export. |
 | 06 | Published Pultec EQP-1A schematic | Planned. Start with the passive EQ section. Document source impedance, load, switch positions and transformer assumptions before extending to other sections. [Pulse Techniques](https://pulsetechniques.com/) |
@@ -77,7 +77,7 @@ These phase numbers identify the earlier development and research records below.
 | 2. Reference lab and Vult workbench | Delivered | Keep browser playback and exports reproducible. |
 | 3. Korg pin audit | Scoped delivery | Keep POC 00 as a regression and apply its audit method to other circuits. |
 | 4. Circuit2DSP and shared graph | Delivered for supported inputs | Extend provenance as input coverage grows. |
-| 5. Schematic recognition | In progress | Start with POC 03, then promote scanned and hand-drawn inputs from proposals to reviewed graphs. |
+| 5. Schematic recognition | In progress | Classify PDF pages and promote scanned and hand-drawn inputs from proposals to reviewed graphs. |
 | 6. Graph-derived Vult | Partial delivery | Extend graph-derived export beyond the verified topologies. |
 | 7. Reference stage fidelity | Software validation planned | Use reviewed stage graphs and SPICE comparisons. Physical recordings and tuning are deferred. |
 | 8. Packaging and native integrations | Planned | Package the service, compare JavaScript and C++, and verify a target integration. |
@@ -425,16 +425,19 @@ The Chromium check doubles L1 from 100 mH to 200 mH in the [series RLC](examples
 
 The browser check also downloads both Vult files through the Workbench. These results cover the stated topologies and component variants.
 
-### KiCad series RLC vector PDFs
+### KiCad second-order vector PDFs
 
-KiCad 9.0.2 exported the two original RLC schematics in the default color theme with property popups. The importer reads references and values as literal PDF data. It connects colored wire strokes and junction dots, verifies each pin stem meets a wire endpoint, and uses selectable `IN`, `OUT` and `GND` labels. The internal wire group receives a local node name. Passive pins are ordered by their page coordinates. The current fixtures have the same visual order as the numbered native pins.
+KiCad 9.0.2 exported both designs and their negative variants in the default color theme with property popups. The importer reads references and values as literal PDF data. It connects colored wire strokes and junction dots, verifies pin stems against wire endpoints, and uses selectable `IN`, `OUT` and `GND` labels. Internal wire groups receive local node names. Passive pins use visual order, which matches the numbered native pins in these fixtures. This path requires one sheet, the default KiCad colors, property popups and orthogonal wires.
 
-The unmarked crossing preserves all six KiCad pin connections and three values and produces byte-identical Vult to the text baseline. The marked crossing connects both inductor pins to `OUT`, which blocks export. The browser suite checks both uploads, the inductor overlay and Workbench download with non-local browser requests blocked. This RLC path requires one sheet, the default KiCad colors, property popups and orthogonal wires. [Original design](fixtures/kicad/series_rlc.kicad_sch) · [Marked crossing](fixtures/kicad/series_rlc_joined.kicad_sch) · [Native pin reference](fixtures/kicad/series_rlc_native.json) · [Text baseline](examples/series_rlc.cir)
+- The RLC drawing preserves all six native pin assignments and three values. The marked crossing connects both inductor pins to `OUT`, which blocks export. [Design](fixtures/kicad/series_rlc.kicad_sch) · [Marked crossing](fixtures/kicad/series_rlc_joined.kicad_sch) · [Native pin reference](fixtures/kicad/series_rlc_native.json) · [Text baseline](examples/series_rlc.cir)
+- The Sallen-Key drawing preserves all 11 native pin assignments and four passive values. The reader identifies the output at the triangle tip and resolves inputs using the printed signs. The example uses a right-facing, three-pin `IdealOpAmp` symbol with reference `O1`. Swapping the input signs puts feedback on the non-inverting input, which blocks export. [Design](fixtures/kicad/sallen_key.kicad_sch) · [Swapped inputs](fixtures/kicad/sallen_key_swapped.kicad_sch) · [Native pin reference](fixtures/kicad/sallen_key_native.json) · [Text baseline](examples/sallen_key.cir)
 
-Re-export the source PDFs and native XML for comparison. The JSON reference retains the `components/comp` references and values, and the `nets/net` names and pin memberships from the XML. The coil drawing follows the KiCad `Device:L` symbol. [KiCad schematic symbol library](https://gitlab.com/kicad/libraries/kicad-symbols)
+Both valid PDFs emit byte-identical Vult to their text baselines. The browser suite checks all four uploads, pin overlays and Workbench downloads with non-local browser requests blocked.
+
+Re-export the source PDFs and native XML for comparison. The JSON references retain the `components/comp` references and values and the `nets/net` names and pin memberships. The Sallen-Key reference maps XML pin functions `+` and `-` and the output type to graph roles. The coil drawing follows the KiCad `Device:L` symbol. [KiCad schematic symbol library](https://gitlab.com/kicad/libraries/kicad-symbols)
 
 ```sh
-for name in series_rlc series_rlc_joined; do
+for name in series_rlc series_rlc_joined sallen_key sallen_key_swapped; do
   kicad-cli sch export pdf -o "/tmp/$name.pdf" "fixtures/kicad/$name.kicad_sch"
   kicad-cli sch export netlist --format kicadxml -o "/tmp/$name.xml" "fixtures/kicad/$name.kicad_sch"
 done

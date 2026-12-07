@@ -10,28 +10,41 @@ from converter import ROOT, analyze, analyze_netlist
 
 
 class KiCadFixtureTests(TestCase):
-    def test_series_rlc_vector_matches_native_pin_nets(self):
+    def assert_vector_matches_native(self, name):
         folder = ROOT / "fixtures/kicad"
-        native = json.loads((folder / "series_rlc_native.json").read_text())
-        result = analyze(folder / "series_rlc.pdf")
+        native = json.loads((folder / f"{name}_native.json").read_text())
+        result = analyze(folder / f"{name}.pdf")
         values = {}
         nets = defaultdict(list)
         for part in result["graph"]["components"]:
-            name = part["id"].upper()
-            values[name] = part["literal"]
+            reference = part["id"].upper()
+            if part["literal"] is not None:
+                values[reference] = part["literal"]
             for pin in part["pins"]:
-                nets[pin["node"]].append(f'{name}.{pin["role"]}')
+                nets[pin["node"]].append(f'{reference}.{pin["role"]}')
                 self.assertEqual(len(pin["point"]), 2)
-        expected = native["series_rlc"]
-        self.assertEqual(values, expected["values"])
-        for node, label in (("0", "/GND"), ("in", "/IN"), ("out", "/OUT"), ("a", "Net-(L1-Pad1)")):
-            self.assertCountEqual(nets[node], expected["nets"][label])
-        netlist = (ROOT / "examples/series_rlc.cir").read_bytes()
+        expected = native[name]
+        self.assertEqual(values, {ref: value for ref, value in expected["values"].items()
+                                  if value != "IdealOpAmp"})
+        expected_nets = dict(expected["nets"])
+        for node, label in (("0", "/GND"), ("in", "/IN"), ("out", "/OUT")):
+            self.assertCountEqual(nets.pop(node), expected_nets.pop(label))
+        self.assertCountEqual([set(pins) for pins in nets.values()], [set(pins) for pins in expected_nets.values()])
+        netlist = (ROOT / "examples" / f"{name}.cir").read_bytes()
         self.assertEqual(result["source"], analyze_netlist(netlist)["source"])
-        self.assertIn("L1.1", native["series_rlc_joined"]["nets"]["/OUT"])
-        self.assertIn("L1.2", native["series_rlc_joined"]["nets"]["/OUT"])
+        return native
+
+    def test_series_rlc_vector_matches_native_pin_nets(self):
+        native = self.assert_vector_matches_native("series_rlc")
+        self.assertTrue({"L1.1", "L1.2"} <= set(native["series_rlc_joined"]["nets"]["/OUT"]))
         with self.assertRaisesRegex(ValueError, "L1 has both ends on one node"):
-            analyze(folder / "series_rlc_joined.pdf")
+            analyze(ROOT / "fixtures/kicad/series_rlc_joined.pdf")
+
+    def test_sallen_key_vector_matches_native_pin_roles(self):
+        native = self.assert_vector_matches_native("sallen_key")
+        self.assertTrue({"O1.out", "O1.plus"} <= set(native["sallen_key_swapped"]["nets"]["/OUT"]))
+        with self.assertRaisesRegex(ValueError, "OUT feedback to the inverting input"):
+            analyze(ROOT / "fixtures/kicad/sallen_key_swapped.pdf")
 
     def test_exported_wires_meet_the_four_reference_pins(self):
         # Each path runs from a verified terminal to its label or common junction.

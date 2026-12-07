@@ -16,6 +16,7 @@ class ConverterHandler(BaseHTTPRequestHandler):
         "/examples/vector_rc.pdf": ROOT / "examples/vector_rc.pdf",
         "/examples/loaded_rc_multipage.pdf": ROOT / "examples/loaded_rc_multipage.pdf",
         "/examples/series_rlc.pdf": ROOT / "fixtures/kicad/series_rlc.pdf",
+        "/examples/sallen_key.pdf": ROOT / "fixtures/kicad/sallen_key.pdf",
     }
 
     def do_GET(self):

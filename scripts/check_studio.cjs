@@ -144,6 +144,14 @@ async function main() {
     await page.locator("#file").setInputFiles("fixtures/kicad/series_rlc_joined.pdf");
     await page.locator("#msg").getByText(/L1 has both ends on one node/).waitFor();
 
+    await page.locator("#file").setInputFiles("fixtures/kicad/sallen_key.pdf");
+    await page.locator("#graph-sources").getByRole("button", { name: "O1", exact: true }).click();
+    await page.locator("#source-selection").getByText(/O1 terminals/).waitFor();
+    assert.deepEqual(await page.locator("#source-markers circle title").allTextContents(),
+      ["Output", "Inverting input", "Non-inverting input"]);
+    await page.locator("#file").setInputFiles("fixtures/kicad/sallen_key_swapped.pdf");
+    await page.locator("#msg").getByText(/OUT feedback to the inverting input/).waitFor();
+
     const ladder = fs.readFileSync("examples/loaded_rc.cir", "utf8");
     const multipagePdf = "examples/loaded_rc_multipage.pdf";
     await page.locator("#file").setInputFiles(multipagePdf);
@@ -243,12 +251,16 @@ async function main() {
     const rlcSample = await page.request.get(url + "/examples/series_rlc.pdf");
     assert.equal(rlcSample.status(), 200);
     assert.deepEqual(await rlcSample.body(), fs.readFileSync("fixtures/kicad/series_rlc.pdf"));
+    const sallenSample = await page.request.get(url + "/examples/sallen_key.pdf");
+    assert.equal(sallenSample.status(), 200);
+    assert.deepEqual(await sallenSample.body(), fs.readFileSync("fixtures/kicad/sallen_key.pdf"));
     for (const [fixtureName, title, filename] of [
       ["examples/loaded_rc.cir", "Two-stage RC ladder", "rc_ladder.vult"],
       ["examples/loaded_rc_multipage.pdf", "Two-stage RC ladder", "rc_ladder.vult"],
       ["examples/series_rlc.cir", "Series RLC low-pass", "rlc_low_pass.vult"],
       ["fixtures/kicad/series_rlc.pdf", "Series RLC low-pass", "rlc_low_pass.vult"],
       ["examples/sallen_key.cir", "Unity-gain Sallen-Key low-pass", "sallen_key.vult"],
+      ["fixtures/kicad/sallen_key.pdf", "Unity-gain Sallen-Key low-pass", "sallen_key.vult"],
     ]) {
       await page.locator("input[type=file]").setInputFiles(fixtureName);
       const analyzed = page.waitForResponse(res => res.url() === url + "/analyze");

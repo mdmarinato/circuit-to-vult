@@ -184,6 +184,7 @@ function gen(){const L=(c,t)=>`<span class="ln" data-c="${c}">${t}</span>`;let h
  $('#code').innerHTML=h}
 function controls(){$('#ctl').innerHTML=[...C].filter(c=>c.k!='O').sort((a,b)=>a.k.localeCompare(b.k)).map(c=>`<label class="k" data-c="${c.n}"><span>${c.n}</span><output>${fmt(c.v)}</output><input type="range" min="-1" max="1" step=".01" value="${Math.log10(c.v/c.v0)}" data-n="${c.n}" aria-label="${c.n}"></label>`).join('')}
 let sourceParts=[], sourcePage;
+const opAmpPinLabels={out:'Output',minus:'Inverting input',plus:'Non-inverting input'};
 function selectSource(name){
   if(!sourcePage)return;
   const part=sourceParts.find(component=>component.id.toUpperCase()===name
@@ -195,6 +196,11 @@ function selectSource(name){
     marker.setAttribute('cx',pin.point[0]);
     marker.setAttribute('cy',pin.point[1]);
     marker.setAttribute('r',Math.max(1.2,Math.min(4,(sourcePage.bounds[2]-sourcePage.bounds[0])/160)));
+    if(part.kind==='o'){
+      const title=document.createElementNS('http://www.w3.org/2000/svg','title');
+      title.textContent=opAmpPinLabels[pin.role];
+      marker.append(title);
+    }
     return marker;
   }));
   document.querySelectorAll('#graph-sources button').forEach(button=>{
@@ -222,15 +228,17 @@ function showGraphSources(graph, preview){
       :(origin.kind==='pdf_annotation'?'Annotated PDF page '+origin.page
        :origin.kind==='test_fixture'?'Simulation test load'
        :origin.page?'PDF page '+origin.page+' · line '+origin.line:'Netlist line '+origin.line);
-    const pins=component.pins.map(pin=>pin.node.toUpperCase()+(pin.point?' ('+pin.point.join(', ')+' pt)':''));
+    const pins=component.pins.map(pin=>(component.kind==='o'?opAmpPinLabels[pin.role]+' = ':'')
+      +pin.node.toUpperCase()+(pin.point?' ('+pin.point.join(', ')+' pt)':''));
+    const pinList=pins.join(component.kind==='o'?' · ':' → ');
     if(preview && origin.page===preview.page && component.pins.some(pin=>pin.point)){
       const button=document.createElement('button');
       button.type='button';
       button.textContent=name;
       button.onclick=()=>selectSource(name);
-      item.append(button, pins.join(' → ')+' · '+source);
+      item.append(button, pinList+' · '+source);
     }else{
-      item.textContent=name+' · '+pins.join(' → ')+' · '+source;
+      item.textContent=name+' · '+pinList+' · '+source;
     }
     return item;
   }));

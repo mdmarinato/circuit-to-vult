@@ -16,7 +16,7 @@ from circuit_graph import NETLIST_BLOCK, component_statement, parse_netlist
 from parallel_rc import parallel_rc_source
 from rc_ladder import ladder_source
 from second_order import second_order_model
-from vector_kicad import trace_kicad_rlc
+from vector_kicad import trace_kicad
 from vector_rc import trace_vector_rc
 
 ROOT = Path(__file__).resolve().parent
@@ -37,7 +37,7 @@ def _read_pdf_graph(pdf, error):
             pages = [page.extract_text() or "" for page in doc.pages]
             if len(pages) == 1 and ".netlist" not in pages[0].lower():
                 page = doc.pages[0]
-                text, origins = trace_kicad_rlc(page) or trace_vector_rc(page)
+                text, origins = trace_kicad(page) or trace_vector_rc(page)
                 return parse_netlist(text, page=1, vector_origins=origins), text
     except ValueError:
         raise

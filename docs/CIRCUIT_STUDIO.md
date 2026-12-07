@@ -49,3 +49,20 @@ OCR requires Poppler and Tesseract (observed with Tesseract 5.5.0). Omit the DPI
 The spatial report requires an entire OCR word to match the designator grammar. The earlier plain-text experiment also counted matches inside tokens with adjacent punctuation, giving 58 matches. Keep both measurements tied to their tokenization rules.
 
 A full extraction pass requires an independently reviewed whole-sheet reference. Verify symbol identity, value and unit per designator, ordered terminals, and exact net membership including rails and off-sheet links. Resolve ambiguities and check opens and shorts before claiming completion. For the Korg crop, the separate topology regression already verifies the annotated local connections and tests interrupted wires and junction dots. Full-sheet coverage remains unverified for both circuits.
+
+### Multi-resolution OCR
+
+Repeat `--ocr-dpi` to compare passes and combine designator coverage. The aggregate keeps the methods that observed each candidate. Bounding boxes and confidence remain in each method's record so a reviewer can distinguish repeated readings from distinct labels.
+
+```sh
+python scripts/audit_pdf_labels.py /path/to/vc-LFO-schematic.pdf tests/corpus/vc_lfo/bom.json --ocr-dpi 150 --ocr-dpi 300 --ocr-dpi 600
+```
+
+| vc-LFO method | BOM designators found | Unexpected candidate strings |
+| --- | ---: | ---: |
+| 150 dpi | 24 | 13 |
+| 300 dpi | 56 | 6 |
+| 600 dpi | 59 | 4 |
+| Combined | 66 | 17 |
+
+The 600 dpi pass gives the best single-pass coverage here. The merged report finds seven further designators at the cost of thirteen additional unexpected strings. Review the 14 missing designators by region, including U1, U2 and SW1, and verify the positions and associated values of the recognized labels before using them for topology.

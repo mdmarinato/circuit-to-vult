@@ -40,13 +40,14 @@ def ocr_words(pdf, page, dpi):
                             (left + width) * x_scale, (top + height) * y_scale], float(row["conf"])
 
 
-def audit(pdf, reference, dpi):
+def audit(pdf, reference, resolutions=()):
     digest = sha256(pdf.read_bytes()).hexdigest()
     if digest != reference.get("pdf_sha256", reference.get("sha256")):
         raise ValueError("Reference inventory belongs to a different PDF")
     expected = reference["components"].keys() if "components" in reference else reference["values"].keys()
     scope = "bom_inventory" if "components" in reference else "annotated_crop"
-    by_method = {"native": {}, "ocr": {}} if dpi else {"native": {}}
+    resolutions = tuple(dict.fromkeys(resolutions))
+    by_method = {"native": {}, **{f"ocr_{dpi}": {} for dpi in resolutions}}
     with pdfplumber.open(pdf) as document:
         for page in document.pages:
             if scope == "annotated_crop" and page.page_number != reference["page"]:
@@ -56,8 +57,7 @@ def audit(pdf, reference, dpi):
                 for word in page.extract_words()
             )
             sources = {"native": native}
-            if dpi:
-                sources["ocr"] = ocr_words(pdf, page, dpi)
+            sources.update({f"ocr_{dpi}": ocr_words(pdf, page, dpi) for dpi in resolutions})
             for method, words in sources.items():
                 for raw, bbox, confidence in words:
                     ref = raw.upper()
@@ -71,11 +71,21 @@ def audit(pdf, reference, dpi):
                     by_method[method].setdefault(ref, []).append({
                         "page": page.page_number, "bbox": bbox, "confidence": confidence,
                     })
+    methods_by_candidate = {}
+    for method, candidates in by_method.items():
+        for candidate in candidates:
+            methods_by_candidate.setdefault(candidate, []).append(method)
     return {
         "pdf_sha256": digest,
         "reference_scope": scope,
         "reference_designators": len(expected),
-        "ocr_dpi": dpi,
+        "ocr_dpi": list(resolutions),
+        "combined": {
+            "matched": sorted(expected & methods_by_candidate.keys()),
+            "missing": sorted(expected - methods_by_candidate.keys()),
+            "unexpected_candidates": sorted(methods_by_candidate.keys() - expected),
+            "methods_by_candidate": methods_by_candidate,
+        },
         "methods": {
             method: {
                 "matched": sorted(expected & candidates.keys()),
@@ -95,7 +105,8 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("pdf", type=Path)
     parser.add_argument("reference", type=Path)
-    parser.add_argument("--ocr-dpi", type=int, choices=(150, 300, 600))
+    parser.add_argument("--ocr-dpi", action="append", type=int, choices=(150, 300, 600),
+                        default=[], help="OCR resolution in DPI. Repeat for independent passes.")
     args = parser.parse_args()
     try:
         reference = json.loads(args.reference.read_text(encoding="utf-8"))

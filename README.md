@@ -132,6 +132,18 @@ Run `python scripts/build_raster_bench.py /tmp/circuit2vult-raster --dpi 144` to
 
 The benchmark also probes the known open lead before and after a 5×5 morphological closing, using Pillow to reproduce the operation described in SketchLogic. At 72 DPI, the blank rows in the measured strip dropped from 3 to 0. At 144 and 300 DPI they stayed at 6 and 13, respectively. This is pixel evidence of a false bridge at low resolution. Keep the original image available to review inferred joins. Full CircuitNet and SketchLogic model runs are pending. [SketchLogic gap-healing source](https://github.com/ShahzaibAhmad05/SketchLogic/blob/908a55b76bd7ec4c2f134700c0527a7eec3a350c/sketchlogic/connector/image_handler.py)
 
+#### CircuitNet component proposals on the raster fixtures
+
+The pinned CircuitNet tree includes training data and notebooks. The detection notebook expects a saved Keras model at `/models/9000_1000_epocs_8_layers/`, and that model is absent from the reviewed tree. The project README declares MIT, but the pinned tree has no LICENSE file. The local experiment independently implements the documented morphology sequence through OpenCV and scikit-image. It uses an inverted binary mask for the grayscale fixtures and retains the upstream fixed pixel kernels and contour size threshold. The CNN, wire extraction and netlist generation remain unevaluated. [Object detection notebook at 7cbc99b](https://github.com/aaanthonyyy/CircuitNet/blob/7cbc99b976ccdfa9dccc9ad001a74acaaa5b35cb/notebooks/object_detection.ipynb) · [Local experiment](scripts/check_circuitnet_blobs.py)
+
+| DPI | Low-pass boxes | High-pass boxes | Open-pin boxes | Crossing boxes | Junction boxes |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| 72 | 1 | 1 | 1 | 1 | 1 |
+| 144 | 1 | 2 | 2 | 3 | 3 |
+| 300 | 2 | 2 | 2 | 5 | 5 |
+
+Each drawing contains two components. Box count alone does not verify their positions or classes. The matching counts for the open and closed high-pass fixtures illustrate why connectivity needs its own check. To repeat, install `opencv-python-headless==5.1.0.95` and `scikit-image==0.26.0` in an optional environment, generate the raster fixtures, then run `python scripts/check_circuitnet_blobs.py /tmp/circuit2vult-raster` there. The next detector experiment should score box positions against manual annotations and compare fixed kernels with resolution-normalized settings.
+
 ### Phase 1 · Project foundation and reproducible development
 
 **Delivered.** The project started in `a56519c`. Commit `5ceed53` added the browser upload service, PDF conversion, extraction stages and the reference schematic. Commit `7bb715b` recorded the first development handoff. The historical plan examined a ZIP and named `0f7c172` as its baseline. The current Git checkout contains the later Studio and audit work.

@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Circuit Studio · live circuit to sound</title>
+<title>Circuit2DSP · live circuit to sound</title>
 <style>
 :root{--bg:#f3f1ff;--panel:rgba(255,255,255,.72);--ink:#1b1740;--dim:#6b6790;--a:#0a8fb5;--b:#c2188a;--c:#b87000;--line:rgba(80,60,160,.22);box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);color-scheme:light}
 @media(prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#070616;--panel:rgba(20,18,48,.62);--ink:#e9e6ff;--dim:#8f8ab8;--a:#38e8ff;--b:#ff4fd8;--c:#ffc247;--line:rgba(140,120,255,.24);color-scheme:dark}}
@@ -42,7 +42,7 @@ i{color:var(--dim);font-style:normal}b.v{color:var(--c);font-weight:600}
 #source-markers circle{fill:#c2188a;stroke:#fff;stroke-width:1.2;vector-effect:non-scaling-stroke}
 #drop{outline:2px dashed var(--a);outline-offset:-6px}
 </style></head><body>
-<header><h1>Circuit Studio</h1>
+<header><h1>Circuit2DSP</h1>
 <select id="pre" aria-label="Example circuit"></select>
 <label class="btn">Upload PDF / netlist<input id="file" type="file" accept=".pdf,.txt,.cir,.net" hidden></label>
 <button id="play">▶ Listen</button>
@@ -170,7 +170,7 @@ function draw(){layout();let s='<defs><filter id="g" x="-50%" y="-50%" width="20
   s+=`<g class="comp" data-c="${c.n}" id="e${k}"><path class="base" d="${d}"/><path class="w" id="w${k}" d="${d}" stroke="var(${col})"/><text x="${(mx+cx)/2}" y="${(my+cy)/2-8}">${c.n} · <tspan id="l${k}">${fmt(c.v)}</tspan></text></g>`});
  nodes.forEach((n,i)=>{if(!i)return;const p=pos[i];s+=`<g data-c="N:${n}"><circle class="nd" id="n${i}" cx="${p.x}" cy="${p.y}" r="9" fill="var(--a)" data-i="${i}"/><text class="nt" x="${p.x}" y="${p.y-22}">${nm(i)}</text></g>`});
  $('#svg').innerHTML=s;$('#pn').textContent=nm(probe)}
-function gen(){const L=(c,t)=>`<span class="ln" data-c="${c}">${t}</span>`;let h=L('',`<i>// Circuit2DSP Studio · generated live from the netlist\n// fs = ${fs} Hz · trapezoidal companion models</i>`),v=[];
+function gen(){const L=(c,t)=>`<span class="ln" data-c="${c}">${t}</span>`;let h=L('',`<i>// Circuit2DSP · generated live from the netlist\n// fs = ${fs} Hz · trapezoidal companion models</i>`),v=[];
  C.forEach(c=>{const e=nm(c.a);if(c.k=='O')h+=L(c.n,`<i>// ${c.n} ideal op-amp: v(${nm(c.b)}) − v(${nm(c.a)}) = 0 → drives ${nm(c.o)}</i>`);
   else if(c.k=='R')h+=L(c.n,`val g_${c.n} = 1/${fmt(c.v)};   <i>// ${nm(c.a)} ↔ ${nm(c.b)}</i>`);
   else h+=L(c.n,`val geq_${c.n} = ${fmt(c.g)}; mem ih_${c.n};   <i>// ${c.k=='C'?'2·C·fs':'T/2L'}, ${nm(c.a)} ↔ ${nm(c.b)}</i>`)});

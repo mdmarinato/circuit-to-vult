@@ -1,6 +1,6 @@
-# Circuit2DSP
+# circuit2vult
 
-Circuit2DSP turns supported circuit descriptions into inspectable digital signal processing. **Circuit Studio** is the browser interface for inspecting and simulating a circuit. **Vult** is the first code export target. The repository and Python package retain the `circuit-to-vult` and `circuit2vult` names.
+circuit2vult turns supported circuit descriptions into inspectable DSP. **Circuit2DSP** is the browser simulator and **Vult** is the first code export target.
 
 ## Quick start
 
@@ -24,10 +24,10 @@ The server listens on port 3000. For local development, open `http://localhost:3
 
 ## Supported workflows
 
-- **Vector PDFs.** The reader handles an isolated first-order low-pass or high-pass RC cell with one IEC rectangular resistor, two parallel capacitor plates, orthogonal wires drawn as lines or multi-segment paths, selectable component values, and IN and OUT labels. Ground can be specified by a GND label or by a connected three-bar symbol. Fixtures verify quarter-turn rotations, uniform resizing, T-junctions, crossings with and without dots, and ground symbols with connected and disconnected leads. Unknown symbols, ambiguous terminals and conflicting labels stop conversion. See [verification notes](docs/example-evidence.md).
-- **Linear netlists.** Studio accepts resistors, two-terminal variable resistors, capacitors, inductors and ideal op-amps. Hosted PDF and netlist uploads use a shared graph with component and terminal provenance. Studio simulates the graph in JavaScript. The Vult generator derives coefficients from the graph for first-order RC filters and fixed two-stage ladders with an optional output load at 48 kHz. It also exports fixed [series RLC](examples/series_rlc.cir) and [unity-gain Sallen-Key](examples/sallen_key.cir) low-pass circuits. Try [the loaded ladder netlist](examples/loaded_rc.cir) for a circuit with an output load. Use a `VR` designator for a variable resistance in a first-order RC model.
-- **Korg schematic audit.** Upload the bundled [Monotron Delay schematic](examples/monotron_DELAY_sch.pdf) or select **Audit Korg schematic** in Studio. The audit checks the annotated R71/C21/R73 branch and shows the pins on the source crop. The intact branch can be simulated with an ideal input and an explicit 10 kΩ test load. The synthetic open-wire case identifies the two disconnected terminals and disables branch simulation.
-- **Offline playback.** Download [`monotron.html`](monotron.html) and open it in a browser. Press and slide on the ribbon to start audio. The complete instrument uses behavioral models for oscillator, modulation, filter, delay and amplifier. Its fidelity to physical hardware has yet to be measured. [Circuit Studio's HTML](web/circuit-studio.html) also runs independently with pasted netlists and text files. Its standalone PDF text reader loads PDF.js over the network.
+- **Vector PDFs.** The reader handles an isolated first-order low-pass or high-pass RC cell with one IEC rectangular resistor, two parallel capacitor plates, orthogonal wires drawn as lines or multi-segment paths, selectable component values, and IN and OUT labels. Ground can be specified by a GND label or by a connected three-bar symbol. Fixtures verify quarter-turn rotations, uniform resizing, T-junctions, crossings with and without dots, and ground symbols with connected and disconnected leads. Unknown symbols, ambiguous terminals and conflicting labels stop conversion. See [verification notes](#verification-evidence).
+- **Linear netlists.** Circuit2DSP accepts resistors, two-terminal variable resistors, capacitors, inductors and ideal op-amps. Hosted PDF and netlist uploads use a shared graph with component and terminal provenance. Circuit2DSP simulates the graph in JavaScript. The Vult generator derives coefficients from the graph for first-order RC filters and fixed two-stage ladders with an optional output load at 48 kHz. It also exports fixed [series RLC](examples/series_rlc.cir) and [unity-gain Sallen-Key](examples/sallen_key.cir) low-pass circuits. Try [the loaded ladder netlist](examples/loaded_rc.cir) for a circuit with an output load. Use a `VR` designator for a variable resistance in a first-order RC model.
+- **Korg schematic audit.** Upload the bundled [Monotron Delay schematic](examples/monotron_DELAY_sch.pdf) or select **Audit Korg schematic** in Circuit2DSP. The audit checks the annotated R71/C21/R73 branch and shows the pins on the source crop. The intact branch can be simulated with an ideal input and an explicit 10 kΩ test load. The synthetic open-wire case identifies the two disconnected terminals and disables branch simulation.
+- **Offline playback.** Download [`monotron.html`](monotron.html) and open it in a browser. Press and slide on the ribbon to start audio. The complete instrument uses behavioral models for oscillator, modulation, filter, delay and amplifier. Its fidelity to physical hardware has yet to be measured. [Circuit2DSP HTML](web/circuit-studio.html) also runs independently with pasted netlists and text files. Its standalone PDF text reader loads PDF.js over the network.
 
 ## Verify and rebuild
 
@@ -38,7 +38,7 @@ python scripts/check_studio.py
 python scripts/build_lab.py --compiler node_modules/.bin/vultc
 ```
 
-The Studio check requires Playwright for Node, Chromium and the ngspice shared library. It compares 48 kHz impulse responses from the browser solver and compiled Vult, and checks gain and phase against ngspice for the loaded RC ladder, the two second-order examples, and the isolated Korg branch. See [test requirements, test conditions and results](docs/example-evidence.md#studio-verification-at-48-khz).
+The Circuit2DSP check requires Playwright for Node, Chromium and the ngspice shared library. It compares 48 kHz impulse responses from the browser solver and compiled Vult, and checks gain and phase against ngspice for the loaded RC ladder, the two second-order examples, and the isolated Korg branch. See [test requirements, test conditions and results](#circuit2dsp-verification-at-48-khz).
 
 The lab build regenerates the tracked `monotron.html` using the locked Vult compiler. It embeds the reference PDF, exact compiler input, and generated JavaScript. Playback requires only the HTML and a browser.
 
@@ -53,4 +53,213 @@ The lab build regenerates the tracked `monotron.html` using the locked Vult comp
 | `circuit2vult/` | General reference extraction, block classification and Vult generation |
 | `scripts/`, `tests/` | Reproducible lab build, regression tests and browser verification |
 
-[Eight-phase roadmap and delivery record](docs/roadmap.md) · [Developer handoff](PROJECT_MEMORY.md) · [Licensing and credits](docs/credits-and-licenses.md)
+## Resume development
+
+Use the existing checkout. Review `git status -sb` and recent commits, follow the setup and verification commands above, and preserve work in progress. Continue with the first open experiment in the engineering roadmap. Record the tested commit, fixture, command, results and open assumptions here. Use English for interface copy and project documentation.
+
+## Engineering roadmap
+
+### Phase 1 · Project foundation and reproducible development
+
+**Delivered.** The project started in `a56519c`. Commit `5ceed53` added the browser upload service, PDF conversion, extraction stages and the reference schematic. Commit `7bb715b` recorded the first development handoff. The historical plan examined a ZIP and named `0f7c172` as its baseline. The current Git checkout contains the later Studio and audit work.
+
+The project is **circuit2vult**, its browser simulator is **Circuit2DSP**, and its first export target is **Vult**. The shared graph supports future export work in the existing repository.
+
+The [README](#quick-start) owns setup and usage. Use Python 3.11 or newer, the pinned Python dependencies and `npm ci` for Vult 0.4.15. In the Cloud instance, setup, local uploads, dependency checks and the reproducible lab build were exercised. The saved Cloud configuration draft includes the install script and startup instructions. The draft still references `main` at the `circuit-to-vult` mount path. Publication of the saved environment version and restoration in a fresh task remain unverified. Development and verified product changes in this plan live on `feat/circuit-studio`.
+
+**Working agreement.** Keep English documentation and interface copy. Make focused commits containing the fixture, assertion and implementation for each behavior change. Existing features remain on `feat/circuit-studio`. The original proposal's `v0.1-rc-vector` and per-phase tags were suggestions. No tags were present at the review baseline. Keep fixtures, especially committed `.cir` examples, under version control. Keep build and simulator scratch outputs outside the checkout or use narrow ignore rules for specific generated paths. Regenerate `monotron.html` when lab inputs change. Use a temporary build to verify reproducibility during unrelated work. [Licensing and credits](#licensing-and-credits) records the current repository license status and third-party terms.
+
+**Verification.** Run the unit, example and Studio suites using the [README commands](#verify-and-rebuild). Record the commit, input fixture, toolchain, measured result, tolerances and remaining assumptions. Handle a failed check before treating the associated milestone as delivered.
+
+### Phase 2 · Standalone reference instrument and Vult workbench
+
+**Delivered.** Commit `88f9243` delivered the offline **cyBORG Delay monotrem** instrument. Commit `488bf21` added the Workbench and pinned the Vult compiler. Commit `3a14ae6` linked the official Korg schematic. Commit `0f7c172` added an isolated vector RC example and improved extraction for reference capacitors, including C21 and C43.
+
+- `/monotron` serves [the generated standalone instrument](monotron.html). It includes a ribbon controller, volume, LFO rate, depth and waveform, filter cutoff, delay time and feedback. The Signal Lab carries the reference PDF, exact compiler input, generated JavaScript and SHA-256 fingerprints. Historical Chromium checks verified nonzero audio and changes from the controls.
+- `/workbench` accepts schematic PDFs or text netlists for supported exports. It displays extraction evidence and generated source, auditions compiled models and offers **Export Vult**. `POST /analyze` supplies the evidence and compiled browser kernel for supported linear circuits. `POST /convert` returns the source download.
+- `scripts/build_lab.py --compiler node_modules/.bin/vultc` builds the reference HTML from the behavioral model, lab template and Vult entry point. The last recorded reproducibility check produced byte-identical HTML with SHA-256 `dd6efd3e7f5a6c0b2bb64ba1b6a7768eb78c16c6d31e4c1da373f8e378c81648`.
+
+**Boundary.** The bundled Korg file is recognized by its SHA-256 digest. Its full playable model uses behavioral templates. The diagram supplies audit evidence, while the templates supply the executable model. Physical hardware fidelity belongs to phase 7. The playable lab remains a useful reference as better stage models are developed.
+
+### Phase 3 · Korg ground truth and scoped pin audit
+
+**Delivered for a bounded region.** The bundled one-page vector [Korg schematic](examples/monotron_DELAY_sch.pdf) is the reference. Commit `cae78bb` added the [annotated fixture](fixtures/monotron/r71-c21.json), [source crop](fixtures/monotron/r71-c21.png), and the scoped reader in `monotron_audit.py`. This is the implemented form of the original plan's proposed `r71_c21.truth.json`. The fixture records source, page, coordinates from the upper left, values, junctions, terminal assignments and open-wire geometry.
+
+- **Electrical topology.** R71 (4.7 kΩ) and C21 (3300 pF) form a series branch in parallel with R73 (5.6 kΩ). The pins span three nodes. The `audio` label lies on the other side of R78. R73 and C19 supply nearby competing text. Compare the four R71/C21 terminals and the two R73 terminals individually.
+- **Baseline finding.** The general extractor reported 142 candidates, 132 with value text and 63 with at least one connected pin. It missed all four R71/C21 terminal assignments and omitted the visible R51 and C19 candidates in that run. Doubling the extracted R71 or C21 value left the behavioral Vult statements unchanged. The source ZIP's count of 118 unique designators represents an earlier reported baseline. Candidate counts and validated inventories are different measurements. Suspect designators such as `C41748` and `C41749` still need manual review before a complete inventory can be claimed.
+- **Scoped result.** The dedicated reader verifies the six annotated terminals on the intact drawing and reports missing, mismatched and open connections. The synthetic removal of one extracted wire segment separates R71-right from C21-left and disables branch simulation. Studio shows the crop, page, pin coordinates and status.
+- **Response check.** Use an ideal input and an explicit 10 kΩ output test load. Compare gain and phase at 125, 500, 2000, 6000 and 12000 Hz for C21 at 3300 pF and 6600 pF, with ngspice frequencies prewarped for the bilinear model. The Studio comparison passed. The test fixture load is distinct from the surrounding hardware. For this parallel topology the acceptance measure is the predicted change in gain and phase as C21 varies. The first-order RC cutoff experiment is a separate fixture.
+
+**Exit criterion.** Keep both the annotated graph and the failure cases reproducible. Extend manual ground truth stage by stage before relying on whole-page extraction. [Measured results and baseline comparison](#korg-monotron-delay).
+
+### Phase 4 · Circuit2DSP, shared graph and source provenance
+
+**Delivered for supported inputs.** The user-supplied standalone [original simulator prototype](https://claude.ai/artifact/42CShHHt113KdDRZ4L6WNi) added a generic linear-circuit simulator. Its initial Node checks covered RC, RLC and Sallen-Key math. Browser behavior, audio and PDF reading still needed integrated checks at that point. Commit `2b4032b` integrated Studio with Python. Commit `0b70557` introduced the versioned shared graph in `circuit_graph.py`. Commit `fc0762c` linked component selection to terminal highlights on the source PDF.
+
+- Hosted Circuit2DSP accepts plain netlists, PDFs with a selectable `.netlist` block and supported vector RC drawings. Its parser and solver cover resistors, two-terminal variable resistors, capacitors, inductors and ideal op-amps. The simulator uses nodal equations with trapezoidal companion models and exposes model equations, component controls, live nodes and waveforms, and a selectable listening probe.
+- PDF geometry, circuit connectivity, simulation and code generation have distinct stages. The shared graph carries component IDs and values, pins, nets, and source evidence as PDF coordinates or text line numbers. `POST /circuit-graph` serves the hosted Studio graph. `POST /netlist` remains available for the text interchange path. The Workbench exports compiled Vult separately. Studio's **Model equations** panel explains its solver equations.
+- For the reference RC, a vector upload and equivalent text upload yield the same electrical graph. Tests compare the graph returned by Vult analysis with the graph used in Circuit2DSP. Chromium checks the rendered overlay after a 270° rotation, downloads compiled source through the Workbench and rejects a later invalid upload while retaining the last valid model.
+
+**Remaining.** Expand source-coordinate feedback to additional readers and stages, including inferred versus verified evidence and actionable unresolved connections. Use the same graph when developing another compiler target. Keep text, PDF and fixture workflows covered by the same equivalence tests.
+
+### Phase 5 · Vector topology and symbol coverage
+
+**In progress.** The current drawing reader handles an isolated RC low-pass or high-pass cell with an IEC rectangular resistor, parallel capacitor plates, orthogonal wires, selectable values and IN/OUT labels. Commit `8795b39` added rotation, scaling, T-junctions and crossing checks. Commit `7ef918e` added connected three-bar ground symbols alongside labeled GND. Commit `ca9d404` added open, stroked multi-segment wire paths.
+
+- Fixtures cover 90°, 180° and 270° rotations, scales from 0.45× to 2.5×, grounded and disconnected leads, T-junctions, and marked and unmarked crossings. Unmarked four-way crosses keep the axes separate, including when the strokes are split at the crossing. A filled dot joins them. If it creates conflicting labeled nets, conversion stops.
+- The three-bar ground symbol requires a lead at the center of its longest bar. A nearby detached symbol cannot ground the floating lead. Grounding an OUT net with conflicting evidence is rejected.
+- Equivalent line segments and multi-vertex paths yield the same graph, terminal coordinates and Vult. A 0.25-point fixture gap stays open, and a PDF move operation does not add a physical segment. Diagonal wire paths remain outside current coverage.
+
+**Latest check.** A sideways capacitor with bent leads preserves the expected pin graph and Vult coefficients at 0° and 90°. The 27 Python tests, example checks, and Chromium/Vult/ngspice suite passed.
+
+**Next experiment.** Add an annotated alternative ground symbol with a nearby decoy or an open connection. Define the expected graph before changing the recognizer. Check rotated rendering and the existing ground, junction and crossing fixtures. Report supported cases, unresolved cases and incorrect joins separately. Review broader drawing conventions only as fixtures establish their behavior. [Vector evidence](#vector-topology-fixtures) · [Multi-segment path evidence](#multi-segment-vector-paths)
+
+### Phase 6 · Graph-derived linear DSP and response validation
+
+**Delivered for selected topologies.** The generator exports first-order RC low-pass and high-pass filters, including supported two-terminal VR control. Commit `fc0762c` added fixed [two-stage RC ladders](examples/loaded_rc.cir) with an optional output load. Commit `d3c7e88` added [series RLC](examples/series_rlc.cir) and [unity-gain Sallen-Key](examples/sallen_key.cir) low-pass filters. These exports derive coefficients from the parsed graph at 48 kHz. The Sallen-Key topology uses an ideal unity-gain follower with documented pin order. Unsupported wiring is rejected.
+
+| Experiment | Verified outcome |
+| --- | --- |
+| First-order RC, vector versus text and compiled Vult | Same graph and 4096-sample Studio impulse. Maximum Studio–Vult sample difference was 1.776 × 10⁻¹³. Doubling either R1 or C1 moved the measured digital cutoff from about 159.15 Hz to 79.58 Hz. |
+| Loaded two-stage RC | Studio and compiled Vult agreed for 22 kΩ and 44 kΩ loads. Gain and phase agreed with ngspice within 0.01 dB and 0.1° at five frequencies. DC gain changed from 22/47 to 44/69. |
+| Series RLC and Sallen-Key | Doubling the RLC inductance or the Sallen-Key feedback capacitance caused more than a 1 dB change at a checked frequency. Studio and Vult impulses agreed. Gain and phase matched ngspice within 0.01 dB and 0.1° at five frequencies. The Sallen-Key comparison used a high-gain dependent source as the reference follower. |
+| Isolated Korg branch | Studio and ngspice agreed for the stated C21 values and test conditions in phase 3. A graph-derived Vult export for this particular parallel branch remains open. |
+
+**Remaining.** Extend export beyond the fixed topologies only with validated graphs. Start with the isolated Korg parallel branch or a separately annotated multi-element linear circuit. Compare the existing MNA code in `circuit2vult/vultgen/linear.py` with the verified exporters before choosing a general integration. The full reference generator's MNA path remains unfinished. Preserve real parameter provenance and expose adjustable values where they are supported. For each extension, predeclare acceptance tolerances, compare impulse and gain/phase across Studio, compiled Vult and an analytic or SPICE reference, and verify a predicted change after varying a component. SPICE comparisons should use at least five suitable frequencies and state any prewarping.
+
+### Phase 7 · Korg stage models and hardware fidelity
+
+**Planned beyond the scoped linear check.** The current reference instrument has playable oscillator, modulation, filter, delay and amplifier models. The general pipeline has triage, geometry extraction, component detection, nets, repair, block classification, SPICE and validation modules alongside linear, nonlinear and behavioral Vult generators. Their presence in the repository does not establish full-circuit extraction, SPICE equivalence or hardware fidelity.
+
+1. Annotate circuit blocks and confirm part identities against the schematic. Verify actual PT2399, amplifier and other device identities and pin roles rather than relying on template names. Confirm which parts of the VCF are linear before selecting a stage for graph-derived export.
+2. Add explicit models for transistors, diodes and JFETs when required. Keep measured and inferred schematic values, explicit component models, hardware measurements and manually tuned parameters traceable to their respective sources. Validate linear and nonlinear sections separately before integrating them.
+3. Rebuild the reference instrument stage by stage using verified models. Measure filter sweep, oscillator tuning, delay time and feedback decay. Compare against documented analog simulations or recordings under known conditions. Publish error bounds and remaining mismatches for each stage.
+4. Compare the full instrument against physical hardware before claiming circuit or sound fidelity. Pin agreement, successful compilation and an audible result are separate checks. Preserve the existing playable reference and the current uploads throughout the transition.
+
+**Acceptance.** Each promoted stage has annotated electrical evidence, a reproducible response test, declared uncertainty and a documented source for each meaningful parameter. Hardware fidelity requires physical measurements beyond the current software checks.
+
+### Phase 8 · Offline packaging, native hosts and release
+
+**Planned.** Circuit2DSP HTML works offline for pasted or uploaded netlists. Standalone PDF text extraction currently loads PDF.js over the network. The hosted Python service handles supported drawn PDFs, and the downloadable Korg instrument is already self-contained for playback. The current browser audio path uses ScriptProcessorNode.
+
+1. Package the Python/Node service and browser assets. Verify a clean install from upload through graph, evidence, Vult export and playback. Replace ScriptProcessorNode with AudioWorklet and add appropriate parameter metadata. Evaluate PDF parsing and compilation in a worker for the standalone converter. Repeat the golden RC case offline with matching coefficients and clear handling of unsupported PDFs before offering offline conversion.
+2. Compile the same tested Vult circuit for JavaScript and C++. Use a small C/C++ host harness and the existing fixtures to compare impulse responses and parameter behavior. Document allocation, CPU, memory and real-time behavior. A Java exporter, if pursued, is a code target. VST3, AU or CLAP are plugin formats that can host a DSP core.
+3. Integrate a single concrete destination once the native comparison passes. Firmware typically needs a C/C++ module behind the target's audio and control interfaces. Games may use a native plugin behind a Unity, Unreal, Wwise or FMOD integration. A DAW plugin may use C++ and a framework such as JUCE or iPlug2. Choose the target by its actual use case. Share the graph, compiler input and checks across outputs.
+4. Prepare a versioned example and publish repeatable build and verification instructions. Review the project-wide license choice, Korg material, and third-party notices before distribution. Keep release tags tied to verified deliverables.
+
+**Acceptance.** A clean machine repeats the offline workflow and the native equivalence test. A selected host meets its defined timing and resource constraints. Packaging, hardware claims, exports and publication each have independent evidence.
+
+
+## Verification evidence
+
+Run from the repository root after the setup in the README.
+
+```sh
+.venv/bin/python scripts/check_examples.py
+```
+
+The script uses temporary copies of the RC PDF, the locked Vult compiler, and Node to execute the generated filter. For the Korg reference, it runs the extraction and generation pipeline and then varies one extracted value at a time while holding the inferred nets and block assignments fixed.
+
+### Vector RC
+
+The drawing contains two components. The workbench reports both, with R1 between IN and OUT and C1 between OUT and ground. Each run matched the first three samples of the analytical 48 kHz bilinear response to an impulse.
+
+| R1 | C1 | Nominal cutoff | First compiled impulse sample | Vult SHA-256 prefix |
+| --- | --- | --- | --- | --- |
+| 10 kΩ | 100 nF | 159.1549 Hz | 0.0103092784 | `87af9a59d8ad` |
+| 20 kΩ | 100 nF | 79.5775 Hz | 0.0051813472 | `475ca22bb736` |
+| 10 kΩ | 200 nF | 79.5775 Hz | 0.0051813472 | `475ca22bb736` |
+
+The fixture variants update only one selectable value. Doubling either component doubles the RC time constant, so both edits produce the same new Vult source. The existing gap test verifies that an open capacitor connection is rejected.
+
+### Korg Monotron Delay
+
+The following baseline observations describe the general extractor at commit `7bb715b`. The dedicated audit results appear in [Circuit2DSP verification at 48 kHz](#circuit2dsp-verification-at-48-khz). [Bundled schematic](examples/monotron_DELAY_sch.pdf), page 1. [Official source](https://www.korg.com/download/global/monotron_delay_schematic/monotron_DELAY_sch.pdf).
+
+![Korg schematic crop showing R71 and C21 below R73, with the C18 and R65 junction at left and the R78 path to audio at right](fixtures/monotron/r71-c21.png)
+
+The crop spans `(550, 42, 790, 210)` in PDF points, with the origin at the top left. Approximate terminal positions below use the points where the illustrated device meets its lead. Left and right are local pin names assigned for this annotation.
+
+| Terminal | Page point (x, y) | Expected connection traced on the drawing | Extracted connection |
+| --- | --- | --- | --- |
+| R71 left | (630.75, 188.82) | Left junction with R73 left and the C18/R65 junction | Missing |
+| R71 right | (640.14, 188.82) | The short series wire to C21 left | Missing |
+| C21 left | (654.19, 188.82) | The short series wire to R71 right | Missing |
+| C21 right | (658.36, 188.82) | Right junction with R73 right and the lower end of R78 | Missing |
+
+The filled junctions at approximately `(624.98, 174.93)` and `(666.70, 174.93)` connect both branches. The four terminals span three electrical nodes, with R71 right and C21 left sharing the middle node. The PDF gives those nodes no net labels. The printed `audio` label is on the other side of R78. The nearby R73 label and its 5.6 kΩ value belong to the parallel branch. The nearby C19 also reads 3300 pF and belongs to a separate branch.
+
+The extractor returned 142 candidates, with value text for 132 and at least one connected pin for 63. A manual spot check confirmed R71 at 4.7 kΩ, C21 at 3300 pF and R73 at 5.6 kΩ. R51 (10 kΩ) and C19 (3300 pF) appear in the drawing and are missing from the candidate inventory. The counts describe that baseline run of the general extractor. A complete page annotation and pin-level accuracy measurement remain open.
+
+For the open-wire experiment, removing only the horizontal segment from x=642.36 to x=649.32 at y=188.82 in the extraction JSON should split the R71-right/C21-left connection into two dangling leads. Rerunning `nets.py` changed the intermediate wire grouping, but all four target terminals were missing in both runs, so the two terminal graphs could not be compared.
+
+Both R71 and C21 appear in the generated source's component comments. Doubling each value independently left the executable Vult statements unchanged. This reference follows behavioral block templates. The later scoped audit recovered the four target terminals and measured the value-dependent response of the isolated branch. The full behavioral generator still follows its templates.
+
+### Circuit2DSP verification at 48 kHz
+
+Run `.venv/bin/python scripts/check_studio.py` from the repository root. This check needs Node with Playwright available, Chromium (set `CHROMIUM_PATH` to override `/usr/bin/chromium`), the locked Vult compiler, and the ngspice shared library (`libngspice.so.0` on Debian). It starts a temporary HTTP server and uses the browser's actual Studio solver.
+
+- Each vector RC PDF and its equivalent text netlist produced the same component graph and the same 4096-sample impulse. The maximum sample difference against compiled Vult was 1.776 × 10⁻¹³. The digital cutoffs were 159.1492 Hz at 10 kΩ / 100 nF and 79.5768 Hz when either value was doubled. Gain was −3.0103 dB at each corresponding cutoff.
+- The [annotated fixture](fixtures/monotron/r71-c21.json) supplies terminal coordinates and expected connectivity. The scoped audit follows vector lines and path edges in the crop from those coordinates. It verified the four R71/C21 terminals and both R73 terminals on the intact PDF. The synthetic open-wire case removes exactly one extracted segment, separates the series terminals, and disables branch simulation. Regression tests also cover a missing terminal and an unintended join.
+- With an ideal input source and an explicit 10 kΩ test load at OUT, the Studio matched ngspice to within 5.937 × 10⁻⁹ dB and 6.389 × 10⁻⁹° in the observed run. Both C21 values (3300 pF and 6600 pF) were compared at 125, 500, 2000, 6000 and 12000 Hz. The ngspice analog frequencies were prewarped to account for the Studio's bilinear transform. This comparison covers the isolated passive branch under the stated test conditions. The package does not model the surrounding VCF or the full hardware circuit through this audit.
+
+
+The hosted Studio and RC Vult generator now share a versioned circuit graph. The Chromium check compares PDF and text topology through their actual upload paths, checks terminal coordinates and text line numbers, and confirms that the PDF graph used by the Studio is the one returned by Vult analysis. The Korg audit only passes a graph to the solver when all inspected terminals match.
+
+### Vector topology fixtures
+
+`tests/test_vector_topology.py` builds small vector PDFs with known wiring. The 90°, 180° and 270° page rotations and the 0.45× and 2.5× scale variants retain the original RC graph and byte-identical Vult source. An unmarked crossing keeps OUT and ground separate whether the two wires are continuous or split at the intersection. A filled dot at the same crossing joins the wires, so the converter reports conflicting labels. A T-junction connects when a wire ends in the middle of another segment. These fixtures cover the isolated RC reader. Additional symbol families and broader drawing conventions are listed in the [roadmap](#engineering-roadmap).
+
+
+A three-bar ground symbol can replace the GND label in the same vector fixtures. Its lead must physically end on the center of the longest bar. The symbol preserves the graph and Vult source under quarter-turn rotation and uniform resizing. A 0.25-point gap leaves the capacitor lead ungrounded and blocks conversion. Grounding the labeled output also blocks conversion because the net assignments disagree.
+
+
+### PDF overlay and loaded RC ladder
+
+The Chromium check uploads a 270° vector PDF, selects C1, and checks that both overlay markers coincide with the schematic ink at the extracted terminal coordinates. The Studio renders the uploaded page through the Python service and displays points in the same rotated page coordinate system.
+
+The [loaded ladder](examples/loaded_rc.cir) uses two series resistors and a capacitor to ground at each stage. The Vult export includes the effect of the optional output load. At 48 kHz, maximum Studio–Vult impulse differences were 2.051 × 10⁻¹⁴ with a 22 kΩ load and 5.175 × 10⁻¹⁴ with 44 kΩ. Both loads agreed with ngspice within 0.01 dB and 0.1° at the five prewarped frequencies used by the audit. The measured DC gain changed from 22/47 to 44/69, matching the resistive divider. Chromium also verified the Workbench Vult download.
+
+
+### Series RLC and unity-gain Sallen-Key
+
+Both fixed low-pass topologies now export through the Workbench. The exporter derives the analog denominator from the graph, applies the bilinear transform at 48 kHz, and emits a two-state Vult filter. The Sallen-Key op-amp uses the Studio netlist order `O1 output inverting_input noninverting_input`. It must be wired as an ideal unity-gain follower.
+
+The Chromium check doubles L1 from 100 mH to 200 mH in the [series RLC](examples/series_rlc.cir) and doubles the feedback capacitor from 20 nF to 40 nF in the [Sallen-Key](examples/sallen_key.cir). Each circuit retains unity DC gain and changes by more than 1 dB at one or more checked frequencies. The comparison uses the first 4096 impulse samples and ngspice at five prewarped frequencies. The ngspice Sallen-Key uses a dependent voltage source with gain 10⁹ to approximate the ideal follower.
+
+| Circuit | Largest Studio–Vult sample difference | Largest Vult–ngspice gain difference | Largest phase difference |
+| --- | ---: | ---: | ---: |
+| Series RLC | 2.186 × 10⁻¹¹ | 3.290 × 10⁻⁸ dB | 6.968 × 10⁻⁸° |
+| Unity-gain Sallen-Key | 8.444 × 10⁻¹² | 3.940 × 10⁻⁸ dB | 1.560 × 10⁻⁷° |
+
+The browser check also downloads both Vult files through the Workbench. These results cover the stated topologies and component variants.
+
+
+### Multi-segment vector paths
+
+The synthetic RC fixture routes the lead to C1 through an orthogonal detour. Encoding the same route as separate line segments or as one stroked PDF path produces identical source coordinates, graph connectivity and Vult code. The comparison covers the original, rotated and rescaled fixtures. A 0.25-point gap leaves the wire unresolved, and a PDF move operation within a painted path does not bridge separate subpaths. Diagonal paths remain outside the supported drawing conventions. The Chromium check also tests the rotated terminal overlay and confirms that the gapped upload returns an error while the last valid schematic remains visible.
+
+## Licensing and credits
+
+### Project source
+
+This repository currently has no project-wide license. The repository does not declare general rights to copy, modify, or redistribute project-owned source. Applicable law and GitHub platform terms still apply. The project maintainers can add a license once they choose the terms. This notice does not change any terms that already apply to third-party material.
+
+The contributor history is recorded in [Git](https://github.com/mdmarinato/circuit-to-vult/graphs/contributors). Circuit2DSP was contributed as a standalone browser prototype and integrated with the project's PDF reader and test suite.
+
+### Korg reference material
+
+Korg is the source of the **Monotron Delay** schematic. The bundled PDF, the audit crops and the copy embedded in the standalone lab are reference material. They retain their own rights and usage terms. Circuit2DSP is independent of Korg. Korg and Monotron are trademarks of their respective owner. Use and redistribute schematics only when you have the necessary rights. [Official Monotron Delay schematic](https://www.korg.com/download/global/monotron_delay_schematic/monotron_DELAY_sch.pdf).
+
+### Tooling and dependencies
+
+| Project | Use here | License |
+| --- | --- | --- |
+| Vult, by Leonardo Laguna Ruiz | Locked compiler used for the RC kernels and standalone instrument | MIT. See the license supplied with [the pinned npm package](https://www.npmjs.com/package/vult/v/0.4.15). |
+| pdfplumber | PDF text and vector geometry in the Python service | MIT. [Upstream license](https://github.com/jsvine/pdfplumber/blob/stable/LICENSE.txt). |
+| NumPy | Numerical routines in the reference extraction and DSP pipeline | BSD-3-Clause for NumPy, with bundled notices for its binary distribution. [Upstream license](https://numpy.org/doc/stable/license.html). |
+| PDF.js | PDF text extraction when Studio is opened as a standalone file | Apache-2.0. [Upstream license](https://github.com/mozilla/pdf.js/blob/master/LICENSE). |
+| Playwright and Chromium | Browser verification | Playwright is Apache-2.0. Chromium uses a BSD-style license and includes third-party notices. [Playwright license](https://github.com/microsoft/playwright/blob/main/LICENSE) · [Chromium license](https://chromium.googlesource.com/chromium/src/+/main/LICENSE). |
+| ngspice | Independent analog response check | BSD-style terms for the core, with notices for contributed components. [Upstream licensing](https://ngspice.sourceforge.io/license.html). |
+
+For distribution, review the license and notice files for the exact installed versions and their transitive dependencies. The Python requirements and npm lockfile identify the direct dependencies used by this repository.

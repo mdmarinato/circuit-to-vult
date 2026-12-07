@@ -9,7 +9,7 @@ from converter import analyze
 
 def vector_fixture(rotation=0, scale=1, crossing=False, split=False, dot=False, tee=False,
                    ground_symbol=False, ground_gap=0, ground_label=False, ground_on_output=False,
-                   routed_wire=None):
+                   routed_wire=None, sideways_capacitor=False):
     wires = [
         "45 139 m 85 139 l", "125 139 m 190 139 l", "190 139 m 237 139 l",
         "190 139 m 190 98 l", "180 98 m 200 98 l", "180 91 m 200 91 l",
@@ -26,6 +26,14 @@ def vector_fixture(rotation=0, scale=1, crossing=False, split=False, dot=False, 
         wires.append("247 139 m 247 113 l")
     labels = [(35, 144, "IN"), (229, 144, "OUT"), (180, 38, "GND"),
               (90, 160, "R1"), (106, 160, "10k"), (202, 95, "C1"), (220, 95, "100n")]
+    if sideways_capacitor:
+        wires[3:] = [
+            "190 139 m 190 100 l", "190 100 m 199 100 l",
+            "199 90 m 199 110 l", "206 90 m 206 110 l",
+            "206 100 m 239 100 l", "239 100 m 239 52 l",
+        ]
+        labels = [label for label in labels if label[2] not in ("C1", "100n", "GND")]
+        labels.extend([(192, 119, "C1"), (209, 119, "100n"), (229, 38, "GND")])
     if ground_symbol:
         if not ground_label:
             labels = [label for label in labels if label[2] != "GND"]
@@ -159,3 +167,11 @@ class VectorTopologyTests(TestCase):
     def test_diagonal_inside_wire_path_is_rejected(self):
         with self.assertRaisesRegex(ValueError, "diagonal or zero-length wire"):
             self.analyze_fixture(routed_wire="diagonal")
+
+
+    def test_sideways_capacitor_preserves_pin_graph_and_coefficients(self):
+        for rotation in (0, 90):
+            with self.subTest(rotation=rotation):
+                self.assert_same_circuit(
+                    self.analyze_fixture(sideways_capacitor=True, rotation=rotation)
+                )

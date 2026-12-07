@@ -6,7 +6,7 @@ from unittest.mock import patch
 
 from circuit_graph import parse_netlist
 from converter import ROOT, analyze
-from scripts.review_raster_rc import review, suggest_fields
+from scripts.review_raster_rc import review, suggest_fields, suggest_pins
 
 
 FIXTURES = ROOT / "fixtures/raster"
@@ -51,3 +51,17 @@ class RasterReviewTests(TestCase):
             [(entry["id"]["candidate"], entry["value"]["candidate"]) for entry in suggestions],
             [("C1", "100n"), ("R1", "10k")],
         )
+
+    def test_pin_probes_preserve_the_open_lead(self):
+        intact = suggest_pins(FIXTURES / "high_pass_scan.pdf", self.annotation)
+        for body, part in zip(intact, self.annotation["components"]):
+            for pin, expected in zip(body["pins"], part["pins"]):
+                self.assertTrue(all(abs(a - b) <= 1 for a, b in zip(pin["point"], expected["path"][0])))
+                self.assertEqual(pin["gap_samples"], 0)
+
+        scan = FIXTURES / "high_pass_open_scan.pdf"
+        self.annotation["pdf_sha256"] = hashlib.sha256(scan.read_bytes()).hexdigest()
+        opened = suggest_pins(scan, self.annotation)
+        self.assertEqual(opened[0], intact[0])
+        self.assertEqual(opened[1]["pins"][0], intact[1]["pins"][0])
+        self.assertEqual(opened[1]["pins"][1], {"point": [821, 555], "gap_samples": 6})

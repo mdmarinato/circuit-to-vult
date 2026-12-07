@@ -433,6 +433,8 @@ The first offline CLI example uses a single-page [high-pass scan](fixtures/raste
 
 Optional field suggestions use local Tesseract on selected `field_boxes` in the same 144 DPI coordinates. The output contains the raw reading and a candidate when it matches the supported syntax. The example recovered C1, R1, 100n and 10k. The original capacitor crop clipped the final glyph and produced 1001. The revised crop includes the complete suffix and excludes the nearby plate. A reading without the expected unit prefix remains unresolved. The review JSON remains the source for export. Omit `field_boxes` to locate candidate text regions beside annotated pin pairs. At 144 DPI the KiCad example recovers both references and values this way. Conflicting valid readings stay unresolved. Pin locations and wire paths are still annotated manually.
 
+Use `--suggest-pins` with reviewed `symbol_boxes` to propose terminal positions from the body and standard KiCad fixture dimensions. The CLI checks the visible lead across each proposed pin. On the reference scan, all four positions are within one preview pixel of the reviewed points. The open-pin control retains six blank samples on R1.2. Body selection and confirmation remain manual. The proposal report leaves the review and netlist untouched.
+
 The netlist reproduces the values and all four pin assignments checked with `kicad-cli sch export netlist --format kicadxml` on the [native high-pass design](fixtures/kicad/high_pass.kicad_sch). Its Vult is byte-identical to the vector export. Rechecking the same paths on the open-pin control reports six missing samples at R1.2 and blocks both outputs.
 
 ```sh

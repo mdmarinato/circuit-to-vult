@@ -11,7 +11,7 @@ from pypdfium2 import PdfiumError
 from circuit_graph import parse_netlist, to_netlist
 from converter import MONOTRON, ROOT, PdfImportError, analyze, analyze_netlist, pdf_preview, read_pdf_circuit, studio_netlist
 from monotron_audit import audit_monotron
-from scripts.review_raster_rc import review as review_raster
+from scripts.review_raster_rc import propose_scan, review_image, review as review_raster
 
 
 class ConverterHandler(BaseHTTPRequestHandler):
@@ -84,12 +84,19 @@ class ConverterHandler(BaseHTTPRequestHandler):
             try:
                 payload["review"] = self.page_preview(pdf, review_page)
                 payload["review"]["pdf_sha256"] = hashlib.sha256(pdf.read_bytes()).hexdigest()
+                if len(error.pages) == 1 and error.pages[0]["kind"] == "raster":
+                    try:
+                        image = review_image(pdf, payload["review"])
+                    except (PdfiumError, ValueError):
+                        pass
+                    else:
+                        payload["review"]["image_size"] = list(image.size)
             except (PdfiumError, ValueError):
                 pass
         self.reply_json(422, payload)
 
     def do_POST(self):
-        if self.path not in ("/convert", "/analyze", "/netlist", "/circuit-graph", "/raster-export"):
+        if self.path not in ("/convert", "/analyze", "/netlist", "/circuit-graph", "/raster-export", "/raster-proposal"):
             self.send_error(404)
             return
         try:
@@ -105,15 +112,21 @@ class ConverterHandler(BaseHTTPRequestHandler):
             with tempfile.TemporaryDirectory() as work:
                 pdf = Path(work) / "entrada.pdf"
                 pdf.write_bytes(data)
-                if self.path == "/raster-export":
+                if self.path in ("/raster-export", "/raster-proposal"):
                     try:
                         encoded = self.headers.get("X-Raster-Review", "")
                         if len(encoded) > 16000:
                             raise ValueError("The scan review is too large.")
                         annotation = json.loads(unquote(encoded))
+                        if self.path == "/raster-proposal":
+                            self.reply_json(200, propose_scan(pdf, annotation))
+                            return
                         if annotation.get("confirmed") is not True:
                             raise ValueError("Confirm the scan review before exporting.")
                         _, source = review_raster(pdf, annotation)
+                    except (ImportError, FileNotFoundError):
+                        self.reply(503, "text/plain", b"Install local OpenCV and Tesseract to generate scan proposals.")
+                        return
                     except (AttributeError, KeyError, TypeError, PdfiumError) as exc:
                         raise ValueError("Invalid scan review or unreadable PDF.") from exc
                     self.reply(200, "text/plain; charset=utf-8", source.encode(), "reviewed_rc.vult")

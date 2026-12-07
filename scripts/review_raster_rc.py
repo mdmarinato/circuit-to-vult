@@ -5,6 +5,7 @@ import csv
 import hashlib
 from io import BytesIO, StringIO
 import json
+import os
 from pathlib import Path
 import re
 import subprocess
@@ -106,6 +107,7 @@ def read_field(image, bounds, pattern, alphabet):
         ["tesseract", "stdin", "stdout", "--psm", "7", "-c", f"tessedit_char_whitelist={alphabet}"],
         input=data.getvalue(),
         capture_output=True, check=True, timeout=15,
+        env={"OMP_THREAD_LIMIT": "1", **os.environ},
     )
     raw = result.stdout.decode().strip()
     candidate = raw.replace("K", "k")
@@ -157,6 +159,7 @@ def locate_fields(image, pins):
     result = subprocess.run(
         ["tesseract", "stdin", "stdout", "--psm", "6", "tsv"],
         input=data.getvalue(), capture_output=True, check=True, timeout=15,
+        env={"OMP_THREAD_LIMIT": "1", **os.environ},
     )
     boxes = []
     for word in csv.DictReader(StringIO(result.stdout.decode()), delimiter="\t"):

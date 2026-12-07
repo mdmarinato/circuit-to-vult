@@ -210,10 +210,31 @@ async function main() {
       await importReport("high_pass_open_scan");
       await page.locator("#proposal-evidence").getByText(/R1\.2.*6 gap samples/).waitFor();
       assert.ok(await page.locator("#proposal-export").isHidden());
+      const generateOnPage = async () => {
+        const image = page.locator("#pdf-review img");
+        await page.waitForFunction(() => document.querySelector("#pdf-review img").naturalWidth > 0);
+        await page.getByRole("button", { name: "Mark region and anchors" }).click();
+        const box = await image.boundingBox();
+        for (const [x, y] of [[640, 430], [920, 620], [691, 490], [878, 490], [821, 590]]) {
+          await image.click({ position: {x: x / 1684 * box.width, y: y / 1191 * box.height} });
+        }
+        await page.locator("#proposal-message").getByText(/Check the coordinates/).waitFor();
+        for (const [id, value] of [["start", "640, 430"], ["end", "920, 620"],
+          ["in", "691, 490"], ["out", "878, 490"], ["ground", "821, 590"]]) {
+          await page.locator("#proposal-" + id).fill(value);
+        }
+        const generated = page.waitForResponse(response => response.url().endsWith("/raster-proposal"), { timeout: 45000 });
+        await page.getByRole("button", { name: "Generate proposals" }).click();
+        assert.equal((await generated).status(), 200);
+      };
+      await generateOnPage();
+      await page.locator("#proposal-evidence").getByText(/R1\.2.*6 gap samples/).waitFor();
+      assert.ok(await page.locator("#proposal-export").isHidden());
+
 
       await page.locator("#file").setInputFiles("fixtures/raster/high_pass_scan.pdf");
       await page.locator("#pdf-pages").getByText("Page 1 · Raster image", { exact: true }).waitFor();
-      await importReport("high_pass_scan");
+      await generateOnPage();
       await page.locator("#proposal-message").getByText(/Review the highlighted routes/).waitFor();
       assert.equal(await page.locator("#proposal-overlay polyline").count(), 4);
       assert.ok(await page.locator("#proposal-export").isDisabled());

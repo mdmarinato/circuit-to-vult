@@ -101,7 +101,10 @@ if __name__ == "__main__":
                     scan = fixtures / f"{variant}.pdf"
                     annotation["pdf_sha256"] = hashlib.sha256(scan.read_bytes()).hexdigest()
                     request["raster_reports"][variant] = propose_scan(scan, annotation)
-                request["raster_vult"] = analyze(ROOT / "fixtures/kicad/high_pass.pdf")["source"]
+                request["raster_vult"] = {
+                    "high_pass_scan": analyze(ROOT / "fixtures/kicad/high_pass.pdf")["source"],
+                    "low_pass_scan": analyze(ROOT / "fixtures/kicad/rc_mono_no_popups.pdf")["source"],
+                }
             subprocess.run(["node", ROOT / "scripts/check_studio.cjs"], cwd=ROOT,
                            input=json.dumps(request), text=True, check=True)
         finally:

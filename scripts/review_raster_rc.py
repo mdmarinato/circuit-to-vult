@@ -95,12 +95,13 @@ def review(pdf, annotation):
     return netlist, analyze_netlist(netlist.encode())["source"]
 
 
-def read_field(image, bounds, pattern, alphabet):
+def read_field(image, bounds, pattern, alphabet, rotation=0):
     x0, y0, x1, y1 = bounds
     if (any(type(point) is not int for point in bounds)
             or not (0 <= x0 < x1 <= image.width and 0 <= y0 < y1 <= image.height)):
         raise ValueError("An OCR crop is outside the preview.")
-    crop = image.crop(bounds).resize(((x1 - x0) * 3, (y1 - y0) * 3), Image.Resampling.BICUBIC)
+    crop = image.crop(bounds).rotate(rotation, expand=True)
+    crop = crop.resize((crop.width * 3, crop.height * 3), Image.Resampling.BICUBIC)
     data = BytesIO()
     ImageOps.expand(crop, border=15, fill=255).save(data, format="PNG")
     result = subprocess.run(
@@ -133,11 +134,30 @@ def read_fields(image, annotation):
         entry = {}
         for field, options in fields.items():
             readings = [{"box": box, **read_field(image, box, *options)} for box in boxes]
+            if not any(item["candidate"] for item in readings):
+                box = rotated_field_box(image, part["pins"], field)
+                if box:
+                    readings.extend({"box": box, "rotation": rotation,
+                                     **read_field(image, box, *options, rotation=rotation)}
+                                    for rotation in (90, 270))
             candidates = {item["candidate"] for item in readings if item["candidate"] is not None}
             entry[field] = {"readings": readings,
                             "candidate": candidates.pop() if len(candidates) == 1 else None}
         suggestions.append(entry)
     return suggestions
+
+
+def rotated_field_box(image, pins, field):
+    """Locate the stacked, quarter-turn KiCad fields above a horizontal body."""
+    (x0, y0), (x1, y1) = (pin["path"][0] for pin in pins)
+    if y0 != y1:
+        return None
+    x = (x0 + x1) // 2
+    top, bottom = (-36, -22) if field == "id" else (-29, -7)
+    box = (x - 10, y0 + top, x + 9, y0 + bottom)
+    if 0 <= box[0] < box[2] <= image.width and 0 <= box[1] < box[3] <= image.height:
+        return box
+    return None
 
 
 def locate_fields(image, pins):

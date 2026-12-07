@@ -87,3 +87,18 @@ class RasterReviewTests(TestCase):
         self.assertEqual(pin["gap_samples"], 6)
         self.assertEqual(pin["candidate_paths"], [])
         self.assertNotIn("draft_review", report)
+
+    @skipUnless(find_spec("cv2") and shutil.which("tesseract"), "proposal tools are optional")
+    def test_low_pass_with_rotated_resistor_text_matches_native_rc(self):
+        scan = FIXTURES / "low_pass_scan.pdf"
+        self.annotation["pdf_sha256"] = hashlib.sha256(scan.read_bytes()).hexdigest()
+        report = propose_scan(scan, self.annotation)
+        resistor = next(part for part in report["components"] if part["kind"] == "R")
+        self.assertTrue(any(reading.get("rotation") == 270 and reading["candidate"] == "10k"
+                            for reading in resistor["fields"]["value"]["readings"]))
+        draft = report["draft_review"]
+        draft["confirmed"] = True
+        netlist, source = review(scan, draft)
+        # KiCad XML from rc.kicad_sch, with /GND normalized to 0.
+        self.assertEqual(netlist, "C1 out 0 100n\nR1 in out 10k\n")
+        self.assertEqual(source, analyze(ROOT / "fixtures/kicad/rc_mono_no_popups.pdf")["source"])

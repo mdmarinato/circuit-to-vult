@@ -232,16 +232,18 @@ async function main() {
       assert.ok(await page.locator("#proposal-export").isHidden());
 
 
-      await page.locator("#file").setInputFiles("fixtures/raster/high_pass_scan.pdf");
-      await page.locator("#pdf-pages").getByText("Page 1 · Raster image", { exact: true }).waitFor();
-      await generateOnPage();
-      await page.locator("#proposal-message").getByText(/Review the highlighted routes/).waitFor();
-      assert.equal(await page.locator("#proposal-overlay polyline").count(), 4);
-      assert.ok(await page.locator("#proposal-export").isDisabled());
-      await page.locator("#proposal-confirm").check();
-      const downloaded = page.waitForEvent("download");
-      await page.locator("#proposal-export").click();
-      assert.equal(fs.readFileSync(await (await downloaded).path(), "utf8"), raster_vult);
+      for (const variant of ["high_pass_scan", "low_pass_scan"]) {
+        await page.locator("#file").setInputFiles(`fixtures/raster/${variant}.pdf`);
+        await page.locator("#pdf-pages").getByText("Page 1 · Raster image", { exact: true }).waitFor();
+        await generateOnPage();
+        await page.locator("#proposal-message").getByText(/Review the highlighted routes/).waitFor();
+        assert.equal(await page.locator("#proposal-overlay polyline").count(), 4);
+        assert.ok(await page.locator("#proposal-export").isDisabled());
+        await page.locator("#proposal-confirm").check();
+        const downloaded = page.waitForEvent("download");
+        await page.locator("#proposal-export").click();
+        assert.equal(fs.readFileSync(await (await downloaded).path(), "utf8"), raster_vult[variant]);
+      }
     }
 
     const dc = [];

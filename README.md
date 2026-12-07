@@ -123,7 +123,9 @@ kicad-cli sch export pdf --exclude-drawing-sheet -o fixtures/kicad/rc.pdf fixtur
 
 **KiCad RC import.** The reader separates the default KiCad PDF wire and symbol colors from annotation strokes. It reads literal component fields from property popups as data and traces the visible wire geometry. The bundled KiCad 9.0.2 export matches all four native terminal connections and produces the same Vult source as the equivalent vector RC example. This path requires the default color theme and component property popups. Monochrome exports and other themes remain outside verified coverage. All 33 Python tests, example checks and the Chromium/Vult/ngspice suite passed.
 
-**Next experiment.** Export a second KiCad RC topology and test for ambiguous or disconnected pins before broadening the PDF import. [Vector evidence](#vector-topology-fixtures) · [Multi-segment path evidence](#multi-segment-vector-paths)
+**KiCad high-pass validation.** The second export swaps the capacitor and resistor. The imported pin graph matches the native netlist at all four terminals and selects the high-pass Vult generator. Moving the ground wire endpoint from 97.79 mm to 99.06 mm opens R1.2. KiCad reports that pin as unconnected, and the PDF converter rejects the open circuit. All 35 Python tests, example checks and the Chromium/Vult/ngspice suite passed. [High-pass schematic](fixtures/kicad/high_pass.kicad_sch) · [Connected export](fixtures/kicad/high_pass.pdf) · [Open-pin export](fixtures/kicad/high_pass_open.pdf)
+
+**Next experiment.** Test these two circuits with another KiCad export theme and identify which geometry and property cues survive the change. [Vector evidence](#vector-topology-fixtures) · [Multi-segment path evidence](#multi-segment-vector-paths)
 
 ### Phase 6 · Graph-derived linear DSP and response validation
 

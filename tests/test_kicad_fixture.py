@@ -41,3 +41,19 @@ class KiCadFixtureTests(TestCase):
                 self.assertAlmostEqual(parts[name]["value"], value)
                 self.assertEqual([(p["role"], p["node"], p["point"]) for p in parts[name]["pins"]], pins)
         self.assertEqual(result["source"], analyze(ROOT / "examples/vector_rc.pdf")["source"])
+
+    def test_high_pass_pdf_matches_the_kicad_netlist(self):
+        result = analyze(ROOT / "fixtures/kicad/high_pass.pdf")
+        self.assertEqual(result["kind"], "high_pass")
+        self.assertEqual(
+            {part["id"]: [(pin["role"], pin["node"], pin["point"]) for pin in part["pins"]]
+             for part in result["graph"]["components"]},
+            {
+                "c1": [("1", "in", (363.6, 244.8)), ("2", "out", (385.2, 244.8))],
+                "r1": [("1", "out", (410.4, 255.6)), ("2", "0", (410.4, 277.2))],
+            },
+        )
+
+    def test_high_pass_pdf_does_not_bridge_the_open_resistor_pin(self):
+        with self.assertRaisesRegex(ValueError, "unresolved wire or terminal"):
+            analyze(ROOT / "fixtures/kicad/high_pass_open.pdf")

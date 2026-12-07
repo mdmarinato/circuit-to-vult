@@ -18,6 +18,7 @@ from app import ConverterHandler
 from converter import analyze_graph, analyze_netlist
 from monotron_audit import audit_monotron
 from test_vector_topology import vector_fixture
+from spice_decks import ac_deck, korg_variants
 
 FREQUENCIES = (125, 500, 2000, 6000, 12000)
 
@@ -35,15 +36,7 @@ def spice_responses(variants):
         circuit = Path(tmp) / "branch.cir"
         result = Path(tmp) / "response.txt"
         for name, netlist in variants.items():
-            lines = []
-            for statement in netlist.splitlines()[1:-1]:
-                name_token, *pins = statement.split()
-                if name_token.upper().startswith("O"):
-                    output, minus, plus = pins
-                    statement = f"E{name_token} {output} 0 {plus} {minus} 1e9"
-                lines.append(statement)
-            body = "\n".join(lines)
-            circuit.write_text(f"Linear test circuit\nVIN in 0 AC 1\n{body}\n.end\n")
+            circuit.write_text(ac_deck(netlist))
             command(f"source {circuit}")
             readings = []
             for frequency in FREQUENCIES:
@@ -80,8 +73,7 @@ if __name__ == "__main__":
             request = {
                 "url": f"http://127.0.0.1:{server.server_port}",
                 "spice": spice_responses({
-                    "3300p": audit["netlist"],
-                    "6600p": audit["netlist"].replace("3300p", "6600p"),
+                    **korg_variants(audit),
                     "22k": ladder,
                     "44k": ladder.replace("22k", "44k"),
                     "rlc": rlc,

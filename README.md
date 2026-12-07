@@ -74,6 +74,10 @@ Use the existing checkout. Review `git status -sb` and recent commits, follow th
 
 ngspice is the automated reference. BetterSPICE is an optional, external bench for cross-checking the same SPICE decks. Record the tool version, deck, analysis settings, frequencies, gain, phase and deviations together. The audited branch uses an ideal source, a 10 kΩ test load and C21 variants of 3300 pF and 6600 pF. Compare analog solvers at the same frequencies and use bilinear prewarping when comparing with 48 kHz Vult. BetterSPICE results are pending. The upstream project uses AGPL v3.0 with the Commons Clause. This workflow shares circuit data with an independent application. [BetterSPICE README and license](https://github.com/arwidcool/BetterSPICE/tree/e686b4e93a0a4a87e4699831ebde288489e3642a)
 
+#### Reproduce the audited Korg comparison
+
+Run `python scripts/spice_decks.py /tmp/circuit2vult-bench` to generate the 3300 pF and 6600 pF cases from the same audited netlist used by the automated checks. The generator requires verified pins. The two decks have the same unity AC source, wiring and 10 kΩ load, with a 20 Hz to 40 kHz sweep. Load each deck into BetterSPICE and compare V(OUT) gain and phase at matching analog frequencies. To compare against the digital model, use the discrete test frequencies and prewarping in the verification script. [Deck generator](scripts/spice_decks.py) · [Automated comparison](scripts/check_studio.py) · [Korg pin annotation](fixtures/monotron/r71-c21.json)
+
 | Phase | Optional BetterSPICE checkpoint |
 | --- | --- |
 | 1 | Record the installed version and open a minimal SPICE deck. |

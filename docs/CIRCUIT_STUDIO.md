@@ -29,3 +29,23 @@ python scripts/compare_component_inventory.py tests/corpus/vc_lfo/bom.json build
 ```
 
 The legacy run found 11,501 lines, 111 curves, one rectangle and zero selectable words. It detected 0 of 80 BOM designators, giving 0% recall and undefined precision. A separate grayscale render at 300 dpi with Tesseract sparse text mode (`--psm 11`) yielded 58 distinct exact BOM designator tokens of 80 (72.5%). That is raw token coverage. No nearby values, symbol ownership or pins were verified in the OCR experiment. Use geometric review before treating OCR tokens as component assignments.
+
+### Spatial coverage audit for both schematics
+
+`scripts/audit_pdf_labels.py` ties the reference inventory to the PDF hash and records label candidates with page, top-left PDF bounding box and OCR confidence where available. It reports missing, unexpected and repeated candidates per method. The BOM covers the vc-LFO parts inventory. The Korg reference covers only the annotated R71/C21/R73 region.
+
+```sh
+python scripts/audit_pdf_labels.py /path/to/vc-LFO-schematic.pdf tests/corpus/vc_lfo/bom.json --ocr-dpi 300
+python scripts/audit_pdf_labels.py examples/monotron_DELAY_sch.pdf tests/corpus/monotron/r71_c21.json --ocr-dpi 300
+```
+
+OCR requires Poppler and Tesseract (observed with Tesseract 5.5.0). Omit the DPI option for native PDF text only.
+
+| Report scope | Native exact labels | OCR exact labels | Additional OCR evidence |
+| --- | --- | --- | --- |
+| vc-LFO BOM | 0/80 | 56/80 | Six unexpected candidate strings, two repeated designators |
+| Korg crop | 3/3 | 3/3 | No unexpected or repeated candidate strings in the crop |
+
+The spatial report requires an entire OCR word to match the designator grammar. The earlier plain-text experiment also counted matches inside tokens with adjacent punctuation, giving 58 matches. Keep both measurements tied to their tokenization rules.
+
+A full extraction pass requires an independently reviewed whole-sheet reference. Verify symbol identity, value and unit per designator, ordered terminals, and exact net membership including rails and off-sheet links. Resolve ambiguities and check opens and shorts before claiming completion. For the Korg crop, the separate topology regression already verifies the annotated local connections and tests interrupted wires and junction dots. Full-sheet coverage remains unverified for both circuits.

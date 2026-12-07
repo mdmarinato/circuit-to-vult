@@ -1,6 +1,6 @@
 # Fidelity roadmap and qualification record
 
-Updated 2026-12-07 for the working tree based on `7bb715b`. This is the current implementation backlog. The original proposal defines phases 0–8. The engineering plan describes experiments and proposed tolerances. [Original proposal](history/CIRCUIT2VULT_UPGRADE_PLAN.md) · [Engineering plan](../CIRCUIT_FIDELITY_PLAN.md)
+Updated 2026-12-07 through implementation commit `f6a963b`. This is the current implementation backlog. See the [project checkpoint](PROJECT_CHECKPOINT.md) for the implementation snapshot and external references. The original proposal defines phases 0–8. The engineering plan describes experiments and proposed tolerances. [Original proposal](history/CIRCUIT2VULT_UPGRADE_PLAN.md) · [Engineering plan](../CIRCUIT_FIDELITY_PLAN.md)
 
 **Current result.** A supported vector drawing of a loaded RC cascade yields the expected five components and nets. Its compiled 48 kHz Vult response agrees with the independent SPICE deck under the conditions below. The complete Monotron plays through a digest-selected behavioral model. Its component coverage, electrical equivalence and hardware fidelity remain open.
 
@@ -55,7 +55,7 @@ Install Python and npm dependencies as described in the README, install the test
 
 | Local check on 2026-12-07 | Observed outcome |
 | --- | --- |
-| Unit suite | 25 passed. Covers RC parsing, topology, corrections at the graph level where applicable, vector/crop regressions, potentiometer positions, passive component coverage and import constraints. |
+| Unit suite | 26 passed. Covers RC parsing, topology, corrections at the graph level where applicable, vector/crop regressions, potentiometer positions, passive component coverage and import constraints. |
 | HTTP smoke and compiled playback | Bundled pages, uploads and correction requests passed. The harness checked solver operations and source hashes on upload and correction, executed the RC and behavioral Monotron kernels and checked invalid inputs. The electrical runner also checks that the PDF and Vult hashes match the exported provenance, with geometry and solver coverage for all five cascade components. |
 | ngspice 44.2 and compiled Vult | 16 report entries covering RC LP/HP, the ladder, its C1 PDF mutation and two loading variants, two import paths, four pot positions and two ideal Sallen–Key cases. Each AC comparison uses 37 analog points from 20 Hz to 20 kHz, bilinear-mapped to the case’s digital response. The default is 48 kHz, with additional cascade cases at 44.1 and 96 kHz. Gain/phase limits are 0.01 dB and 0.1°. Pot endpoint comparisons use absolute complex gain error. |
 | Transient | Peak error across the three ladders was 1.78 mV over the first 4 ms of a 1 V step, within the 5 mV limit. The nominal ladder reached 2.05 mV at 44.1 kHz and 0.52 mV at 96 kHz. |

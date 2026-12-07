@@ -2,6 +2,8 @@
 
 Use the existing checkout. Preserve changes already present in the working tree. Keep new product copy and developer documentation in English. The [qualification record and backlog](docs/ROADMAP.md) tracks the four deliveries, original phases, open work and exit criteria. The [README](README.md) covers supported workflows. The [engineering plan](CIRCUIT_FIDELITY_PLAN.md) describes the verification methods.
 
+The [project checkpoint](docs/PROJECT_CHECKPOINT.md) records the current implementation, evidence and external references. Use the repository's `mdmarinato` Git identity.
+
 ## Resume a development session
 
 1. Check `git status -sb`, review affected paths and read the first open item in the roadmap.

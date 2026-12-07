@@ -5,11 +5,18 @@ import json
 from pathlib import Path
 import re
 import subprocess
+import sys
+
+import pdfplumber
 
 import cv2
 import numpy as np
 
 from raster_rc_geometry import locate_symbols
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT))
+from vector_rc import rc_label_words, read_rc_label
 
 VALUE = re.compile(r"(?:\d+(?:\.\d+)?|\.\d+)[kmunp]")
 
@@ -73,14 +80,49 @@ def value_candidates(image, dpi):
                "value_candidate": next(iter(plausible)) if len(plausible) == 1 else None}
 
 
+def add_pdf_evidence(components, source, crop, dpi):
+    """Use selectable fields as independent evidence for detected bodies."""
+    resistors = [item for item in components if item["kind"] == "R"]
+    if len(resistors) != 1:
+        return
+    points_per_pixel = 72 / dpi
+    scale = min(resistors[0]["body_xywh"][2:]) * points_per_pixel / 12
+    with pdfplumber.open(source) as document:
+        words = rc_label_words(document.pages[0].crop(crop), scale)
+    for item in components:
+        x, y, width, height = item["body_xywh"]
+        center = (crop[0] + (x + width / 2) * points_per_pixel,
+                  crop[1] + (y + height / 2) * points_per_pixel)
+        try:
+            reference, value, _, word = read_rc_label(words, item["kind"], center, scale)
+        except ValueError as error:
+            item["pdf_evidence_error"] = str(error)
+            continue
+        item["pdf_evidence"] = {
+            "reference": reference, "literal": value,
+            "box_pdf_points": [word[key] for key in ("x0", "top", "x1", "bottom")],
+        }
+        ocr = item["value_candidate"]
+        if ocr is not None and ocr != value:
+            item["combined_status"] = "conflict"
+            item["combined_value"] = None
+        else:
+            item["combined_status"] = "agreement" if ocr else "pdf_text"
+            item["combined_value"] = value
+
+
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("benchmark", type=Path)
+    parser.add_argument("--pdf-text", action="store_true",
+                        help="Include selectable text from the original fixture PDFs.")
     args = parser.parse_args()
     manifest = json.loads((args.benchmark / "manifest.json").read_text())
     for row in manifest:
         image = cv2.imread(str(args.benchmark / row["image"]), cv2.IMREAD_GRAYSCALE)
         if image is None:
             raise ValueError(f"Could not read {row['image']}")
-        print(json.dumps({"image": row["image"], "dpi": row["dpi"],
-                          "components": list(value_candidates(image, row["dpi"]))}))
+        components = list(value_candidates(image, row["dpi"]))
+        if args.pdf_text and row["crop_pdf_points"]:
+            add_pdf_evidence(components, ROOT / row["source"], row["crop_pdf_points"], row["dpi"])
+        print(json.dumps({"image": row["image"], "dpi": row["dpi"], "components": components}))

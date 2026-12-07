@@ -4,7 +4,7 @@ from unittest import TestCase
 
 import pdfplumber
 
-from converter import ROOT, analyze
+from converter import ROOT, analyze, analyze_netlist
 
 
 class KiCadFixtureTests(TestCase):
@@ -107,4 +107,14 @@ class KiCadFixtureTests(TestCase):
         self.assertEqual(
             [part["pins"] for part in short_wire["graph"]["components"]],
             [part["pins"] for part in reference["graph"]["components"]],
+        )
+
+    def test_rotated_fields_export_matches_native_values_and_pin_topology(self):
+        result = analyze(ROOT / "fixtures/kicad/rc_rotated_fields.pdf")
+        expected = analyze_netlist(b"R1 in out 22k\nC1 out 0 220n\n")
+        self.assertEqual(result["source"], expected["source"])
+        self.assertEqual(
+            {part["id"]: (part["literal"], [pin["node"] for pin in part["pins"]])
+             for part in result["graph"]["components"]},
+            {"r1": ("22k", ["in", "out"]), "c1": ("220n", ["out", "0"])},
         )

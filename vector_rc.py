@@ -18,6 +18,50 @@ def vector_words(page, scale):
     return words
 
 
+def rc_label_words(page, scale):
+    words = vector_words(page, scale)
+    if page.pdf.metadata.get("Producer") == "KiCad PDF":
+        # KiCad can place rotated fields on one baseline, yielding a joined word.
+        separated = []
+        for word in words:
+            match = None
+            if not word["upright"]:
+                match = re.fullmatch(r"(\d+(?:\.\d+)?(?:meg|[kmunpM])?)([RC]\d+)", word["text"])
+            if match:
+                separated.extend({**word, "text": field} for field in match.groups())
+            else:
+                separated.append(word)
+        words = separated
+    return words
+
+
+def word_center(word):
+    return ((word["x0"] + word["x1"]) / 2, (word["top"] + word["bottom"]) / 2)
+
+
+def read_rc_label(words, kind, body_center, scale):
+    """Associate one local designator and value with a detected symbol."""
+    unit = r"(?:ohms?|Ω)?" if kind == "R" else r"F?"
+    refs = [w for w in words if re.fullmatch(kind + r"\d+", w["text"], re.I)]
+    if len(refs) != 1 or dist(word_center(refs[0]), body_center) > 45 * scale:
+        raise ValueError("Vector RC drawing: missing or ambiguous component designator.")
+    reference = refs[0]
+    values = []
+    for word in words:
+        raw = word["text"].replace("µ", "u").replace("μ", "u")
+        match = re.fullmatch(r"(\d+(?:\.\d+)?)(meg|[kmunpM]?)" + unit, raw, re.I)
+        distance = dist(word_center(reference), word_center(word))
+        if match and raw != "0" and distance <= 40 * scale:
+            values.append((distance, match, word))
+    values.sort(key=lambda entry: entry[0])
+    if not values or (len(values) > 1 and values[1][0] - values[0][0] < 3 * scale):
+        raise ValueError("Vector RC drawing: missing or ambiguous component value.")
+    _, match, word = values[0]
+    number, suffix = match.groups()
+    suffix = "meg" if suffix == "M" else suffix.lower()
+    return reference["text"].lower(), number + suffix, reference, word
+
+
 def wire_graph(wires, dots, dot_tolerance):
     """Connect wire segments, keeping the two axes separate at unmarked crosses."""
     axes = [0 if a[1] == b[1] else 1 for a, b in wires]
@@ -270,19 +314,7 @@ def trace_vector_rc(page):
     if min(w,h) <= 0 or max(w,h) < 1.5 * min(w,h):
         reject("ambiguous resistor shape")
     scale = min(w, h) / 12
-    words = vector_words(page, scale)
-    if kicad:
-        # KiCad can place rotated fields on one baseline, yielding a joined word.
-        separated = []
-        for word in words:
-            match = None
-            if not word["upright"]:
-                match = re.fullmatch(r"(\d+(?:\.\d+)?(?:meg|[kmunpM])?)([RC]\d+)", word["text"])
-            if match:
-                separated.extend({**word, "text": field} for field in match.groups())
-            else:
-                separated.append(word)
-        words = separated
+    words = rc_label_words(page, scale)
     if bare_monochrome:
         # KiCad renders selectable text and matching visible glyph strokes.
         # Discard only strokes wholly inside the padded text bounds.
@@ -344,9 +376,6 @@ def trace_vector_rc(page):
     wires = [line for k, line in enumerate(lines) if k not in (i, j)]
     vertices = {point for wire in wires for point in wire}
     graph = wire_graph(wires, dots, 0.6 * scale)
-
-    def word_center(word):
-        return ((word["x0"] + word["x1"]) / 2, (word["top"] + word["bottom"]) / 2)
 
     def endpoint_segments(point):
         return [i for i, wire in enumerate(wires) if point in wire]
@@ -431,22 +460,8 @@ def trace_vector_rc(page):
                                  "terminals": source_terminals}
                 rows.append(" ".join([name, *(terminal_nets[p] for p in terminals), number + suffix]))
                 continue
-        refs=[w for w in words if re.fullmatch(kind+r'\d+',w['text'],re.I)]
-        if len(refs)!=1 or dist(word_center(refs[0]),center(terminals))>45 * scale:
-            reject("missing or ambiguous component designator")
-        values=[]
-        for word in words:
-            raw=word['text'].replace('µ','u').replace('μ','u')
-            match=re.fullmatch(r'(\d+(?:\.\d+)?)(meg|[kmunpM]?)'+unit,raw,re.I)
-            if match and raw!='0' and dist(word_center(refs[0]),word_center(word))<=40 * scale:
-                values.append((dist(word_center(refs[0]),word_center(word)),match))
-        values.sort(key=lambda entry:entry[0])
-        if not values or (len(values)>1 and values[1][0]-values[0][0]<3 * scale):
-            reject("missing or ambiguous component value")
-        number,suffix=values[0][1].groups()
-        suffix='meg' if suffix=='M' else suffix.lower()
-        name = refs[0]["text"].lower()
-        origins[name] = {"label": [refs[0][k] for k in ("x0", "top", "x1", "bottom")],
+        name, value, reference, _ = read_rc_label(words, kind, center(terminals), scale)
+        origins[name] = {"label": [reference[k] for k in ("x0", "top", "x1", "bottom")],
                          "terminals": source_terminals}
-        rows.append(" ".join([name, *(terminal_nets[p] for p in terminals), number + suffix]))
+        rows.append(" ".join([name, *(terminal_nets[p] for p in terminals), value]))
     return "\n".join(rows), origins

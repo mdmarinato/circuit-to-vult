@@ -28,7 +28,7 @@ Open `http://localhost:3000` in your browser. Once dependencies are installed, P
 - Single-page series RLC and ideal Sallen-Key drawings exported by KiCad in the default colors with property popups. [RLC example](fixtures/kicad/series_rlc.pdf) · [Sallen-Key example](fixtures/kicad/sallen_key.pdf)
 - Plain netlists or PDFs with one selectable `.netlist` block, including blocks that span pages. Studio simulates supported linear components. Exports cover first-order RC, loaded RC ladders, series RLC, and unity-gain Sallen-Key low-pass circuits. [Two-page RC example](examples/loaded_rc_multipage.pdf) · [Text netlist](examples/loaded_rc.cir)
 
-Uploads are limited to 10 MB and PDFs to 20 pages. The local server reports the content type of each PDF page. For an image-based drawing that needs review, Circuit2DSP previews the first image page and lets you check a straight span for gaps. Scans need a verified netlist for export. [Scanned RC example](fixtures/raster/high_pass_open_scan.pdf)
+Uploads are limited to 10 MB and PDFs to 20 pages. The local server reports the content type of each PDF page. For an image-based drawing that needs review, Circuit2DSP previews the first image page and lets you check a straight span for gaps. The local CLI validates annotated first-order RC scans and can export a netlist or Vult. [Reviewed scan and commands](PROJECT.md#reviewed-rc-netlist)
 
 Monotron playback uses behavioral models, with a separate pin-level audit of one filter branch.
 

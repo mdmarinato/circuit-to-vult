@@ -13,7 +13,9 @@ The release 1.0 target is a reproducible, offline PDF-to-Vult workflow with docu
 | 3. Reference coverage | Bounded stages for POCs 06 and 07, and sheet links and IC ambiguity for POC 08 | Reviewed graphs with declared scope and source rights. Supported exports pass reproducible SPICE or analytic comparisons. Document unresolved regions and model assumptions. |
 | 4. Release candidate | Offline distribution, published support matrix and signed-off release checks | A clean supported machine installs from local artifacts, imports examples, inspects sources, exports and auditions Vult with external network access blocked. Publish setup, checksums, attribution and known limits. |
 
-POCs 00–03 form the regression baseline. POC 04 now covers page triage and visual scan review. The next milestone is a reviewed graph from a scanned RC schematic, with proposed component terminals, values and wire joins checked against the original scan and the native netlist. Add capabilities once their fixtures and negative cases are defined. Record each result in this document with its scope, reproducible command, provenance and limitations. A stable support matrix, an approved project license, cleared distribution rights for bundled materials, and a passing offline release candidate are required before tagging v1.0. Native integration can use the same graph and validated Vult after this milestone.
+**Current checkpoint.** POCs 00–03 are the regression baseline. POC 04 classifies PDF pages, previews scans, and exports one manually reviewed RC scan. Its four pin assignments and two values match the KiCad netlist. The next implementation step is to propose symbol, value and wire annotations for review and test them against the intact and open-pin controls. [Reviewed RC netlist](#reviewed-rc-netlist)
+
+Release gates include an approved project license, cleared bundled material, a published support matrix and an offline release candidate. Record fixture provenance, commands and limits with each result.
 
 ## Verify and rebuild
 
@@ -66,21 +68,6 @@ Nine proofs cover the distinct input and modeling risks. Prefer original fixture
 For each proof, compare component identities, values, pin roles and nets against a reviewed graph. Record PDF page and source coordinates where available. An unresolved connection that changes the graph must block verified export until corrected. Compare compiled Vult with an analytic or ngspice reference for supported stages using declared tolerances and component changes. Record supported and unresolved coverage separately. Repeat the upload and export with the installed service offline. The broader PDF intake goal is to classify supported, partially understood and unsupported pages, show what needs review, and export the sections with a verified graph and a supported model.
 
 Board photographs are a separate research track outside these nine proofs. A clear photo can support proposals for visible parts, markings, polarity and exposed traces. Use both sides, an identified board revision, a BOM or datasheets where available, and continuity measurements for hidden connections if needed. Review each proposed net before export. Single images leave obscured pins and inner copper layers unresolved.
-
-### Original engineering phases
-
-These phase numbers identify the earlier development and research records below. The release milestones above determine current priorities.
-
-| Phase | Status | Remaining work |
-| --- | --- | --- |
-| 1. Reproducible development | Delivered | Maintain setup and verification commands. |
-| 2. Reference lab and Vult workbench | Delivered | Keep browser playback and exports reproducible. |
-| 3. Korg pin audit | Scoped delivery | Keep POC 00 as a regression and apply its audit method to other circuits. |
-| 4. Circuit2DSP and shared graph | Delivered for supported inputs | Extend provenance as input coverage grows. |
-| 5. Schematic recognition | In progress | Promote scanned and hand-drawn inputs from proposals to reviewed graphs. |
-| 6. Graph-derived Vult | Partial delivery | Extend graph-derived export beyond the verified topologies. |
-| 7. Reference stage fidelity | Software validation planned | Use reviewed stage graphs and SPICE comparisons. Physical recordings and tuning are deferred. |
-| 8. Packaging and native integrations | Planned | Package the service, compare JavaScript and C++, and verify a target integration. |
 
 ### External tools and research references
 
@@ -228,27 +215,9 @@ The synthetic verification encoded a 0.5-FS peak fundamental plus a 0.005-FS sec
 
 Keep the project's adapters, algorithms, fixtures and expected results in Git so they remain available when upstream services change. Record the upstream repository, revision or release, license, and the relevant file or API beside each integration. When copying licensed source, retain its notice and identify local changes. For external checkpoints or binaries, pin the official artifact and digest where available and keep extraction reproducible. Use optional tools to compare results and record which checks still rely on them.
 
-### Phase 1 · Project foundation and reproducible development
+### Foundation and reference lab
 
-**Delivered.** The project started in `a56519c`. Commit `5ceed53` added the browser upload service, PDF conversion, extraction stages and the reference schematic. Commit `7bb715b` recorded the first development handoff. The historical plan examined a ZIP and named `0f7c172` as its baseline. The current Git checkout contains the later Studio and audit work.
-
-The project is **circuit2vult**, its browser simulator is **Circuit2DSP**, and its first export target is **Vult**. The shared graph supports future export work in the existing repository.
-
-Follow the [quick start](README.md#quick-start) for setup and usage. Use Python 3.11 or newer, the pinned Python dependencies and `npm ci` for Vult 0.4.15. In the Cloud instance, setup, local uploads, dependency checks and the reproducible lab build were exercised. The saved Cloud configuration draft includes the install script and startup instructions. The draft still references `main` at the `circuit-to-vult` mount path. Publication of the saved environment version and restoration in a fresh task remain unverified. The initial Studio integration was developed on `feat/circuit-studio`.
-
-**Working agreement.** Keep English documentation and interface copy. Make focused commits containing the fixture, assertion and implementation for each behavior change. The original proposal's `v0.1-rc-vector` and per-phase tags were suggestions. No tags were present at the review baseline. Keep fixtures, especially committed `.cir` examples, under version control. Keep build and simulator scratch outputs outside the checkout or use narrow ignore rules for specific generated paths. Regenerate `monotron.html` when lab inputs change. Use a temporary build to verify reproducibility during unrelated work. [References and credits](README.md#references-and-credits) records the current repository license status and third-party terms.
-
-**Verification.** Run the unit, example and Studio suites using the [verification commands](#verify-and-rebuild). Record the commit, input fixture, toolchain, measured result, tolerances and remaining assumptions. Handle a failed check before treating the associated milestone as delivered.
-
-### Phase 2 · Standalone reference instrument and Vult workbench
-
-**Delivered.** Commit `88f9243` delivered the offline **cyBORG Delay monotrem** instrument. Commit `488bf21` added the Workbench and pinned the Vult compiler. Commit `3a14ae6` linked the official Korg schematic. Commit `0f7c172` added an isolated vector RC example and improved extraction for reference capacitors, including C21 and C43.
-
-- `/monotron` serves [the generated standalone instrument](monotron.html). It includes a ribbon controller, volume, LFO rate, depth and waveform, filter cutoff, delay time and feedback. The Signal Lab carries the reference PDF, exact compiler input, generated JavaScript and SHA-256 fingerprints. Historical Chromium checks verified nonzero audio and changes from the controls.
-- `/workbench` accepts schematic PDFs or text netlists for supported exports. It displays extraction evidence and generated source, auditions compiled models and offers **Export Vult**. `POST /analyze` supplies the evidence and compiled browser kernel for supported linear circuits. `POST /convert` returns the source download.
-- `scripts/build_lab.py --compiler node_modules/.bin/vultc` builds the reference HTML from the behavioral model, lab template and Vult entry point. The last recorded reproducibility check produced byte-identical HTML with SHA-256 `dd6efd3e7f5a6c0b2bb64ba1b6a7768eb78c16c6d31e4c1da373f8e378c81648`.
-
-**Boundary.** The bundled Korg file is recognized by its SHA-256 digest. Its full playable model uses behavioral templates. The diagram supplies audit evidence, while the templates supply the executable model. Physical hardware fidelity belongs to phase 7. The playable lab remains a useful reference as better stage models are developed.
+The browser converter began in `5ceed53`. The offline Monotron lab and Workbench followed in `88f9243` and `488bf21`. The lab embeds the source PDF, compiler input, generated JavaScript and fingerprints. Keep example inputs and expected results in Git and scratch output outside the checkout. [Standalone lab](monotron.html) · [Verification commands](#verify-and-rebuild)
 
 ### Phase 3 · Korg ground truth and scoped pin audit
 

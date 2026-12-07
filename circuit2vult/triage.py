@@ -60,8 +60,9 @@ def triage_pdf(pdf_path: Path) -> Dict[str, Any]:
                 rects = getattr(page, 'rects', [])
                 images = getattr(page, 'images', [])
 
-                num_vetorial = len(lines) + len(curves) + len(rects)
-                report["pages"].append(page_summary(i + 1, num_vetorial, len(images), text))
+                summary = summarize_page(page, text)
+                num_vetorial = summary["vector_objects"]
+                report["pages"].append(summary)
                 report["vetorial"] = report["vetorial"] or (num_vetorial > 0)
 
                 report["elementos_por_pagina"].append({

@@ -126,6 +126,12 @@ Rishabh Verma's counter-type ADC demonstration documents a comparator, a four-bi
 
 **Application to phase 7.** Separate capture-chain calibration from instrument tuning. First record a line-level loopback through the audio interface and check gain, clipping, noise and latency. Then record the same stimulus through the Monotron with documented knob positions, input level and sample rate. Save lossless PCM, calibrate the time and level alignment, and compare the measured gain/phase and delay echoes with the Vult render. Fit on one set of recordings and verify on separate recordings, retaining the unprocessed capture and the estimated measurement uncertainty. The verified Korg RC branch remains a software benchmark. Hardware recordings are pending.
 
+#### Reproduce the raster benchmark
+
+Run `python scripts/build_raster_bench.py /tmp/circuit2vult-raster --dpi 144` to render five grayscale fixtures and a manifest. The low-pass and high-pass use the KiCad pin references. The open-pin case keeps R1.2 disconnected. Two synthetic crossings test the same geometry with and without a junction dot. The dotted case creates a net conflict and must block export. [Raster benchmark](scripts/build_raster_bench.py) · [KiCad pin checks](tests/test_kicad_fixture.py) · [Crossing fixtures](tests/test_vector_topology.py)
+
+The benchmark also probes the known open lead before and after a 5×5 morphological closing, using Pillow to reproduce the operation described in SketchLogic. At 72 DPI, the blank rows in the measured strip dropped from 3 to 0. At 144 and 300 DPI they stayed at 6 and 12, respectively. This is pixel evidence of a false bridge at low resolution. Keep the original image available to review inferred joins. Full CircuitNet and SketchLogic model runs are pending. [SketchLogic gap-healing source](https://github.com/ShahzaibAhmad05/SketchLogic/blob/908a55b76bd7ec4c2f134700c0527a7eec3a350c/sketchlogic/connector/image_handler.py)
+
 ### Phase 1 · Project foundation and reproducible development
 
 **Delivered.** The project started in `a56519c`. Commit `5ceed53` added the browser upload service, PDF conversion, extraction stages and the reference schematic. Commit `7bb715b` recorded the first development handoff. The historical plan examined a ZIP and named `0f7c172` as its baseline. The current Git checkout contains the later Studio and audit work.

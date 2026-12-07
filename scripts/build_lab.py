@@ -10,7 +10,7 @@ import tempfile
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
-from converter import analyze
+from converter import REFERENCE_NOTICE, analyze
 
 
 def build(compiler, output=ROOT / "monotron.html"):
@@ -30,7 +30,8 @@ def build(compiler, output=ROOT / "monotron.html"):
         raise RuntimeError("vultc did not emit the instrument entry point")
     page = (ROOT / "web/lab.html.in").read_text()
     for token, value in {
-        "EVIDENCE": escape("\n".join(result["evidence"])),
+        "EVIDENCE": escape("\n".join(result["evidence"][1:])),
+        "REFERENCE_NOTICE": escape(REFERENCE_NOTICE),
         "PDF": base64.b64encode(pdf).decode(),
         "SOURCE": escape(source),
         "KERNEL": kernel,
@@ -47,4 +48,5 @@ if __name__ == "__main__":
     parser.add_argument("--compiler", default="vultc")
     parser.add_argument("--output", type=Path, default=ROOT / "monotron.html")
     args = parser.parse_args()
+    print(REFERENCE_NOTICE, file=sys.stderr)
     build(args.compiler, args.output)

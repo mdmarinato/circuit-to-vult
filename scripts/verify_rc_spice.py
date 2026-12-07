@@ -200,11 +200,11 @@ def verify_loaded_cascade(ngspice, corpus, work):
     cases = {
         "loaded_cascade": (base, deck),
         "cascade_higher_source_impedance": (
-            changed_resistance(base, "R1", 3300),
+            changed_component_value(base, "R1", 3300),
             deck.replace("Rsource in mid 1k", "Rsource in mid 3.3k"),
         ),
         "cascade_heavier_load": (
-            changed_resistance(base, "R3", 2200),
+            changed_component_value(base, "R3", 2200),
             deck.replace("Rload out 0 10k", "Rload out 0 2.2k"),
         ),
     }
@@ -224,6 +224,32 @@ def verify_loaded_cascade(ngspice, corpus, work):
         results[name] = response_errors(name, measured, reference)
         results[name]["max_step_error"] = verify_step(ngspice, reference_deck, samples, output)
         results[name]["gain_at_20_hz_db"] = float(20 * np.log10(abs(measured[0])))
+
+    # Same-length replacement preserves the fixture's PDF cross-reference offsets.
+    original_pdf = pdf.read_bytes()
+    if original_pdf.count(b"(100n)") != 1:
+        raise ValueError("Expected exactly one C1 value in the cascade PDF")
+    changed_pdf = work / "cascade_c1_changed.pdf"
+    changed_pdf.write_bytes(original_pdf.replace(b"(100n)", b"(200n)"))
+    output = work / "cascade_c1_changed"
+    changed = export(changed_pdf, output)
+    expected = changed_component_value(base, "C1", 200e-9)
+    verify_graph("cascade_c1_changed", changed["circuit"], expected)
+    original_code = [line.partition("//")[0].strip() for line in source.decode().splitlines()]
+    changed_code = [line.partition("//")[0].strip() for line in changed["source"].splitlines()]
+    if list(filter(None, original_code)) == list(filter(None, changed_code)):
+        raise ValueError("C1 PDF mutation did not change executable Vult")
+    changed_deck = deck.replace("Cfirst mid 0 100n", "Cfirst mid 0 200n")
+    frequencies, reference = simulate(ngspice, changed_deck, output / "reference")
+    measured = frequency_response(compiled_impulse(changed["source"], output), frequencies)
+    results["cascade_c1_changed"] = response_errors("cascade_c1_changed", measured, reference)
+    frequency_index = int(np.argmin(abs(frequencies - 1000)))
+    baseline_f, baseline_ref = simulate(ngspice, deck, output / "baseline")
+    np.testing.assert_allclose(frequencies, baseline_f)
+    gain_delta = float(20 * np.log10(abs(measured[frequency_index] / baseline_ref[frequency_index])))
+    if gain_delta >= -1:
+        raise ValueError("Doubling C1 must increase attenuation near 1 kHz by at least 1 dB")
+    results["cascade_c1_changed"]["gain_delta_near_1khz_db"] = gain_delta
 
     designators = {part["designator"] for part in base["components"]}
     assert set(provenance["component_locations"]) == designators
@@ -313,10 +339,10 @@ def verify_step(ngspice, deck, impulse, output, sample_rate=SAMPLE_RATE):
     return error
 
 
-def changed_resistance(graph, designator, resistance):
+def changed_component_value(graph, designator, value):
     changed = deepcopy(graph)
     part = next(part for part in changed["components"] if part["designator"] == designator)
-    part["value_si"] = resistance
+    part["value_si"] = value
     return changed
 
 

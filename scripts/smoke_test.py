@@ -17,6 +17,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
 from app import ConverterHandler
+from converter import REFERENCE_NOTICE
 
 
 def verify(base):
@@ -134,7 +135,7 @@ def verify_reference(base, fetch):
     reference = (ROOT / "examples/monotron_DELAY_sch.pdf").read_bytes()
     with fetch(Request(base + "/analyze", data=reference)) as response:
         model = json.load(response)
-    if model["kind"] != "reference" or not model["evidence"]:
+    if model["kind"] != "reference" or REFERENCE_NOTICE not in model["evidence"]:
         raise RuntimeError("Unexpected Monotron analysis")
     if "fun monotron_delay_do(" not in model["source"]:
         raise RuntimeError("Monotron source is missing its entry point")
@@ -142,6 +143,8 @@ def verify_reference(base, fetch):
         if response.headers.get_filename() != "monotron_delay.vult":
             raise RuntimeError("Unexpected Monotron export filename")
         exported = response.read().decode("utf-8")
+    if not exported.startswith(f"// {REFERENCE_NOTICE}\n"):
+        raise RuntimeError("Reference source is missing its template notice")
     # Heuristic metadata can list nets in a different order across processes.
     analyzed_code = [line.partition("//")[0].rstrip() for line in model["source"].splitlines()]
     exported_code = [line.partition("//")[0].rstrip() for line in exported.splitlines()]
@@ -150,6 +153,8 @@ def verify_reference(base, fetch):
 
     with fetch(base + "/monotron") as response:
         page = response.read().decode("utf-8")
+    if f"<strong>{REFERENCE_NOTICE}</strong>" not in page:
+        raise RuntimeError("Standalone player is missing its template notice")
     scripts = re.findall(r"<script>(.*?)</script>", page, flags=re.DOTALL)
     kernels = [script for script in scripts if "this.Player_monotron_delay_do = function(" in script]
     if len(kernels) != 1:

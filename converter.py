@@ -17,6 +17,7 @@ from rc_netlist import circuit_graph, parse_rc, read_components
 from vector_rc import read_vector_rc
 
 ROOT = Path(__file__).resolve().parent
+REFERENCE_NOTICE = "REFERENCE TEMPLATE — DSP not derived from the PDF"
 MONOTRON = "ce0d8d050366265ff3b909af76357342763815105aacfebd1146abd0c52020ae"
 
 
@@ -35,14 +36,15 @@ def analyze(pdf, *, include_preview=False):
             blocks = json.loads((Path(work) / "blocks.json").read_text())["blocos"]
             components = json.loads((Path(work) / "components.json").read_text())["componentes"]
             positions = {item["designador"]: item for item in components}
-            evidence = []
+            evidence = [REFERENCE_NOTICE]
             for block in blocks:
                 matches = [positions[k] for k in block["componentes"] if k in positions]
                 if matches:
                     sample = matches[0]
                     evidence.append(f'{block["nome"]}: {len(matches)} candidates; e.g. {sample["designador"]} on page {sample["pagina"]}.')
             return dict(kind="reference", filename="monotron_delay.vult", digest=digest,
-                        evidence=evidence, source=(Path(work) / "vultgen/monotron_delay.vult").read_text())
+                        evidence=evidence, source=f"// {REFERENCE_NOTICE}\n" +
+                        (Path(work) / "vultgen/monotron_delay.vult").read_text())
     try:
         with pdfplumber.open(pdf) as doc:
             if len(doc.pages) > 20:

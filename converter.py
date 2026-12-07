@@ -13,6 +13,7 @@ import pdfplumber
 
 from circuit_graph import NETLIST_BLOCK, component_statement, parse_netlist
 from rc_ladder import ladder_source
+from second_order import second_order_model
 from vector_rc import trace_vector_rc
 
 ROOT = Path(__file__).resolve().parent
@@ -105,6 +106,12 @@ def analyze_graph(graph, digest):
     control = None
     first_origin = graph["components"][0]["origin"]
     evidence = ["Page 1 · Vector symbols and wire endpoints traced to IN, OUT and GND."] if first_origin["kind"] == "pdf_vector" else []
+    if any(part["kind"] in ("l", "o") for part in graph["components"]):
+        kind, label, source = second_order_model(graph)
+        evidence.extend(component_statement(part).upper() for part in graph["components"])
+        evidence.append(f"{label} · bilinear transform at 48 kHz.")
+        return dict(kind=kind, filename=f"{kind}.vult", digest=digest, evidence=evidence,
+                    control=None, source=source, graph=graph)
     if len(graph["components"]) >= 4:
         source = ladder_source(graph)
         evidence.extend(component_statement(part).upper() for part in graph["components"])

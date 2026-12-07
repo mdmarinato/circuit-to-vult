@@ -53,7 +53,9 @@ form.onsubmit=async event=>{
       headers:{'Content-Type':/\.pdf$/i.test(file.name)?'application/pdf':'text/plain'}});
     if(!response.ok)throw Error(await response.text());
     const data=await response.json(), reference=data.kind==='reference';
-    el('title').textContent=reference?'Reference circuit':data.kind==='rc_ladder'?'Two-stage RC ladder':data.kind.replace('_','-')+' RC filter';
+    const titles={reference:'Reference circuit',rc_ladder:'Two-stage RC ladder',
+      rlc_low_pass:'Series RLC low-pass',sallen_key:'Unity-gain Sallen-Key low-pass'};
+    el('title').textContent=titles[data.kind]||data.kind.replace('_','-')+' RC filter';
     el('hash').textContent=data.digest;el('source').textContent=data.source;
     el('evidence').replaceChildren(...data.evidence.map(text=>{const li=document.createElement('li');li.textContent=text;return li;}));
     sourceURL=URL.createObjectURL(new Blob([data.source],{type:'text/plain'}));

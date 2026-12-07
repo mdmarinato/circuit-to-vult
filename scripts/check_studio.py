@@ -34,8 +34,15 @@ def spice_responses(variants):
         circuit = Path(tmp) / "branch.cir"
         result = Path(tmp) / "response.txt"
         for name, netlist in variants.items():
-            body = "\n".join(netlist.splitlines()[1:-1])
-            circuit.write_text(f"Passive test circuit\nVIN in 0 AC 1\n{body}\n.end\n")
+            lines = []
+            for statement in netlist.splitlines()[1:-1]:
+                name_token, *pins = statement.split()
+                if name_token.upper().startswith("O"):
+                    output, minus, plus = pins
+                    statement = f"E{name_token} {output} 0 {plus} {minus} 1e9"
+                lines.append(statement)
+            body = "\n".join(lines)
+            circuit.write_text(f"Linear test circuit\nVIN in 0 AC 1\n{body}\n.end\n")
             command(f"source {circuit}")
             readings = []
             for frequency in FREQUENCIES:
@@ -63,6 +70,8 @@ if __name__ == "__main__":
         worker.start()
         try:
             ladder = (ROOT / "examples/loaded_rc.cir").read_text()
+            rlc = (ROOT / "examples/series_rlc.cir").read_text()
+            sallen_key = (ROOT / "examples/sallen_key.cir").read_text()
             request = {
                 "url": f"http://127.0.0.1:{server.server_port}",
                 "spice": spice_responses({
@@ -70,6 +79,10 @@ if __name__ == "__main__":
                     "6600p": audit["netlist"].replace("3300p", "6600p"),
                     "22k": ladder,
                     "44k": ladder.replace("22k", "44k"),
+                    "rlc": rlc,
+                    "rlc_changed": rlc.replace("100m", "200m"),
+                    "sallen_key": sallen_key,
+                    "sallen_key_changed": sallen_key.replace("20n", "40n"),
                 }),
                 "rotated_pdf": base64.b64encode(vector_fixture(rotation=270)).decode("ascii"),
             }

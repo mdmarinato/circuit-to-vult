@@ -67,3 +67,17 @@ A three-bar ground symbol can replace the GND label in the same vector fixtures.
 The Chromium check uploads a 270° vector PDF, selects C1, and checks that both overlay markers coincide with the schematic ink at the extracted terminal coordinates. The Studio renders the uploaded page through the Python service and displays points in the same rotated page coordinate system.
 
 The [loaded ladder](../examples/loaded_rc.cir) uses two series resistors and a capacitor to ground at each stage. The Vult export includes the effect of the optional output load. At 48 kHz, maximum Studio–Vult impulse differences were 2.051 × 10⁻¹⁴ with a 22 kΩ load and 5.175 × 10⁻¹⁴ with 44 kΩ. Both loads agreed with ngspice within 0.01 dB and 0.1° at the five prewarped frequencies used by the audit. The measured DC gain changed from 22/47 to 44/69, matching the resistive divider. Chromium also verified the Workbench Vult download.
+
+
+## Series RLC and unity-gain Sallen-Key
+
+Both fixed low-pass topologies now export through the Workbench. The exporter derives the analog denominator from the graph, applies the bilinear transform at 48 kHz, and emits a two-state Vult filter. The Sallen-Key op-amp uses the Studio netlist order `O1 output inverting_input noninverting_input`. It must be wired as an ideal unity-gain follower.
+
+The Chromium check doubles L1 from 100 mH to 200 mH in the [series RLC](../examples/series_rlc.cir) and doubles the feedback capacitor from 20 nF to 40 nF in the [Sallen-Key](../examples/sallen_key.cir). Each circuit retains unity DC gain and changes by more than 1 dB at one or more checked frequencies. The comparison uses the first 4096 impulse samples and ngspice at five prewarped frequencies. The ngspice Sallen-Key uses a dependent voltage source with gain 10⁹ to approximate the ideal follower.
+
+| Circuit | Largest Studio–Vult sample difference | Largest Vult–ngspice gain difference | Largest phase difference |
+| --- | ---: | ---: | ---: |
+| Series RLC | 2.186 × 10⁻¹¹ | 3.290 × 10⁻⁸ dB | 6.968 × 10⁻⁸° |
+| Unity-gain Sallen-Key | 8.444 × 10⁻¹² | 3.940 × 10⁻⁸ dB | 1.560 × 10⁻⁷° |
+
+The browser check also downloads both Vult files through the Workbench. These results cover the stated topologies and component variants.

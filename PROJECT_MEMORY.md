@@ -31,6 +31,8 @@ Studio now renders the source vector PDF beside the circuit graph. Selecting a c
 
 The [loaded RC netlist](examples/loaded_rc.cir) exports to Vult through the Workbench. For 22 kΩ and 44 kΩ output loads, studio and compiled impulses agree, and both gain and phase match ngspice at five prewarped frequencies. See the [example audit](docs/example-evidence.md).
 
+The [series RLC](examples/series_rlc.cir) and [unity-gain Sallen-Key](examples/sallen_key.cir) netlists also export to Vult. The browser suite compares each fixture and a changed component value with ngspice at five prewarped frequencies. The Sallen-Key reference uses a 10⁹-gain dependent source to approximate the ideal op-amp. Export supports these fixed topologies.
+
 ## Next experiment
 
-Extend graph-based generation to an RLC resonator and compare its impulse, gain, and phase with the Studio and ngspice. Use a separate fixture to test additional ground symbols rather than broadening the three-bar heuristic without evidence. Keep the reference hardware fidelity milestones in the [roadmap](docs/roadmap.md).
+Extend vector drawing coverage. Add an annotated RC fixture whose wires use orthogonal paths with several vertices, plus a near-miss that must remain disconnected. Compare the extracted graph and generated Vult against equivalent segmented-line fixtures, and retain the PDF overlay check. See the [roadmap](docs/roadmap.md) for the subsequent Korg and native-host milestones.

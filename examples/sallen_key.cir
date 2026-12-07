@@ -1,0 +1,7 @@
+.netlist
+R1 in a 10k
+R2 a b 10k
+C1 a out 20n
+C2 b 0 5n
+O1 out out b
+.end

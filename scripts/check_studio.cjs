@@ -149,6 +149,37 @@ async function main() {
     assert.ok(Math.abs(dc[0] - 22 / 47) < 1e-8);
     assert.ok(Math.abs(dc[1] - 44 / 69) < 1e-8);
 
+    for (const [fixtureName, kind, reference, before, after] of [
+      ["series_rlc", "rlc_low_pass", "rlc", "100m", "200m"],
+      ["sallen_key", "sallen_key", "sallen_key", "20n", "40n"],
+    ]) {
+      const baseline = fs.readFileSync(`examples/${fixtureName}.cir`, "utf8");
+      const variants = [[baseline, reference], [baseline.replace(before, after), reference + "_changed"]];
+      const measurements = [];
+      let maxImpulseError = 0, maxGainError = 0, maxPhaseError = 0;
+      for (const [netlist, key] of variants) {
+        const compiled = await page.request.post(url + "/analyze", {
+          data: netlist, headers: { "Content-Type": "text/plain" },
+        });
+        assert.equal(compiled.status(), 200);
+        const model = await compiled.json();
+        assert.equal(model.kind, kind);
+        const { impulse, vult } = await studioResponse(page, netlist, model.kernel);
+        maxImpulseError = Math.max(maxImpulseError, ...impulse.map((sample, i) => Math.abs(sample - vult[i])));
+        assert.ok(Math.abs(vult.reduce((sum, sample) => sum + sample, 0) - 1) < 1e-8);
+        measurements.push(spice[key].map(([frequency, gain, phase]) => {
+          const actual = response(vult, frequency);
+          maxGainError = Math.max(maxGainError, Math.abs(actual[0] - gain));
+          maxPhaseError = Math.max(maxPhaseError, Math.abs(actual[1] - phase));
+          return actual;
+        }));
+      }
+      assert.ok(maxImpulseError < 1e-8, String(maxImpulseError));
+      assert.ok(maxGainError < 0.01 && maxPhaseError < 0.1, `${maxGainError} dB, ${maxPhaseError}°`);
+      assert.ok(measurements[0].some(([gain], i) => Math.abs(gain - measurements[1][i][0]) > 1));
+      console.log(`${kind}: impulse error ${maxImpulseError.toExponential(3)}, ngspice errors ${maxGainError.toExponential(3)} dB / ${maxPhaseError.toExponential(3)}°`);
+    }
+
     await page.locator("#file").setInputFiles("examples/monotron_DELAY_sch.pdf");
     await page.locator("#audit-panel").waitFor();
     assert.equal(await page.locator("#audit-terminals li").count(), 6);
@@ -176,13 +207,18 @@ async function main() {
       .filter(row => row.textContent.endsWith("· open")).length === 2);
     assert.ok(await page.locator("#audit-simulate").isHidden());
     await page.goto(url + "/workbench");
-    await page.locator("input[type=file]").setInputFiles("examples/loaded_rc.cir");
-    await page.getByRole("button", { name: "Generate model" }).click();
-    await page.getByText("Two-stage RC ladder", { exact: true }).waitFor();
-    const ended = page.waitForEvent("download");
-    await page.getByRole("link", { name: "Export Vult" }).click();
-    const download = await ended;
-    assert.equal(download.suggestedFilename(), "rc_ladder.vult");
+    for (const [fixtureName, title, filename] of [
+      ["loaded_rc", "Two-stage RC ladder", "rc_ladder.vult"],
+      ["series_rlc", "Series RLC low-pass", "rlc_low_pass.vult"],
+      ["sallen_key", "Unity-gain Sallen-Key low-pass", "sallen_key.vult"],
+    ]) {
+      await page.locator("input[type=file]").setInputFiles(`examples/${fixtureName}.cir`);
+      await page.getByRole("button", { name: "Generate model" }).click();
+      await page.getByText(title, { exact: true }).waitFor();
+      const ended = page.waitForEvent("download");
+      await page.getByRole("link", { name: "Export Vult" }).click();
+      assert.equal((await ended).suggestedFilename(), filename);
+    }
     assert.deepEqual(errors, []);
   } finally {
     await browser.close();

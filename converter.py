@@ -12,6 +12,7 @@ import tempfile
 import pdfplumber
 
 from circuit_graph import NETLIST_BLOCK, component_statement, parse_netlist
+from parallel_rc import parallel_rc_source
 from rc_ladder import ladder_source
 from second_order import second_order_model
 from vector_rc import trace_vector_rc
@@ -112,6 +113,13 @@ def analyze_graph(graph, digest):
         evidence.append(f"{label} · bilinear transform at 48 kHz.")
         return dict(kind=kind, filename=f"{kind}.vult", digest=digest, evidence=evidence,
                     control=None, source=source, graph=graph)
+    if len(graph["components"]) == 4:
+        source = parallel_rc_source(graph)
+        if source is not None:
+            evidence.extend(component_statement(part).upper() for part in graph["components"])
+            evidence.append("Loaded parallel RC branch · bilinear transform at 48 kHz.")
+            return dict(kind="parallel_rc", filename="parallel_rc.vult", digest=digest,
+                        evidence=evidence, control=None, source=source, graph=graph)
     if len(graph["components"]) >= 4:
         source = ladder_source(graph)
         evidence.extend(component_statement(part).upper() for part in graph["components"])

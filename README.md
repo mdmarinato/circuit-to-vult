@@ -66,9 +66,26 @@ Use the existing checkout. Review `git status -sb` and recent commits, follow th
 | 3. Korg pin audit | Scoped delivery | Extend the verified R71/C21/R73 annotation to other stages. |
 | 4. Circuit2DSP and shared graph | Delivered for supported inputs | Extend provenance as input coverage grows. |
 | 5. Vector PDF recognition | In progress | Expand beyond isolated RC drawings with annotated examples. |
-| 6. Graph-derived Vult | Partial delivery | Export the audited Korg branch and verify its response. |
+| 6. Graph-derived Vult | Partial delivery | Extend graph-derived export beyond the verified topologies. |
 | 7. Hardware fidelity | Planned | Validate stages and compare against physical measurements. |
 | 8. Packaging and native integrations | Planned | Package the service, compare JavaScript and C++, and verify a target integration. |
+
+### External simulation benches
+
+ngspice is the automated reference. BetterSPICE is an optional, external bench for cross-checking the same SPICE decks. Record the tool version, deck, analysis settings, frequencies, gain, phase and deviations together. The audited branch uses an ideal source, a 10 kΩ test load and C21 variants of 3300 pF and 6600 pF. Compare analog solvers at the same frequencies and use bilinear prewarping when comparing with 48 kHz Vult. BetterSPICE results are pending. The upstream project uses AGPL v3.0 with the Commons Clause. This workflow shares circuit data with an independent application. [BetterSPICE README and license](https://github.com/arwidcool/BetterSPICE/tree/e686b4e93a0a4a87e4699831ebde288489e3642a)
+
+| Phase | Optional BetterSPICE checkpoint |
+| --- | --- |
+| 1 | Record the installed version and open a minimal SPICE deck. |
+| 2 | Compare the workbench filter with a matching AC sweep. |
+| 3 | Recreate the audited Korg branch using its verified pins and test load. |
+| 4 | Compare net names and component values before comparing outputs. |
+| 5 | Simulate a PDF-derived deck after its extracted pin graph is verified against the source. |
+| 6 | Compare gain and phase for the two C21 variants and record any solver deviations. |
+| 7 | Compare stage-level simulations alongside hardware measurements. Track model assumptions. |
+| 8 | Include reproducible decks and optional bench results in release evidence. |
+
+JosephsonCircuits.jl is a research reference for frequency-domain nonlinear analysis and harmonic balance, especially Josephson junction circuits. It is relevant if the project later needs periodic nonlinear operating-point analysis. The current passive audio test uses Circuit2DSP, Vult and ngspice. [JosephsonCircuits.jl](https://github.com/kpobrien/JosephsonCircuits.jl) · [Technical documentation](https://josephsoncircuits.org/stable)
 
 ### Phase 1 · Project foundation and reproducible development
 
@@ -144,7 +161,7 @@ kicad-cli sch export pdf --exclude-drawing-sheet -o fixtures/kicad/rc.pdf fixtur
 
 **Short wire beside a label.** In the KiCad monochrome high-pass fixture, a 1 mm ground wire falls inside the padded text bounds. Preserving vertical strokes on the net label axis and using its text anchor restores the four verified pin connections and identical Vult output. The existing open-pin fixture still fails. [KiCad schematic](fixtures/kicad/high_pass_short.kicad_sch) · [PDF](fixtures/kicad/high_pass_short.pdf)
 
-**Next experiment.** Generate Vult directly from the audited Korg branch and compare it with the established Circuit2DSP and ngspice response. [Vector evidence](#vector-topology-fixtures) · [Multi-segment path evidence](#multi-segment-vector-paths)
+**Next experiment.** Audit the pin graph for another passive stage. [Vector evidence](#vector-topology-fixtures) · [Multi-segment path evidence](#multi-segment-vector-paths)
 
 ### Phase 6 · Graph-derived linear DSP and response validation
 
@@ -155,9 +172,9 @@ kicad-cli sch export pdf --exclude-drawing-sheet -o fixtures/kicad/rc.pdf fixtur
 | First-order RC, vector versus text and compiled Vult | Same graph and 4096-sample Studio impulse. Maximum Studio–Vult sample difference was 1.776 × 10⁻¹³. Doubling either R1 or C1 moved the measured digital cutoff from about 159.15 Hz to 79.58 Hz. |
 | Loaded two-stage RC | Studio and compiled Vult agreed for 22 kΩ and 44 kΩ loads. Gain and phase agreed with ngspice within 0.01 dB and 0.1° at five frequencies. DC gain changed from 22/47 to 44/69. |
 | Series RLC and Sallen-Key | Doubling the RLC inductance or the Sallen-Key feedback capacitance caused more than a 1 dB change at a checked frequency. Studio and Vult impulses agreed. Gain and phase matched ngspice within 0.01 dB and 0.1° at five frequencies. The Sallen-Key comparison used a high-gain dependent source as the reference follower. |
-| Isolated Korg branch | Studio and ngspice agreed for the stated C21 values and test conditions in phase 3. A graph-derived Vult export for this particular parallel branch remains open. |
+| Isolated Korg branch | The audited graph and its netlist emit identical Vult. For C21 = 3300 pF and 6600 pF, the compiled impulse matches Circuit2DSP within 1e-8 per sample. Against ngspice the maximum errors were 5.95e-9 dB and 6.43e-9° under the prewarped Phase 3 conditions. |
 
-**Remaining.** Extend export beyond the fixed topologies only with validated graphs. Start with the isolated Korg parallel branch or a separately annotated multi-element linear circuit. Compare the existing MNA code in `circuit2vult/vultgen/linear.py` with the verified exporters before choosing a general integration. The full reference generator's MNA path remains unfinished. Preserve real parameter provenance and expose adjustable values where they are supported. For each extension, predeclare acceptance tolerances, compare impulse and gain/phase across Studio, compiled Vult and an analytic or SPICE reference, and verify a predicted change after varying a component. SPICE comparisons should use at least five suitable frequencies and state any prewarping.
+**Remaining.** Extend export beyond the fixed topologies only with validated graphs. Use the verified parallel branch as a baseline for the next annotated multi-element circuit. Compare the existing MNA code in `circuit2vult/vultgen/linear.py` with the verified exporters before choosing a general integration. The full reference generator's MNA path remains unfinished. Preserve real parameter provenance and expose adjustable values where they are supported. For each extension, predeclare acceptance tolerances, compare impulse and gain/phase across Studio, compiled Vult and an analytic or SPICE reference, and verify a predicted change after varying a component. SPICE comparisons should use at least five suitable frequencies and state any prewarping.
 
 ### Phase 7 · Korg stage models and hardware fidelity
 

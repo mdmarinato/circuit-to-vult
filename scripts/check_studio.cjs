@@ -198,9 +198,18 @@ async function main() {
     const measured = {};
     for (const capacitance of ["3300p", "6600p"]) {
       const reference = spice[capacitance];
-      const { impulse } = await studioResponse(page, netlist.replace("3300p", capacitance));
+      const variant = netlist.replace("3300p", capacitance);
+      const compiled = await page.request.post(url + "/analyze", {
+        data: variant, headers: { "Content-Type": "text/plain" },
+      });
+      assert.equal(compiled.status(), 200);
+      const model = await compiled.json();
+      assert.equal(model.kind, "parallel_rc");
+      const { impulse, vult } = await studioResponse(page, variant, model.kernel);
+      const impulseError = Math.max(...impulse.map((sample, i) => Math.abs(sample - vult[i])));
+      assert.ok(impulseError < 1e-8, String(impulseError));
       measured[capacitance] = reference.map(([frequency, gain, phase]) => {
-        const actual = response(impulse, frequency);
+        const actual = response(vult, frequency);
         maxGain = Math.max(maxGain, Math.abs(actual[0] - gain));
         maxPhase = Math.max(maxPhase, Math.abs(actual[1] - phase));
         return actual;

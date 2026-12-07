@@ -15,6 +15,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 sys.path.insert(0, str(ROOT / "tests"))
 from app import ConverterHandler
+from converter import analyze_graph, analyze_netlist
 from monotron_audit import audit_monotron
 from test_vector_topology import vector_fixture
 
@@ -65,6 +66,10 @@ if __name__ == "__main__":
     audit = audit_monotron()
     if not audit["netlist"] or audit_monotron(open_wire=True)["netlist"] is not None:
         raise SystemExit("The intact and open Korg fixtures disagree with the audit gate.")
+    graph_export = analyze_graph(audit["graph"], None)
+    netlist_export = analyze_netlist(audit["netlist"].encode())
+    if graph_export["kind"] != "parallel_rc" or graph_export["source"] != netlist_export["source"]:
+        raise SystemExit("The audited graph and its netlist must produce identical parallel RC Vult.")
     with HTTPServer(("127.0.0.1", 0), ConverterHandler) as server:
         worker = Thread(target=server.serve_forever, daemon=True)
         worker.start()

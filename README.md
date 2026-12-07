@@ -1,8 +1,6 @@
 # circuit2vult
 
-Convert supported circuit schematics and netlists into Vult DSP.
-
-**Circuit2DSP** is the browser interface for **circuit2vult**. Inspect and audition circuits, then export verified topologies.
+Convert supported schematics and netlists into Vult DSP. Use **Circuit2DSP** to inspect and audition circuits in your browser.
 
 [Quick start](#quick-start) · [Supported inputs](#supported-inputs) · [Development plan and validation](PROJECT.md)
 
@@ -30,8 +28,9 @@ Open **http://localhost:3000/** and try the [RC schematic](examples/vector_rc.pd
 | --- | --- |
 | Supported vector schematics | [RC](examples/vector_rc.pdf) · [KiCad series RLC](fixtures/kicad/series_rlc.pdf) · [KiCad Sallen-Key](fixtures/kicad/sallen_key.pdf) |
 | Plain netlists and PDFs with selectable netlist blocks | [Text ladder](examples/loaded_rc.cir) · [Two-page ladder PDF](examples/loaded_rc_multipage.pdf) |
+| Reviewed single-page RC scans | [Low-pass scan](fixtures/raster/low_pass_scan.pdf) · [High-pass scan](fixtures/raster/high_pass_scan.pdf) |
 
-Uploads are limited to 10 MB and PDFs to 20 pages. The local CLI can export a reviewed first-order RC scan. [Scan review and export](PROJECT.md#reviewed-rc-netlist)
+Uploads are limited to 10 MB and PDFs to 20 pages. Scan proposals in Studio require local OpenCV and Tesseract. Review and confirm the proposals before export. [Scan review and export](PROJECT.md#reviewed-rc-netlist)
 
 ## Attribution and use
 

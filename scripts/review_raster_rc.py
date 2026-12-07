@@ -1,8 +1,9 @@
 """Check manually traced RC wire spans on a scan and emit the reviewed netlist."""
 
 import argparse
+import csv
 import hashlib
-from io import BytesIO
+from io import BytesIO, StringIO
 import json
 from pathlib import Path
 import re
@@ -116,8 +117,51 @@ def suggest_fields(pdf, annotation):
         "id": (re.compile(r"[RC][0-9]+"), "RC0123456789"),
         "value": (re.compile(r"[0-9]+(?:\.[0-9]+)?(?:meg|[kmunp])"), "0123456789.kKmunpeg"),
     }
-    return [{field: {"box": box, **read_field(image, box, *fields[field])}
-             for field, box in boxes.items()} for boxes in annotation["field_boxes"]]
+    if "field_boxes" in annotation:
+        return [{field: {"box": box, **read_field(image, box, *fields[field])}
+                 for field, box in boxes.items()} for boxes in annotation["field_boxes"]]
+    suggestions = []
+    for part in annotation["components"]:
+        boxes = locate_fields(image, part["pins"])
+        entry = {}
+        for field, options in fields.items():
+            readings = [{"box": box, **read_field(image, box, *options)} for box in boxes]
+            candidates = {item["candidate"] for item in readings if item["candidate"] is not None}
+            entry[field] = {"readings": readings,
+                            "candidate": candidates.pop() if len(candidates) == 1 else None}
+        suggestions.append(entry)
+    return suggestions
+
+
+def locate_fields(image, pins):
+    """Find possible field boxes near an annotated orthogonal pin pair."""
+    (x0, y0), (x1, y1) = (pin["path"][0] for pin in pins)
+    x, y = (x0 + x1) // 2, (y0 + y1) // 2
+    if y0 == y1:
+        bounds = (x - 32, y - 44, x + 29, y - 8)
+    elif x0 == x1:
+        bounds = (x + 9, y - 18, x + 64, y + 23)
+    else:
+        return []
+    left, top, right, bottom = bounds
+    if not (0 <= left < right <= image.width and 0 <= top < bottom <= image.height):
+        return []
+    crop = image.crop(bounds).resize(((right - left) * 3, (bottom - top) * 3), Image.Resampling.BICUBIC)
+    data = BytesIO()
+    crop.save(data, format="PNG")
+    result = subprocess.run(
+        ["tesseract", "stdin", "stdout", "--psm", "6", "tsv"],
+        input=data.getvalue(), capture_output=True, check=True, timeout=15,
+    )
+    boxes = []
+    for word in csv.DictReader(StringIO(result.stdout.decode()), delimiter="\t"):
+        if word["level"] != "5" or not word["text"].strip():
+            continue
+        dx, dy, w, h = (int(word[key]) for key in ("left", "top", "width", "height"))
+        boxes.append([max(left, left + dx // 3 - 2), max(top, top + dy // 3 - 2),
+                      min(right, left + (dx + w + 2) // 3 + 2),
+                      min(bottom, top + (dy + h + 2) // 3 + 2)])
+    return boxes
 
 
 def main():

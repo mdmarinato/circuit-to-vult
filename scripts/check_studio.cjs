@@ -2,7 +2,7 @@ const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const { chromium } = require("playwright");
 
-const { url, spice, rotated_pdf, open_path_pdf, scan_pdf, mixed_pdf } = JSON.parse(fs.readFileSync(0, "utf8"));
+const { url, spice, rotated_pdf, open_path_pdf, scan_pdf, mixed_pdf, raster_reports, raster_vult } = JSON.parse(fs.readFileSync(0, "utf8"));
 const rate = 48000;
 const fixture = fs.readFileSync("examples/vector_rc.pdf");
 
@@ -184,6 +184,43 @@ async function main() {
       }
       await page.locator("#ink-result").getByText(expected).waitFor();
       assert.equal(await page.locator("#review-overlay line").count(), 1);
+    }
+
+    if (raster_reports) {
+      const importReport = variant => page.locator("#proposal-file").setInputFiles({
+        name: "report.json", mimeType: "application/json",
+        buffer: Buffer.from(JSON.stringify(raster_reports[variant])),
+      });
+      const draft = raster_reports.high_pass_scan.draft_review;
+      for (const [variant, review, message] of [
+        ["high_pass_scan", draft, /Confirm/],
+        ["high_pass_open_scan", {...draft, confirmed: true,
+          pdf_sha256: raster_reports.high_pass_open_scan.pdf_sha256}, /R1\.2/],
+      ]) {
+        const rejected = await page.request.post(url + "/raster-export", {
+          data: fs.readFileSync(`fixtures/raster/${variant}.pdf`),
+          headers: {"Content-Type": "application/pdf",
+            "X-Raster-Review": encodeURIComponent(JSON.stringify(review))},
+        });
+        assert.equal(rejected.status(), 422);
+        assert.match(await rejected.text(), message);
+      }
+      await importReport("high_pass_scan");
+      await page.locator("#proposal-message").getByText(/different PDF/).waitFor();
+      await importReport("high_pass_open_scan");
+      await page.locator("#proposal-evidence").getByText(/R1\.2.*6 gap samples/).waitFor();
+      assert.ok(await page.locator("#proposal-export").isHidden());
+
+      await page.locator("#file").setInputFiles("fixtures/raster/high_pass_scan.pdf");
+      await page.locator("#pdf-pages").getByText("Page 1 · Raster image", { exact: true }).waitFor();
+      await importReport("high_pass_scan");
+      await page.locator("#proposal-message").getByText(/Review the highlighted routes/).waitFor();
+      assert.equal(await page.locator("#proposal-overlay polyline").count(), 4);
+      assert.ok(await page.locator("#proposal-export").isDisabled());
+      await page.locator("#proposal-confirm").check();
+      const downloaded = page.waitForEvent("download");
+      await page.locator("#proposal-export").click();
+      assert.equal(fs.readFileSync(await (await downloaded).path(), "utf8"), raster_vult);
     }
 
     const dc = [];

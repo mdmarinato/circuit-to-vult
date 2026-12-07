@@ -250,8 +250,9 @@ def propose_scan(pdf, annotation):
         raise ValueError("Choose distinct IN, OUT and ground anchors within the preview.")
     bodies = [{"kind": kind, "box": [left + x, top + y, left + x + w, top + y + h]}
               for kind, (x, y, w, h) in locate_symbols(np.asarray(image.crop((left, top, right, bottom))), 144)]
+    metadata = {"pdf_sha256": annotation["pdf_sha256"], "image_size": list(image.size)}
     if sorted(body["kind"] for body in bodies) != ["C", "R"]:
-        return {"status": "unresolved_symbols", "symbols": bodies}
+        return {**metadata, "status": "unresolved_symbols", "symbols": bodies}
     ink = np.asarray(image) < 190
     components = probe_pins(ink, bodies)
     fields = read_fields(image, {"components": [
@@ -261,7 +262,7 @@ def propose_scan(pdf, annotation):
         part["fields"] = readings
         for pin in part["pins"]:
             pin["candidate_paths"] = candidate_paths(ink, pin, anchors)
-    report = {"status": "needs_review", "components": components}
+    report = {**metadata, "status": "needs_review", "components": components}
     draft = draft_components(components)
     if draft is not None:
         report["draft_review"] = {"pdf_sha256": annotation["pdf_sha256"],

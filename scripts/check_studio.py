@@ -3,7 +3,10 @@
 import base64
 import ctypes
 from http.server import HTTPServer
+import hashlib
+from importlib.util import find_spec
 import json
+import shutil
 import math
 from pathlib import Path
 import subprocess
@@ -15,7 +18,8 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 sys.path.insert(0, str(ROOT / "tests"))
 from app import ConverterHandler
-from converter import analyze_graph, analyze_netlist
+from converter import analyze, analyze_graph, analyze_netlist
+from scripts.review_raster_rc import propose_scan
 from monotron_audit import audit_monotron
 from test_pdf_intake import mixed_pdf, scan_pdf
 from test_vector_topology import vector_fixture
@@ -89,6 +93,15 @@ if __name__ == "__main__":
                 "scan_pdf": base64.b64encode(scan_pdf()).decode("ascii"),
                 "mixed_pdf": base64.b64encode(mixed_pdf()).decode("ascii"),
             }
+            if find_spec("cv2") and shutil.which("tesseract"):
+                fixtures = ROOT / "fixtures/raster"
+                annotation = json.loads((fixtures / "high_pass_scan_review.json").read_text())
+                request["raster_reports"] = {}
+                for variant in ("high_pass_scan", "high_pass_open_scan"):
+                    scan = fixtures / f"{variant}.pdf"
+                    annotation["pdf_sha256"] = hashlib.sha256(scan.read_bytes()).hexdigest()
+                    request["raster_reports"][variant] = propose_scan(scan, annotation)
+                request["raster_vult"] = analyze(ROOT / "fixtures/kicad/high_pass.pdf")["source"]
             subprocess.run(["node", ROOT / "scripts/check_studio.cjs"], cwd=ROOT,
                            input=json.dumps(request), text=True, check=True)
         finally:

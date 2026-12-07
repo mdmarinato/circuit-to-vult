@@ -8,6 +8,8 @@ import cv2
 import numpy as np
 from skimage.morphology import skeletonize
 
+from raster_rc_geometry import locate_symbols
+
 
 def propose_components(image, scale=1.0):
     # CircuitNet object_detection.ipynb at 7cbc99b: blur, adaptive threshold,
@@ -28,12 +30,14 @@ def propose_components(image, scale=1.0):
     return sorted((x, y, width, height) for x, y, width, height in boxes if max(width, height) > 64 * scale)
 
 
-def score(boxes, expected):
+def score(boxes, expected, labels=None):
     """Greedily match each box and body once, in descending IoU order."""
     candidates = []
     best = dict.fromkeys(expected, 0.0)
     for index, (x, y, width, height) in enumerate(boxes):
         for ref, (left, top, right, bottom) in expected.items():
+            if labels is not None and labels[index] != ref[0]:
+                continue
             overlap = max(0, min(x + width, right) - max(x, left)) * max(
                 0, min(y + height, bottom) - max(y, top)
             )
@@ -54,6 +58,7 @@ def score(boxes, expected):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("benchmark", type=Path, help="Directory from build_raster_bench.py")
+    parser.add_argument("--geometry", action="store_true", help="Use IEC symbol geometry.")
     parser.add_argument("--normalize-dpi", action="store_true",
                         help="Scale pixel parameters relative to 144 DPI.")
     args = parser.parse_args()
@@ -63,9 +68,15 @@ if __name__ == "__main__":
         if image is None:
             raise ValueError(f"Could not read {row['image']}")
         scale = row["dpi"] / 144 if args.normalize_dpi else 1.0
-        boxes = propose_components(image, scale)
+        labels = None
+        if args.geometry:
+            detections = locate_symbols(image, row["dpi"])
+            labels = [kind for kind, _ in detections]
+            boxes = [box for _, box in detections]
+        else:
+            boxes = propose_components(image, scale)
         print(json.dumps({"image": row["image"], "dpi": row["dpi"],
                           "expected_components": len(row["expected_values_si"]),
-                          "boxes_xywh": boxes,
-                          "body_score": score(boxes, row["symbol_boxes_xyxy"])
+                          "boxes_xywh": boxes, "labels": labels,
+                          "body_score": score(boxes, row["symbol_boxes_xyxy"], labels)
                           if "symbol_boxes_xyxy" in row else None}))

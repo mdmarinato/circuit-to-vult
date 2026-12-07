@@ -143,7 +143,7 @@ On CPU, direct image inference detected the synthetic AND gate at 0° with confi
 
 #### Reproduce the raster benchmark
 
-Run `python scripts/build_raster_bench.py /tmp/circuit2vult-raster --dpi 144` to render five grayscale fixtures and a manifest. The low-pass and high-pass use the KiCad pin references. The open-pin case keeps R1.2 disconnected. Two synthetic crossings test the same geometry with and without a junction dot. The dotted case creates a net conflict and must block export. [Raster benchmark](scripts/build_raster_bench.py) · [KiCad pin checks](tests/test_kicad_fixture.py) · [Crossing fixtures](tests/test_vector_topology.py)
+Run `python scripts/build_raster_bench.py /tmp/circuit2vult-raster --dpi 144` to render six grayscale fixtures and a manifest. The low-pass and high-pass use the KiCad pin references. The open-pin case keeps R1.2 disconnected. Two synthetic crossings test the same geometry with and without a junction dot. The dotted case creates a net conflict and must block export. [Raster benchmark](scripts/build_raster_bench.py) · [KiCad pin checks](tests/test_kicad_fixture.py) · [Crossing fixtures](tests/test_vector_topology.py)
 
 The benchmark also probes the known open lead before and after a 5×5 morphological closing, using Pillow to reproduce the operation described in SketchLogic. At 72 DPI, the blank rows in the measured strip dropped from 3 to 0. At 144 and 300 DPI they stayed at 6 and 13, respectively. This is pixel evidence of a false bridge at low resolution. Keep the original image available to review inferred joins. CircuitNet classifier weights remain unavailable in the reviewed tree and releases. SketchLogic wire tracing and IRis export remain unevaluated. [SketchLogic gap-healing source](https://github.com/ShahzaibAhmad05/SketchLogic/blob/908a55b76bd7ec4c2f134700c0527a7eec3a350c/sketchlogic/connector/image_handler.py)
 
@@ -157,7 +157,15 @@ The pinned CircuitNet tree includes training data and notebooks. The detection n
 | 144 | 1 | 2 | 2 | 3 | 3 |
 | 300 | 2 | 2 | 2 | 5 | 5 |
 
-Each drawing contains two components. Box count alone does not verify their positions or classes. The matching counts for the open and closed high-pass fixtures illustrate why connectivity needs its own check. To repeat, install `opencv-python-headless==5.1.0.95` and `scikit-image==0.26.0` in an optional environment, generate the raster fixtures, then run `python scripts/check_circuitnet_blobs.py /tmp/circuit2vult-raster` there. The benchmark now scores proposals against manually checked KiCad symbol body boxes, excluding leads and text. The optional `--normalize-dpi` mode scales spatial parameters relative to 144 DPI. With one-to-one matches at IoU ≥ 0.5, both modes matched 0 of 6 annotated bodies at every resolution. The best individual IoU was 0.236 with fixed parameters at 300 DPI and 0.076 with scaled parameters at 72 DPI. These results are specific to body-only boxes and the three KiCad cases. The two crossing cases still report proposal counts. Use these annotations to compare a detector trained for passive symbols before promoting proposals to circuit evidence.
+Each drawing contains two components. Box count alone does not verify their positions or classes. The matching counts for the open and closed high-pass fixtures illustrate why connectivity needs its own check. To repeat, install `opencv-python-headless==5.1.0.95` and `scikit-image==0.26.0` in an optional environment, generate the raster fixtures, then run `python scripts/check_circuitnet_blobs.py /tmp/circuit2vult-raster` there. The benchmark now scores proposals against manually checked KiCad symbol body boxes, excluding leads and text. The optional `--normalize-dpi` mode scales spatial parameters relative to 144 DPI. With one-to-one matches at IoU ≥ 0.5, both modes matched 0 of 6 annotated bodies at every resolution. The best individual IoU was 0.236 with fixed parameters at 300 DPI and 0.076 with scaled parameters at 72 DPI. These results are specific to body-only boxes and the three KiCad cases. The two crossing cases still report proposal counts. The optional IEC geometry detector now uses the same annotations. It identifies a rectangular body with leads or two parallel plates with a clear central gap, including by transposing the image. Use `python scripts/check_circuitnet_blobs.py /tmp/circuit2vult-raster --geometry` to repeat the evaluation.
+
+| DPI | Correctly classified and localized bodies | Extra proposals | Lowest matched IoU |
+| --- | ---: | ---: | ---: |
+| 72 | 12/12 | 0 | 0.698 |
+| 144 | 12/12 | 0 | 0.808 |
+| 300 | 12/12 | 0 | 0.831 |
+
+Matches require the correct component type and IoU ≥ 0.5. The six fixtures include the short-ground-lead layout, checked after tuning on the other cases. The crossings share their symbol geometry and vary junction evidence. The 36/36 result measures symbol bodies on this corpus. Connecting wires, reading values and recognizing unrelated drawings require separate validation. [Geometry detector](scripts/raster_rc_geometry.py)
 
 ### Phase 1 · Project foundation and reproducible development
 

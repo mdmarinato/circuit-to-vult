@@ -20,13 +20,17 @@ def render(output, dpi):
     # Leads and text are excluded from component boxes.
     low_boxes = {"R1": (366.8, 241.8, 382, 247.8), "C1": (404.3, 263.8, 416.5, 269)}
     high_boxes = {"C1": (371.8, 238.7, 377, 250.9), "R1": (407.4, 258.8, 413.4, 274)}
-    boxes_by_case = {"low-pass": low_boxes, "high-pass": high_boxes, "open-pin": high_boxes}
+    boxes_by_case = {"low-pass": low_boxes, "high-pass": high_boxes, "open-pin": high_boxes,
+                     "short-lead": high_boxes,
+                     "crossing": {"R1": (84, 64, 126, 78), "C1": (179, 111, 201, 120)},
+                     "junction": {"R1": (84, 64, 126, 78), "C1": (179, 111, 201, 120)}}
     cases = [
         ("low-pass", "rc_mono_no_popups.pdf", low, None),
         ("high-pass", "high_pass_mono_no_popups.pdf", high, None),
         ("open-pin", "high_pass_open_mono_no_popups.pdf", {**high, "R1.2": None}, None),
         ("crossing", None, low, False),
         ("junction", None, None, True),
+        ("short-lead", "high_pass_short.pdf", high, None),
     ]
     output.mkdir(parents=True, exist_ok=True)
     manifest = []
@@ -56,7 +60,7 @@ def render(output, dpi):
                 "exportable": pins is not None and None not in pins.values(),
             })
             if name in boxes_by_case:
-                x0, y0 = bounds[:2]
+                x0, y0 = bounds[:2] if bounds else (0, 0)
                 manifest[-1]["symbol_boxes_xyxy"] = {
                     ref: [round((point - origin) * dpi / 72, 3)
                           for point, origin in zip(box, (x0, y0, x0, y0))]

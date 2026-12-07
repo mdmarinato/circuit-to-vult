@@ -53,4 +53,4 @@ The lab build regenerates the tracked `monotron.html` using the locked Vult comp
 | `circuit2vult/` | General reference extraction, block classification and Vult generation |
 | `scripts/`, `tests/` | Reproducible lab build, regression tests and browser verification |
 
-[Roadmap](docs/roadmap.md) · [Project history and handoff](PROJECT_MEMORY.md) · [Licensing and credits](docs/credits-and-licenses.md)
+[Eight-phase roadmap and delivery record](docs/roadmap.md) · [Developer handoff](PROJECT_MEMORY.md) · [Licensing and credits](docs/credits-and-licenses.md)

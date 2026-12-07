@@ -22,9 +22,9 @@ The fixture variants update only one selectable value. Doubling either component
 
 ## Korg Monotron Delay
 
-Baseline commit `7bb715b`. [Bundled schematic](../examples/monotron_DELAY_sch.pdf), page 1. [Official source](https://www.korg.com/download/global/monotron_delay_schematic/monotron_DELAY_sch.pdf).
+The following baseline observations describe the general extractor at commit `7bb715b`. The dedicated audit results appear in [Studio verification at 48 kHz](#studio-verification-at-48-khz). [Bundled schematic](../examples/monotron_DELAY_sch.pdf), page 1. [Official source](https://www.korg.com/download/global/monotron_delay_schematic/monotron_DELAY_sch.pdf).
 
-![Korg schematic crop showing R71 and C21 below R73, with the C18 and R65 junction at left and the R78 path to audio at right](monotron-r71-c21.png)
+![Korg schematic crop showing R71 and C21 below R73, with the C18 and R65 junction at left and the R78 path to audio at right](../fixtures/monotron/r71-c21.png)
 
 The crop spans `(550, 42, 790, 210)` in PDF points, with the origin at the top left. Approximate terminal positions below use the points where the illustrated device meets its lead. Left and right are local pin names assigned for this annotation.
 
@@ -37,11 +37,11 @@ The crop spans `(550, 42, 790, 210)` in PDF points, with the origin at the top l
 
 The filled junctions at approximately `(624.98, 174.93)` and `(666.70, 174.93)` connect both branches. The four terminals span three electrical nodes, with R71 right and C21 left sharing the middle node. The PDF gives those nodes no net labels. The printed `audio` label is on the other side of R78. The nearby R73 label and its 5.6 kΩ value belong to the parallel branch. The nearby C19 also reads 3300 pF and belongs to a separate branch.
 
-The extractor returned 142 candidates, with value text for 132 and at least one connected pin for 63. A manual spot check confirmed R71 at 4.7 kΩ, C21 at 3300 pF and R73 at 5.6 kΩ. R51 (10 kΩ) and C19 (3300 pF) appear in the drawing and are missing from the candidate inventory. The counts describe the current extractor output. A complete page annotation and pin-level accuracy measurement remain open.
+The extractor returned 142 candidates, with value text for 132 and at least one connected pin for 63. A manual spot check confirmed R71 at 4.7 kΩ, C21 at 3300 pF and R73 at 5.6 kΩ. R51 (10 kΩ) and C19 (3300 pF) appear in the drawing and are missing from the candidate inventory. The counts describe that baseline run of the general extractor. A complete page annotation and pin-level accuracy measurement remain open.
 
 For the open-wire experiment, removing only the horizontal segment from x=642.36 to x=649.32 at y=188.82 in the extraction JSON should split the R71-right/C21-left connection into two dangling leads. Rerunning `nets.py` changed the intermediate wire grouping, but all four target terminals were missing in both runs, so the two terminal graphs could not be compared.
 
-Both R71 and C21 appear in the generated source's component comments. Doubling each value independently left the executable Vult statements unchanged. This reference follows behavioral block templates. The next experiment is to recover the four target terminals and make the annotated branch produce a value-dependent transfer function.
+Both R71 and C21 appear in the generated source's component comments. Doubling each value independently left the executable Vult statements unchanged. This reference follows behavioral block templates. The later scoped audit recovered the four target terminals and measured the value-dependent response of the isolated branch. The full behavioral generator still follows its templates.
 
 ## Studio verification at 48 kHz
 

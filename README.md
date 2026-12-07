@@ -2,7 +2,7 @@
 
 Generate portable Vult DSP from supported circuit descriptions for firmware, game audio, VST plugins, DIY synths and browser instruments. The Korg schematic is the first proof of concept. **cyBORG Delay monotrem** is a 48 kHz behavioral model based on the Korg Monotron Delay schematic. Its panel exposes the ribbon, volume, LFO rate and depth, filter cutoff, delay time, and feedback.
 
-For completed milestones, open work, fidelity levels and acceptance criteria, see the [project roadmap](docs/ROADMAP.md).
+For completed milestones, open work, fidelity levels and acceptance criteria, see the [project roadmap](docs/ROADMAP.md). The [documentation index](docs/README.md) maps code, fixtures, test reports and references.
 
 ## Play the instrument
 

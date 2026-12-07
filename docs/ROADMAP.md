@@ -1,6 +1,6 @@
 # Fidelity roadmap and qualification record
 
-Updated 2026-12-07 through implementation commit `f6a963b`. This is the current implementation backlog. See the [project checkpoint](PROJECT_CHECKPOINT.md) for the implementation snapshot and external references. The original proposal defines phases 0–8. The engineering plan describes experiments and proposed tolerances. [Original proposal](history/CIRCUIT2VULT_UPGRADE_PLAN.md) · [Engineering plan](../CIRCUIT_FIDELITY_PLAN.md)
+Updated 2026-12-07 through implementation commit `99d6e8d`. This is the current implementation backlog. See the [project checkpoint](PROJECT_CHECKPOINT.md) for the implementation snapshot and external references. The original proposal defines phases 0–8. The engineering plan describes experiments and proposed tolerances. [Original proposal](history/CIRCUIT2VULT_UPGRADE_PLAN.md) · [Engineering plan](../CIRCUIT_FIDELITY_PLAN.md)
 
 **Current result.** A supported vector drawing of a loaded RC cascade yields the expected five components and nets. Its compiled 48 kHz Vult response agrees with the independent SPICE deck under the conditions below. The complete Monotron plays through a digest-selected behavioral model. Its component coverage, electrical equivalence and hardware fidelity remain open.
 

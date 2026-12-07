@@ -167,6 +167,18 @@ Each drawing contains two components. Box count alone does not verify their posi
 
 Matches require the correct component type and IoU ≥ 0.5. The six fixtures include the short-ground-lead layout, checked after tuning on the other cases. The crossings share their symbol geometry and vary junction evidence. The 36/36 result measures symbol bodies on this corpus. Connecting wires, reading values and recognizing unrelated drawings require separate validation. [Geometry detector](scripts/raster_rc_geometry.py)
 
+#### Raster value candidates
+
+Run `python scripts/check_raster_values.py /tmp/circuit2vult-raster` with the optional OpenCV environment and Tesseract 5.5.0. The script locates RC bodies, reads nearby crops from pixels and records the raw readings and crop coordinates. It proposes a value only when the readings yield a single unique literal with a supported suffix. This experiment covers kΩ resistor labels and m/u/n/p capacitor labels. The fixture values are used for scoring outside the reader. [Raster OCR experiment](scripts/check_raster_values.py)
+
+| DPI | Correct values | Unresolved | Incorrect candidates |
+| --- | ---: | ---: | ---: |
+| 72 | 0/8 | 8 | 0 |
+| 144 | 7/8 | 1 | 0 |
+| 300 | 7/8 | 1 | 0 |
+
+The counts cover the four KiCad raster inputs, including the open-pin and short-lead variants. At 144 and 300 DPI, the rotated resistor value in the low-pass layout stayed unresolved. The two synthetic crossing inputs are available for inspection and are outside the table. Candidate values remain benchmark evidence. Before generating Vult from an image, the workflow also needs verified text association, wire endpoints and junctions.
+
 ### Phase 1 · Project foundation and reproducible development
 
 **Delivered.** The project started in `a56519c`. Commit `5ceed53` added the browser upload service, PDF conversion, extraction stages and the reference schematic. Commit `7bb715b` recorded the first development handoff. The historical plan examined a ZIP and named `0f7c172` as its baseline. The current Git checkout contains the later Studio and audit work.

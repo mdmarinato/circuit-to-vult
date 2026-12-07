@@ -1,10 +1,12 @@
 from http.server import BaseHTTPRequestHandler, HTTPServer
 from pathlib import Path
+import hashlib
 import json
 import subprocess
 import tempfile
 
-from converter import ROOT, analyze, studio_netlist
+from circuit_graph import parse_netlist, to_netlist
+from converter import MONOTRON, ROOT, analyze, pdf_circuit_graph, studio_netlist
 from monotron_audit import audit_monotron
 
 
@@ -44,18 +46,32 @@ class ConverterHandler(BaseHTTPRequestHandler):
         self.end_headers()
         self.wfile.write(body)
 
+    def reply_graph(self, graph):
+        payload = {"graph": graph, "netlist": to_netlist(graph)}
+        self.reply(200, "application/json", json.dumps(payload).encode())
+
     def do_POST(self):
-        if self.path not in ("/convert", "/analyze", "/netlist"):
+        if self.path not in ("/convert", "/analyze", "/netlist", "/circuit-graph"):
             self.send_error(404)
             return
         try:
             size = int(self.headers.get("Content-Length", "0"))
             if not 0 < size <= 10 * 1024 * 1024:
-                self.reply(413, "text/plain", "Upload a PDF of up to 10 MB.".encode())
+                self.reply(413, "text/plain", "Upload a file of up to 10 MB.".encode())
+                return
+            data = self.rfile.read(size)
+            if self.path == "/circuit-graph" and self.headers.get_content_type() == "text/plain":
+                self.reply_graph(parse_netlist(data.decode("utf-8-sig")))
                 return
             with tempfile.TemporaryDirectory() as work:
                 pdf = Path(work) / "entrada.pdf"
-                pdf.write_bytes(self.rfile.read(size))
+                pdf.write_bytes(data)
+                if self.path == "/circuit-graph":
+                    if hashlib.sha256(data).hexdigest() == MONOTRON:
+                        self.reply(409, "text/plain", b"Open the Monotron branch audit.")
+                    else:
+                        self.reply_graph(pdf_circuit_graph(pdf))
+                    return
                 if self.path == "/netlist":
                     netlist = studio_netlist(pdf)
                     if netlist is None:

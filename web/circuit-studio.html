@@ -58,7 +58,8 @@ i{color:var(--dim);font-style:normal}b.v{color:var(--c);font-weight:600}
 <label>Pitch <input id="freq" type="range" min="0" max="1" step=".005" value=".45"><output id="fo"></output></label>
 <label>Volume <input id="vol" type="range" min="0" max="1" step=".01" value=".4"></label>
 <span>Listening at <b class="v" id="pn"></b> · click any glowing node to move the probe</span></div>
-<div id="ctl"></div></section>
+<div id="ctl"></div>
+<details id="graph-evidence" hidden><summary>Component sources</summary><ul id="graph-sources"></ul></details></section>
 <aside class="card"><div class="tabs"><button id="t1" class="on">Model equations</button><button id="t2">Netlist</button></div>
 <pre id="code"></pre><textarea id="net" spellcheck="false" hidden aria-label="Netlist"></textarea>
 <p style="color:var(--dim);margin:.6rem 0 0;font-size:12px">Hover a line or a part to link them. Upload a PDF with a text netlist block (<code>.netlist … .end</code>); the hosted Studio also reads supported RC drawings through the Python converter.</p></aside>
@@ -70,16 +71,57 @@ let C=[],nodes,NI,N,M,Ainv,fs=48000,probe,pos={},x=new Float64Array(1),ctx,proc,
 const fmt=v=>{const a=Math.abs(v);for(const[s,u]of[[1e9,'G'],[1e6,'M'],[1e3,'k'],[1,''],[1e-3,'m'],[1e-6,'µ'],[1e-9,'n'],[1e-12,'p']])if(a>=s*.9995)return+(v/s).toPrecision(3)+u;return v.toPrecision(3)};
 const val=s=>{const m=/^([\d.]+)(meg|[gkmunp])?$/i.exec(s||'');if(!m)throw Error('Bad value “'+s+'”');const v=+m[1]*(SI[(m[2]||'').toLowerCase()]||1);if(!Number.isFinite(v)||v<=0)throw Error('Value must be finite and positive');return v};
 const nm=i=>i?nodes[i].toUpperCase():'GND';
-function parse(t){C=[];NI=Object.assign(Object.create(null),{'0':0,gnd:0});nodes=['0'];const id=n=>{n=n.toLowerCase();if(!(n in NI)){NI[n]=nodes.length;nodes.push(n)}return NI[n]};id('in');
- const m=/\.netlist([\s\S]*?)\.end/i.exec(t);if(!m&&/%PDF/.test(t.slice(0,8)))throw Error('No text netlist found');
- for(let l of(m?m[1]:t).split('\n')){l=l.trim();if(!l||l[0]=='*'||l[0]=='.')continue;const f=l.split(/\s+/),n=f[0].toUpperCase(),k=n.startsWith('VR')?'R':n[0];
-  if(!/^(?:VR|[RCLO])[A-Z0-9_]+$/.test(n)||f.length!==4||
-     !f.slice(1,k==='O'?4:3).every(node=>/^[a-z0-9_]+$/i.test(node)))throw Error('Invalid component line: '+l);
-  if(C.some(c=>c.n===n))throw Error('Duplicate component: '+n);
-  if(k=='O')C.push({n,k,o:id(f[1]),a:id(f[2]),b:id(f[3])});
-  else if('RCL'.includes(k)&&f.length>=4){if(f[1]==f[2])throw Error(n+' has both ends on one node');C.push({n,k,a:id(f[1]),b:id(f[2]),v:val(f[3]),v0:val(f[3])})}
-  else throw Error('Unsupported line: '+l)}
- if(!C.length)throw Error('No components found');N=nodes.length-1;probe=NI.out||N;x=new Float64Array(N+1+C.filter(c=>c.k=='O').length)}
+function resetCircuit(){
+  C=[];
+  NI=Object.assign(Object.create(null),{'0':0,gnd:0});
+  nodes=['0'];
+  nodeId('in');
+}
+function nodeId(name){
+  const node=name.toLowerCase();
+  if(!(node in NI)){NI[node]=nodes.length;nodes.push(node);}
+  return NI[node];
+}
+function addPart(name,kind,pins,value){
+  const [first,second,third]=pins.map(nodeId);
+  if(kind==='O')C.push({n:name,k:kind,o:first,a:second,b:third});
+  else{
+    if(first===second)throw Error(name+' has both ends on one node');
+    C.push({n:name,k:kind,a:first,b:second,v:value,v0:value});
+  }
+}
+function finishCircuit(){
+  if(!C.length)throw Error('No components found');
+  N=nodes.length-1;
+  probe=NI.out||N;
+  x=new Float64Array(N+1+C.filter(c=>c.k==='O').length);
+}
+function parse(t){
+  resetCircuit();
+  const block=/\.netlist([\s\S]*?)\.end/i.exec(t);
+  if(!block&&/%PDF/.test(t.slice(0,8)))throw Error('No text netlist found');
+  for(const row of (block?block[1]:t).split('\n')){
+    const line=row.trim();
+    if(!line||line[0]==='*'||line[0]==='.')continue;
+    const fields=line.split(/\s+/),name=fields[0].toUpperCase();
+    const kind=name.startsWith('VR')?'R':name[0];
+    const pins=fields.slice(1,kind==='O'?4:3);
+    if(!/^(?:VR|[RCLO])[A-Z0-9_]+$/.test(name)||fields.length!==4||
+       !pins.every(node=>/^[a-z0-9_]+$/i.test(node)))throw Error('Invalid component line: '+line);
+    if(C.some(c=>c.n===name))throw Error('Duplicate component: '+name);
+    addPart(name,kind,pins,kind==='O'?null:val(fields[3]));
+  }
+  finishCircuit();
+}
+function loadGraph(graph){
+  if(graph.version!==1)throw Error('Unsupported circuit graph version');
+  resetCircuit();
+  for(const part of graph.components){
+    const kind=part.kind==='vr'?'R':part.kind.toUpperCase();
+    addPart(part.id.toUpperCase(),kind,part.pins.map(pin=>pin.node),part.value);
+  }
+  finishCircuit();
+}
 function inv(A){const n=A.length,I=A.map((r,i)=>{const z=new Float64Array(n);z[i]=1;return z});
  for(let i=0;i<n;i++){let p=i;for(let r=i+1;r<n;r++)if(Math.abs(A[r][i])>Math.abs(A[p][i]))p=r;if(Math.abs(A[p][i])<1e-18)throw Error('Circuit is singular (floating node or no path to ground)');[A[i],A[p]]=[A[p],A[i]];[I[i],I[p]]=[I[p],I[i]];
   const d=A[i][i];for(let j=0;j<n;j++){A[i][j]/=d;I[i][j]/=d}for(let r=0;r<n;r++)if(r!=i){const f=A[r][i];if(f)for(let j=0;j<n;j++){A[r][j]-=f*A[i][j];I[r][j]-=f*I[i][j]}}}return I}
@@ -125,9 +167,28 @@ function gen(){const L=(c,t)=>`<span class="ln" data-c="${c}">${t}</span>`;let h
  h+='\n'+L('',`fun process(u) { solve KCL (${M}×${M}) ; return ${nm(probe)}; }`);C.forEach(c=>{if(c.k=='C')h+=L(c.n,`ih_${c.n} = 2·geq_${c.n}·Δv − ih_${c.n};`);if(c.k=='L')h+=L(c.n,`ih_${c.n} = 2·geq_${c.n}·Δv + ih_${c.n};`)});
  $('#code').innerHTML=h}
 function controls(){$('#ctl').innerHTML=[...C].filter(c=>c.k!='O').sort((a,b)=>a.k.localeCompare(b.k)).map(c=>`<label class="k" data-c="${c.n}"><span>${c.n}</span><output>${fmt(c.v)}</output><input type="range" min="-1" max="1" step=".01" value="${Math.log10(c.v/c.v0)}" data-n="${c.n}" aria-label="${c.n}"></label>`).join('')}
-function load(t){
+function showGraphSources(graph){
+  $('#graph-evidence').hidden=!graph;
+  $('#graph-sources').replaceChildren(...(graph?.components||[]).map(component=>{
+    const item=document.createElement('li');
+    const name=component.id.toUpperCase(), origin=component.origin;
+    item.dataset.c=name;
+    const source=origin.kind==='pdf_vector'?('PDF page '+origin.page+' · vector trace')
+      :(origin.kind==='pdf_annotation'?'Annotated PDF page '+origin.page
+       :origin.kind==='test_fixture'?'Simulation test load'
+       :origin.page?'PDF page '+origin.page+' · line '+origin.line:'Netlist line '+origin.line);
+    const pins=component.pins.map(pin=>pin.node.toUpperCase()+(pin.point?' ('+pin.point.join(', ')+' pt)':''));
+    item.textContent=name+' · '+pins.join(' → ')+' · '+source;
+    return item;
+  }));
+}
+function load(t,graph){
   const previous=[C,nodes,NI,N,M,Ainv,probe,x];
-  try{parse(t);build()}
+  try{
+    if(graph)loadGraph(graph);
+    else parse(t);
+    build();
+  }
   catch(error){
     [C,nodes,NI,N,M,Ainv,probe,x]=previous;
     $('#msg').textContent=error.message;
@@ -136,6 +197,7 @@ function load(t){
   draw();gen();controls();
   $('#msg').textContent='';
   $('#net').value=t.replace(/^\s+/,'');
+  showGraphSources(graph);
 }
 function frame(){if(!playing)run(800);if(dirty){dirty=0;try{build();gen()}catch(e){$('#msg').textContent=e.message}}
  C.forEach((c,k)=>{if(c.k=='O')return;const w=$('#w'+k);if(!w)return;const o=+w.dataset.o||0;w.dataset.o=o-c.vd*40;w.style.strokeDashoffset=w.dataset.o;w.style.opacity=.3+Math.min(.7,Math.abs(c.vd||0)*1.4);const l=$('#l'+k);if(l)l.textContent=fmt(c.v)});
@@ -184,7 +246,7 @@ async function openAudit(){
     ?'The wire is removed from the extracted geometry for this test. The image shows the original PDF.'
     :'Simulation uses an ideal input source and a '+audit.test_load+'Ω test load at OUT.';
   $('#audit-simulate').hidden=!audit.netlist;
-  $('#audit-simulate').onclick=()=>load(audit.netlist);
+  $('#audit-simulate').onclick=()=>load(audit.netlist,audit.graph);
   $('#audit-panel').hidden=false;
   $('#msg').textContent='';
 }
@@ -194,13 +256,15 @@ if(location.pathname==='/studio'){
   $('#audit').onclick=showAudit;
   $('#audit-open').onchange=showAudit;
 }
+async function hostedGraph(file){
+  const isPdf=/\.pdf$/i.test(file.name);
+  const response=await fetch('/circuit-graph',{method:'POST',body:file,
+    headers:{'Content-Type':isPdf?'application/pdf':'text/plain'}});
+  if(response.ok)return response.json();
+  if(response.status===409)return null;
+  throw Error(await response.text());
+}
 async function pdfNetlist(file){
-  if(location.pathname==='/studio'){
-    const response=await fetch('/netlist',{method:'POST',body:file});
-    if(response.ok)return response.text();
-    if(response.status===409)return null;
-    throw Error(await response.text());
-  }
   const text=await pdfText(file);
   if(!/\.netlist[\s\S]*?\.end/i.test(text))
     throw Error('No supported circuit found. Use an RC drawing or a PDF with a .netlist block.');
@@ -212,10 +276,12 @@ async function openFile(file){
   const version=++uploadVersion;
   $('#msg').textContent='Reading '+file.name+'…';
   try{
-    const text=/\.pdf$/i.test(file.name)?await pdfNetlist(file):await file.text();
+    const hosted=location.pathname==='/studio';
+    const model=hosted?await hostedGraph(file)
+      :{netlist:/\.pdf$/i.test(file.name)?await pdfNetlist(file):await file.text()};
     if(version!==uploadVersion)return;
-    if(text===null){await openAudit();return;}
-    load(text);
+    if(model===null){await openAudit();return;}
+    load(model.netlist,model.graph);
   }catch(error){
     if(version===uploadVersion)$('#msg').textContent=error.message;
   }

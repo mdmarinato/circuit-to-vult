@@ -5,6 +5,8 @@ from pathlib import Path
 
 import pdfplumber
 
+from circuit_graph import parse_netlist
+
 
 ROOT = Path(__file__).resolve().parent
 FIXTURE = ROOT / "fixtures/monotron/r71-c21.json"
@@ -83,6 +85,7 @@ def audit_monotron(open_wire=False):
         else:
             pin["status"] = "verified"
 
+    graph = None
     netlist = None
     if all(pin["status"] == "verified" for pin in terminals):
         lines = []
@@ -90,6 +93,15 @@ def audit_monotron(open_wire=False):
             left, right = (pin["expected"] for pin in terminals if pin["component"] == name)
             lines.append(f"{name} {left} {right} {component['value']}")
         lines.append(f"RLOAD out 0 {fixture['test_load']}")
+        graph = parse_netlist("\n".join(lines))
+        for part in graph["components"]:
+            audited_pins = [pin for pin in terminals if pin["component"].lower() == part["id"]]
+            if audited_pins:
+                part["origin"] = {"kind": "pdf_annotation", "page": fixture["page"]}
+                for pin, audited in zip(part["pins"], audited_pins):
+                    pin["point"] = audited["point"]
+            else:
+                part["origin"] = {"kind": "test_fixture"}
         netlist = "\n".join([".netlist", *lines, ".end"])
     return dict(page=fixture["page"], source=fixture["source"], crop=fixture["crop"],
-                terminals=terminals, netlist=netlist, test_load=fixture["test_load"])
+                terminals=terminals, graph=graph, netlist=netlist, test_load=fixture["test_load"])

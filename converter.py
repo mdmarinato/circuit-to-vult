@@ -10,11 +10,11 @@ import tempfile
 
 import pdfplumber
 
-from vector_rc import read_vector_rc
+from circuit_graph import NETLIST_BLOCK, component_statement, parse_netlist
+from vector_rc import trace_vector_rc
 
 ROOT = Path(__file__).resolve().parent
 MONOTRON = "ce0d8d050366265ff3b909af76357342763815105aacfebd1146abd0c52020ae"
-SUFFIX = {"": 1, "k": 1e3, "meg": 1e6, "m": 1e-3, "u": 1e-6, "n": 1e-9, "p": 1e-12}
 
 
 def convert(pdf):
@@ -30,16 +30,24 @@ def read_pdf_sections(pdf):
             pages = [page.extract_text() or "" for page in doc.pages]
             drawing = None
             if len(pages) == 1 and ".netlist" not in pages[0].lower():
-                drawing = read_vector_rc(doc.pages[0])
+                drawing = trace_vector_rc(doc.pages[0])
     except ValueError:
         raise
     except Exception as exc:
         raise ValueError("The PDF is invalid, encrypted, or unreadable.") from exc
-    sections = [(number, match) for number, page in enumerate(pages, 1)
-                for match in re.findall(r"^\s*\.netlist\s*$([\s\S]*?)^\s*\.end\s*$", page.lower(), re.M)]
+    sections = [(number, match[1], page.count("\n", 0, match.start(1)) + 1)
+                for number, page in enumerate(pages, 1) for match in NETLIST_BLOCK.finditer(page.lower())]
     if drawing is not None:
-        sections = [(1, drawing)]
-    return sections, drawing
+        return [(1, drawing[0], 1)], drawing[1]
+    return sections, None
+
+
+def pdf_circuit_graph(pdf, error="Use a supported RC drawing or one selectable .netlist block."):
+    sections, origins = read_pdf_sections(pdf)
+    if len(sections) != 1:
+        raise ValueError(error)
+    page, text, first_line = sections[0]
+    return parse_netlist(text, page=page, first_line=first_line, vector_origins=origins)
 
 
 def studio_netlist(pdf):
@@ -69,30 +77,27 @@ def analyze(pdf):
                     evidence.append(f'{block["nome"]}: {len(matches)} candidates; e.g. {sample["designador"]} on page {sample["pagina"]}.')
             return dict(kind="reference", filename="monotron_delay.vult", digest=digest,
                         evidence=evidence, source=(Path(work) / "vultgen/monotron_delay.vult").read_text())
-    sections, drawing = read_pdf_sections(pdf)
-    if len(sections) != 1:
-        raise ValueError("Unrecognized schematic. Include one RC cell as selectable text between .netlist and .end.")
+    graph = pdf_circuit_graph(
+        pdf, "Unrecognized schematic. Include one RC cell as selectable text between .netlist and .end."
+    )
     parts = {}
-    page, section = sections[0]
     control = None
-    evidence = ["Page 1 · Vector symbols and wire endpoints traced to IN, OUT and GND."] if drawing else []
-    for line in section.strip().splitlines():
-        fields = line.split()
-        if not fields or fields[0].startswith("*"):
-            continue
-        if len(fields) != 4:
-            raise ValueError("Invalid netlist line.")
-        name, a, b, raw = fields
-        value = re.fullmatch(r"(\d+(?:\.\d*)?|\.\d+)(meg|[kmunp]?)", raw)
-        variable = re.fullmatch(r"vr[0-9]+", name) is not None
-        key = "r" if variable else name[0]
-        if not re.fullmatch(r"(?:vr|r|c)[0-9]+", name) or key in parts or not value:
+    first_origin = graph["components"][0]["origin"]
+    evidence = ["Page 1 · Vector symbols and wire endpoints traced to IN, OUT and GND."] if first_origin["kind"] == "pdf_vector" else []
+    for component in graph["components"]:
+        name = component["id"]
+        variable = component["kind"] == "vr"
+        key = "r" if variable else component["kind"]
+        if (not re.fullmatch(r"(?:vr|r|c)[0-9]+", name) or key in parts
+                or component["literal"].endswith("g")):
             raise ValueError("Use one resistor and one capacitor with positive values.")
-        magnitude = float(value[1]) * SUFFIX[value[2]]
-        if not math.isfinite(magnitude) or magnitude <= 0:
-            raise ValueError("Component values must be finite and positive.")
+        a, b = (pin["node"] for pin in component["pins"])
+        magnitude = component["value"]
         parts[key] = ({a, b}, magnitude)
-        evidence.append(f"Page {page} · {line.strip().upper()} → {key.upper()} between {a} and {b} ({magnitude:g} {'ohms' if key == 'r' else 'F'}).")
+        page = component["origin"]["page"]
+        unit = "ohms" if key == "r" else "F"
+        evidence.append(f"Page {page} · {component_statement(component).upper()} → "
+                        f"{key.upper()} between {a} and {b} ({magnitude:g} {unit}).")
         if variable:
             control = name.upper()
     if set(parts) != {"r", "c"}:
@@ -133,4 +138,4 @@ fun noteOff(note:int, channel:int) {{}}
 fun controlChange(control:int, value:int, channel:int) {{}}
 """
     return dict(kind=kind, filename=f"{kind}.vult", digest=digest, evidence=evidence,
-                control=control, source=source)
+                control=control, source=source, graph=graph)

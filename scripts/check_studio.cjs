@@ -47,6 +47,7 @@ async function main() {
   });
   try {
     const page = await browser.newPage();
+    page.setDefaultTimeout(10000);
     const errors = [];
     page.on("pageerror", error => errors.push(error.message));
     await page.goto(url + "/studio");
@@ -57,18 +58,34 @@ async function main() {
       [replacePdfToken(fixture, "<3130306e>", "<3230306e>"), 10000, 200e-9, "10k", "200n"],
     ];
     for (const [pdf, r, c, rText, cText] of cases) {
-      const uploaded = page.waitForResponse(res => res.url() === url + "/netlist");
+      const uploaded = page.waitForResponse(res => res.url() === url + "/circuit-graph");
       await page.locator("#file").setInputFiles({ name: "rc.pdf", mimeType: "application/pdf", buffer: pdf });
       const result = await uploaded;
       assert.equal(result.status(), 200);
-      const fromPdf = await result.text();
+      const { netlist: fromPdf, graph: drawingGraph } = await result.json();
       await page.waitForFunction(text => document.querySelector("#net").value === text, fromPdf);
       const compiled = await page.request.post(url + "/analyze", { data: pdf });
       assert.equal(compiled.status(), 200);
-      const { kernel } = await compiled.json();
+      const { kernel, graph: compilerGraph } = await compiled.json();
+      assert.deepEqual(drawingGraph, compilerGraph);
       const pdfModel = await studioResponse(page, fromPdf, kernel);
       const textModel = await studioResponse(page, `R1 in out ${rText}\nC1 out 0 ${cText}`);
       assert.deepEqual(pdfModel.graph, textModel.graph);
+      const textUpload = page.waitForResponse(res => res.url() === url + "/circuit-graph");
+      await page.locator("#file").setInputFiles({
+        name: "rc.cir", mimeType: "text/plain",
+        buffer: Buffer.from(`R1 in out ${rText}\nC1 out 0 ${cText}`),
+      });
+      const textGraphResponse = await textUpload;
+      assert.equal(textGraphResponse.status(), 200);
+      await page.waitForFunction(() => document.querySelector("#graph-sources").textContent.includes("Netlist line 2"));
+      const { graph: textGraph } = await textGraphResponse.json();
+      const topology = graph => graph.components.map(({ id, kind, pins, value }) =>
+        [id, kind, pins.map(pin => pin.node), value]);
+      assert.deepEqual(topology(drawingGraph), topology(textGraph));
+      assert.ok(drawingGraph.components.every(part => part.origin.page === 1
+        && part.pins.every(pin => pin.point.length === 2)));
+      assert.deepEqual(textGraph.components.map(part => part.origin.line), [1, 2]);
       assert.deepEqual(pdfModel.impulse, textModel.impulse);
       const error = Math.max(...pdfModel.impulse.map((sample, index) => Math.abs(sample - pdfModel.vult[index])));
       assert.ok(error < 1e-8, String(error));

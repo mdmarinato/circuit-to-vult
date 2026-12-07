@@ -6,6 +6,10 @@ import re
 
 
 def read_vector_rc(page):
+    return trace_vector_rc(page)[0]
+
+
+def trace_vector_rc(page):
     def reject(reason):
         raise ValueError(f"Vector RC drawing: {reason}.")
 
@@ -89,6 +93,7 @@ def read_vector_rc(page):
     if vertices!=nets.keys() or any(p not in nets for p in rp+cp):
         reject("unresolved wire or terminal")
     rows=[]
+    origins = {}
     for kind,terminals,unit in [('R',rp,r'(?:ohms?|Ω)?'),('C',cp,r'F?')]:
         refs=[w for w in words if re.fullmatch(kind+r'\d+',w['text'],re.I)]
         if len(refs)!=1 or dist(word_center(refs[0]),center(terminals))>45:
@@ -104,5 +109,8 @@ def read_vector_rc(page):
             reject("missing or ambiguous component value")
         number,suffix=values[0][1].groups()
         suffix='meg' if suffix=='M' else suffix.lower()
-        rows.append(' '.join([refs[0]['text'].lower(),*(nets[p] for p in terminals),number+suffix]))
-    return '\n'.join(rows)
+        name = refs[0]["text"].lower()
+        origins[name] = {"label": [refs[0][k] for k in ("x0", "top", "x1", "bottom")],
+                         "terminals": terminals}
+        rows.append(" ".join([name, *(nets[p] for p in terminals), number + suffix]))
+    return "\n".join(rows), origins

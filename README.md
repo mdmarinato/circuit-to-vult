@@ -18,7 +18,7 @@ npm ci
 python app.py
 ```
 
-Open `/studio` on port 3000 to inspect and listen to a supported linear circuit. Load a text netlist, a PDF with a selectable `.netlist` block, or the [vector RC drawing](examples/vector_rc.pdf). The hosted Studio uses Python to read PDFs and simulates the extracted netlist in the browser. The same HTML also runs standalone with text files or pasted netlists. Standalone PDF text extraction requires network access to pdf.js.
+Open `/studio` on port 3000 to inspect and listen to a supported linear circuit. Load a text netlist, a PDF with a selectable `.netlist` block, or the [vector RC drawing](examples/vector_rc.pdf). The hosted Studio uses Python to read PDFs and simulates the extracted netlist in the browser. The same HTML also runs standalone with text files or pasted netlists. Standalone PDF text extraction requires network access to pdf.js. Hosted uploads share the same circuit graph as RC Vult generation. Open **Component sources** to inspect PDF terminal coordinates or netlist line numbers.
 
 Open `/workbench` to inspect PDF extraction evidence and export Vult. It generates and auditions compiled DSP for first-order RC filters. A two-terminal variable resistor named VR1 (or another VR number) generates a resistance control. The drawing reader traces orthogonal wires between an IEC resistor and two capacitor plates, using nearby selectable values and IN, OUT and GND labels.
 

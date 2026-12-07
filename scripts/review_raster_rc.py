@@ -2,13 +2,16 @@
 
 import argparse
 import hashlib
+from io import BytesIO
 import json
 from pathlib import Path
 import re
+import subprocess
 import sys
 
 import numpy as np
 import pdfplumber
+from PIL import Image, ImageOps
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from converter import analyze_netlist
@@ -33,13 +36,10 @@ def check_span(ink, start, end, name):
         raise ValueError(f"{name}: {int((~samples).sum())} preview pixels without ink.")
 
 
-def review(pdf, annotation):
+def review_image(pdf, annotation):
     reference = hashlib.sha256(pdf.read_bytes()).hexdigest()
     if annotation["pdf_sha256"] != reference:
         raise ValueError("The review belongs to a different PDF.")
-    parts = annotation["components"]
-    if sorted(part["id"][:1] for part in parts) != ["C", "R"]:
-        raise ValueError("The review requires one resistor and one capacitor.")
     with pdfplumber.open(pdf) as doc:
         if len(doc.pages) != 1:
             raise ValueError("Supply a single-page raster PDF.")
@@ -48,7 +48,14 @@ def review(pdf, annotation):
             raise ValueError("Supply a single-page raster PDF.")
         if not 0 < max(page.width, page.height) <= 1200:
             raise ValueError("The scanned page exceeds the review size limit.")
-        ink = np.asarray(page.to_image(resolution=144, antialias=True).original.convert("L")) < 190
+        return page.to_image(resolution=144, antialias=True).original.convert("L")
+
+
+def review(pdf, annotation):
+    parts = annotation["components"]
+    if sorted(part["id"][:1] for part in parts) != ["C", "R"]:
+        raise ValueError("The review requires one resistor and one capacitor.")
+    ink = np.asarray(review_image(pdf, annotation)) < 190
 
     anchors = {}
     terminals = set()
@@ -84,15 +91,50 @@ def review(pdf, annotation):
     return netlist, analyze_netlist(netlist.encode())["source"]
 
 
+def read_field(image, bounds, pattern, alphabet):
+    x0, y0, x1, y1 = bounds
+    if (any(type(point) is not int for point in bounds)
+            or not (0 <= x0 < x1 <= image.width and 0 <= y0 < y1 <= image.height)):
+        raise ValueError("An OCR crop is outside the preview.")
+    crop = image.crop(bounds).resize(((x1 - x0) * 3, (y1 - y0) * 3), Image.Resampling.BICUBIC)
+    data = BytesIO()
+    ImageOps.expand(crop, border=15, fill=255).save(data, format="PNG")
+    result = subprocess.run(
+        ["tesseract", "stdin", "stdout", "--psm", "7", "-c", f"tessedit_char_whitelist={alphabet}"],
+        input=data.getvalue(),
+        capture_output=True, check=True, timeout=15,
+    )
+    raw = result.stdout.decode().strip()
+    candidate = raw.replace("K", "k")
+    return {"raw": raw, "candidate": candidate if pattern.fullmatch(candidate) else None}
+
+
+def suggest_fields(pdf, annotation):
+    """Read cropped fields as suggestions without changing the review."""
+    image = review_image(pdf, annotation)
+    fields = {
+        "id": (re.compile(r"[RC][0-9]+"), "RC0123456789"),
+        "value": (re.compile(r"[0-9]+(?:\.[0-9]+)?(?:meg|[kmunp])"), "0123456789.kKmunpeg"),
+    }
+    return [{field: {"box": box, **read_field(image, box, *fields[field])}
+             for field, box in boxes.items()} for boxes in annotation["field_boxes"]]
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("pdf", type=Path)
     parser.add_argument("review", type=Path)
-    parser.add_argument("--vult", action="store_true", help="Print Vult instead of a netlist.")
+    output = parser.add_mutually_exclusive_group()
+    output.add_argument("--suggest-fields", action="store_true", help="Print local OCR suggestions for selected boxes.")
+    output.add_argument("--vult", action="store_true", help="Print Vult instead of a netlist.")
     args = parser.parse_args()
     try:
-        netlist, vult = review(args.pdf, json.loads(args.review.read_text()))
-    except (KeyError, OSError, TypeError, ValueError) as exc:
+        annotation = json.loads(args.review.read_text())
+        if args.suggest_fields:
+            print(json.dumps(suggest_fields(args.pdf, annotation), indent=2))
+            return
+        netlist, vult = review(args.pdf, annotation)
+    except (KeyError, OSError, TypeError, ValueError, subprocess.SubprocessError) as exc:
         parser.exit(1, f"Review blocked: {exc}\n")
     print(vult if args.vult else netlist, end="")
 

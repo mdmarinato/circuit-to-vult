@@ -431,11 +431,14 @@ The [open-pin scan](fixtures/raster/high_pass_open_scan.pdf) is a 144 DPI raster
 
 The first offline CLI example uses a single-page [high-pass scan](fixtures/raster/high_pass_scan.pdf) and a [manual annotation](fixtures/raster/high_pass_scan_review.json). The reviewer supplies component references, values and ordered pixel paths from each pin to a net anchor. Coordinates refer to the 144 DPI preview, starting at the top left. Each path follows orthogonal spans. Paths with the same net label end at the same anchor. The command verifies the scan hash, checks the spans for dark pixels, and reuses the existing RC exporter. Values, symbol identity and junction meaning come from the reviewer. The pixel check can corroborate drawn spans, and its reliability depends on the scan and annotation.
 
+Optional field suggestions use local Tesseract on selected `field_boxes` in the same 144 DPI coordinates. The output contains the raw reading and a candidate when it matches the supported syntax. The example recovered C1, R1 and 10k. Tesseract read 100n as 1001, so the command left that value unresolved. The review JSON remains the source for export. Symbol locations and wire paths are still annotated manually.
+
 The netlist reproduces the values and all four pin assignments checked with `kicad-cli sch export netlist --format kicadxml` on the [native high-pass design](fixtures/kicad/high_pass.kicad_sch). Its Vult is byte-identical to the vector export. Rechecking the same paths on the open-pin control reports six missing samples at R1.2 and blocks both outputs.
 
 ```sh
 python scripts/review_raster_rc.py fixtures/raster/high_pass_scan.pdf fixtures/raster/high_pass_scan_review.json
 python scripts/review_raster_rc.py fixtures/raster/high_pass_scan.pdf fixtures/raster/high_pass_scan_review.json --vult
+python scripts/review_raster_rc.py fixtures/raster/high_pass_scan.pdf fixtures/raster/high_pass_scan_review.json --suggest-fields
 python -m unittest discover -s tests -p test_raster_review.py
 ```
 

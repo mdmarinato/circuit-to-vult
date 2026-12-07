@@ -13,6 +13,8 @@ import tempfile
 import pdfplumber
 
 from circuit2vult.vultgen.rc_network import generate_rc_network
+from circuit2vult.vultgen.sallen_key import generate_sallen_key
+from circuit2vult.sallen_key_import import FOLLOWER, analyze_sallen_key
 from rc_netlist import circuit_graph, parse_rc, read_components
 from vector_rc import read_vector_rc
 
@@ -90,6 +92,16 @@ def analyze(pdf, *, include_preview=False):
     if len(sections) != 1:
         raise ValueError("Unrecognized schematic. Include one RC cell as selectable text between .netlist and .end.")
     page, section = sections[0]
+    if any(FOLLOWER.fullmatch(line.strip().split()[0]) for line in section.splitlines() if line.strip()):
+        roles, follower = analyze_sallen_key(section)
+        passive = [{"role": role, "designator": part.designator, "terminals": list(part.terminals),
+                    "value_si": part.value_si} for role, part in roles.items()]
+        source = generate_sallen_key(**{role: part.value_si for role, part in roles.items()})
+        evidence = [f"Page {page} · {part.source_text} ({role})" for role, part in roles.items()]
+        evidence.append(f"Page {page} · {follower['designator']} configured as an ideal voltage follower.")
+        return dict(kind="sallen_key", filename="sallen_key.vult", digest=digest, source=source,
+                    evidence=evidence, control=None, topology={"passive": passive, "follower": follower})
+
     circuit = parse_rc(section)
     r, c = circuit.resistor.value_si, circuit.capacitor.value_si
     kind = circuit.kind

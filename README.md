@@ -128,3 +128,5 @@ R1 and R2 form the input chain. C1 connects their junction to the follower outpu
 ### Circuit Studio
 
 Open `/studio` on the development server to inspect a live netlist, move the output probe and listen. Try the bundled [RC cascade PDF](tests/corpus/rc/loaded_cascade.pdf) for a drawing-to-netlist example. Open [the standalone HTML](web/circuit-studio.html) directly for text netlists and the four presets. [Integration and qualification notes](docs/CIRCUIT_STUDIO.md)
+
+The PDF converter also accepts a selectable Sallen–Key netlist between `.netlist` and `.end`. Use `O1 out out sense` for the ideal follower, with terminals ordered as output, negative input and positive input. The converter recognizes the two resistor roles and two capacitor roles from connectivity and includes them in `/analyze` topology evidence. The follower symbol in a vector drawing still requires a separate extractor.

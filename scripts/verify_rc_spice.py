@@ -14,10 +14,10 @@ from jsonschema import Draft202012Validator
 import numpy as np
 
 from export_rc import ROOT, export
+from converter import analyze
 from circuit2vult.kicad_rc_import import import_kicad_rc
 from circuit2vult.spice_rc_import import import_spice_rc
 from circuit2vult.vultgen.rc_network import generate_rc_network
-from circuit2vult.vultgen.sallen_key import generate_sallen_key
 
 SAMPLE_RATE = 48_000
 IMPULSE_LENGTH = 4096
@@ -39,11 +39,14 @@ process.stdout.write(JSON.stringify(samples));
 """
 
 
-def write_text_fixture(path):
+def write_text_fixture(path, rows=None):
     stream = (
         b"BT /F1 12 Tf 14 TL 50 700 Td (.netlist) Tj T* "
         b"(C1 in out 22n) Tj T* (R1 out 0 47k) Tj T* (.end) Tj ET\n"
     )
+    if rows is not None:
+        stream = ("BT /F1 12 Tf 14 TL 50 700 Td " +
+                  " T* ".join(f"({row}) Tj" for row in rows) + " ET\n").encode("ascii")
     objects = [
         b"<< /Type /Catalog /Pages 2 0 R >>",
         b"<< /Type /Pages /Kids [3 0 R] /Count 1 >>",
@@ -171,7 +174,28 @@ def verify_sallen_key(ngspice, corpus, work):
         output = work / name
         output.mkdir()
         frequencies, reference = simulate(ngspice, reference_deck, output / "reference")
-        source = generate_sallen_key(**(values | {"shunt_capacitance": shunt}), sample_rate=SAMPLE_RATE)
+        pdf = output / "schematic.pdf"
+        # The references and node names differ from the SPICE testbench.
+        write_text_fixture(pdf, [".netlist", "R21 in join 3.3k", "R12 tap join 4.7k",
+                                 "C13 out join 47n", f"C23 0 tap {shunt * 1e9:.0f}n",
+                                 "O7 out out tap", ".end"])
+        model = analyze(pdf)
+        follower = model["topology"]["follower"]
+        if follower["terminals"] != {"out": "out", "negative": "out", "positive": "tap"}:
+            raise ValueError("Incorrect Sallen-Key follower pin mapping")
+        source = model["source"]
+        expected_parts = {
+            "r1": ("R21", {"in", "join"}),
+            "r2": ("R12", {"join", "tap"}),
+            "feedback_capacitance": ("C13", {"join", "out"}),
+            "shunt_capacitance": ("C23", {"tap", "0"}),
+        }
+        extracted = model["topology"]["passive"]
+        if {part["role"]: (part["designator"], set(part["terminals"])) for part in extracted} != expected_parts:
+            raise ValueError("Incorrect Sallen-Key passive topology")
+        expected_values = values | {"shunt_capacitance": shunt}
+        for part in extracted:
+            np.testing.assert_allclose(part["value_si"], expected_values[part["role"]], rtol=1e-12, atol=0)
         samples = compiled_impulse(source, output)
         measured = frequency_response(samples, frequencies)
         results[name] = response_errors(name, measured, reference)

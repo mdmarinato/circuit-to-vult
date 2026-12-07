@@ -70,7 +70,7 @@ Use the existing checkout. Review `git status -sb` and recent commits, follow th
 | 7. Hardware fidelity | Planned | Validate stages and compare against physical measurements. |
 | 8. Packaging and native integrations | Planned | Package the service, compare JavaScript and C++, and verify a target integration. |
 
-### External simulation benches
+### External tools and research references
 
 ngspice is the automated reference. BetterSPICE is an optional, external bench for cross-checking the same SPICE decks. Record the tool version, deck, analysis settings, frequencies, gain, phase and deviations together. The audited branch uses an ideal source, a 10 kΩ test load and C21 variants of 3300 pF and 6600 pF. Compare analog solvers at the same frequencies and use bilinear prewarping when comparing with 48 kHz Vult. BetterSPICE results are pending. The upstream project uses AGPL v3.0 with the Commons Clause. This workflow shares circuit data with an independent application. [BetterSPICE README and license](https://github.com/arwidcool/BetterSPICE/tree/e686b4e93a0a4a87e4699831ebde288489e3642a)
 
@@ -86,6 +86,20 @@ ngspice is the automated reference. BetterSPICE is an optional, external bench f
 | 8 | Include reproducible decks and optional bench results in release evidence. |
 
 JosephsonCircuits.jl is a research reference for frequency-domain nonlinear analysis and harmonic balance, especially Josephson junction circuits. It is relevant if the project later needs periodic nonlinear operating-point analysis. The current passive audio test uses Circuit2DSP, Vult and ngspice. [JosephsonCircuits.jl](https://github.com/kpobrien/JosephsonCircuits.jl) · [Technical documentation](https://josephsoncircuits.org/stable)
+
+#### Native KiCad and Circuit JSON
+
+The archived tscircuit component converter exposes footprint conversion in its public entry point. Its README directs users to the maintained KiCad-to-Circuit-JSON and reverse converters. The archive is a reference for footprint geometry. Its license file says MIT, while its package manifest declares ISC. [Archived README, source and license at 96b794d](https://github.com/tscircuit/kicad-component-converter/tree/96b794de61062527b2c4bff523701bd1c9686a37) · [Forward converter](https://github.com/tscircuit/kicad-to-circuit-json) · [Reverse converter](https://github.com/tscircuit/circuit-json-to-kicad) · [Circuit JSON schema](https://github.com/tscircuit/circuit-json)
+
+**Local evaluation.** Node 24.22.3 ran `kicad-to-circuit-json@0.0.170` in a temporary directory. It needed explicit installs of `@tscircuit/circuit-json-util@0.0.137` and `kicadts@0.0.66` to resolve missing runtime imports. Running `addFile`, `runUntilFinished` and `getOutput` on each native RC fixture returned two source components, four numbered source ports, five schematic traces and three named nets, with zero warnings. The fixture references R1 and C1 appear in schematic text. The value literals appear in `manufacturer_part_number` in these source component records. The result establishes useful geometry and metadata. Pin-to-net equivalence still requires verification. [Low-pass fixture](fixtures/kicad/rc.kicad_sch) · [High-pass fixture](fixtures/kicad/high_pass.kicad_sch)
+
+**Application to phases 4–6.** Evaluate Circuit JSON as an optional native schematic adapter and evidence format. For each fixture, compare component references, SI values, every pin-to-net assignment and open-pin behavior against the KiCad CLI netlist. Only promote an adapter that preserves these checks and the Vult output of the equivalent circuit. Native schematic evidence can also validate a PDF exported from the same source. PCB footprints can inform a later physical-design view.
+
+#### CircuitNet and scanned schematics
+
+CircuitNet combines image segmentation and a CNN for hand-drawn symbols, then generates a JSON netlist and SVG/PNG. Its README reports 90% detection and 96.5% classification across five classes, including resistor, capacitor and inductor. These are upstream component metrics. Circuit2vult validation needs separate measurements for values, pin-to-wire connections, junctions and complete graph correctness. The upstream dataset incorporates material from circuit_recognizer. Record dataset and model provenance independently of the code's MIT license. [CircuitNet README and license at 7cbc99b](https://github.com/aaanthonyyy/CircuitNet/tree/7cbc99b976ccdfa9dccc9ad001a74acaaa5b35cb) · [Original training-data source](https://github.com/mahmut-aksakalli/circuit_recognizer)
+
+**Application to phase 5.** Evaluate CircuitNet independently on annotated raster versions of the low-pass and high-pass RC fixtures and an open-pin control. Use candidate symbol boxes and classes as review evidence. Require verified values and pin-to-net topology before sending a graph to Vult. Track missed symbols, wrong classes, false joins and open leads independently. CircuitNet has been reviewed at the documentation level. Local model and graph results are pending.
 
 ### Phase 1 · Project foundation and reproducible development
 

@@ -13,6 +13,7 @@ import tempfile
 import pdfplumber
 
 from circuit_graph import NETLIST_BLOCK, component_statement, parse_netlist
+from circuit2vult.triage import summarize_page
 from parallel_rc import parallel_rc_source
 from rc_ladder import ladder_source
 from second_order import second_order_model
@@ -24,21 +25,31 @@ MONOTRON = "ce0d8d050366265ff3b909af76357342763815105aacfebd1146abd0c52020ae"
 PDF_INPUT_ERROR = "Use a supported vector drawing or one selectable .netlist block."
 
 
+class PdfImportError(ValueError):
+    def __init__(self, message, pages):
+        super().__init__(message)
+        self.pages = pages
+
+
 def convert(pdf):
     result = analyze(pdf)
     return result["filename"], result["source"]
 
 
-def _read_pdf_graph(pdf, error):
+def read_pdf_circuit(pdf, error=PDF_INPUT_ERROR):
     try:
         with pdfplumber.open(pdf) as doc:
             if len(doc.pages) > 20:
                 raise ValueError("Upload a PDF with at most 20 pages.")
             pages = [page.extract_text() or "" for page in doc.pages]
-            if len(pages) == 1 and ".netlist" not in pages[0].lower():
+            intake = [summarize_page(page, text) for page, text in zip(doc.pages, pages)]
+            if len(pages) == 1 and intake[0]["kind"] == "vector" and ".netlist" not in pages[0].lower():
                 page = doc.pages[0]
-                text, origins = trace_kicad(page) or trace_vector_rc(page)
-                return parse_netlist(text, page=1, vector_origins=origins), text
+                try:
+                    text, origins = trace_kicad(page) or trace_vector_rc(page)
+                    return parse_netlist(text, page=1, vector_origins=origins), text, intake
+                except ValueError as exc:
+                    raise PdfImportError(str(exc), intake) from exc
     except ValueError:
         raise
     except Exception as exc:
@@ -47,10 +58,16 @@ def _read_pdf_graph(pdf, error):
     joined = "\n".join(pages)
     blocks = list(NETLIST_BLOCK.finditer(joined))
     if len(blocks) != 1:
-        raise ValueError(error)
+        if not blocks and any(page["image_objects"] for page in intake):
+            error = ("Image-based schematic content needs review. Upload a supported vector PDF "
+                     "or provide a verified text netlist.")
+        raise PdfImportError(error, intake)
     block = blocks[0]
     first_line = joined.count("\n", 0, block.start(1)) + 1
-    graph = parse_netlist(block[1], first_line=first_line)
+    try:
+        graph = parse_netlist(block[1], first_line=first_line)
+    except ValueError as exc:
+        raise PdfImportError(str(exc), intake) from exc
     page_starts = []
     line = 1
     for text in pages:
@@ -62,18 +79,18 @@ def _read_pdf_graph(pdf, error):
         component["origin"] = {
             "kind": "pdf_text", "page": index + 1, "line": global_line - page_starts[index] + 1,
         }
-    return graph, block[1]
+    return graph, block[1], intake
 
 
 def pdf_circuit_graph(pdf, error=PDF_INPUT_ERROR):
-    graph, _ = _read_pdf_graph(pdf, error)
+    graph, _, _ = read_pdf_circuit(pdf, error)
     return graph
 
 
 def studio_netlist(pdf):
     if hashlib.sha256(pdf.read_bytes()).hexdigest() == MONOTRON:
         return None
-    _, text = _read_pdf_graph(pdf, PDF_INPUT_ERROR)
+    _, text, _ = read_pdf_circuit(pdf)
     return f".netlist\n{text.lower().strip()}\n.end"
 
 
@@ -95,10 +112,14 @@ def analyze(pdf):
                     evidence.append(f'{block["nome"]}: {len(matches)} candidates; e.g. {sample["designador"]} on page {sample["pagina"]}.')
             return dict(kind="reference", filename="monotron_delay.vult", digest=digest,
                         evidence=evidence, source=(Path(work) / "vultgen/monotron_delay.vult").read_text())
-    graph = pdf_circuit_graph(
+    graph, _, pages = read_pdf_circuit(
         pdf, "Unrecognized schematic. Use a supported vector drawing or include one selectable .netlist block."
     )
-    return analyze_graph(graph, digest)
+    try:
+        result = analyze_graph(graph, digest)
+    except ValueError as exc:
+        raise PdfImportError(str(exc), pages) from exc
+    return {**result, "pages": pages}
 
 
 def analyze_netlist(data):

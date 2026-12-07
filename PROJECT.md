@@ -13,7 +13,7 @@ The release 1.0 target is a reproducible, offline PDF-to-Vult workflow with docu
 | 3. Reference coverage | Bounded stages for POCs 06 and 07, and sheet links and IC ambiguity for POC 08 | Reviewed graphs with declared scope and source rights. Supported exports pass reproducible SPICE or analytic comparisons. Document unresolved regions and model assumptions. |
 | 4. Release candidate | Offline distribution, published support matrix and signed-off release checks | A clean supported machine installs from local artifacts, imports examples, inspects sources, exports and auditions Vult with external network access blocked. Publish setup, checksums, attribution and known limits. |
 
-POCs 00–03 form the regression baseline. The next milestone is page triage for raster-only, vector and mixed PDFs, followed by the scanned schematic review path in POC 04. Add capabilities once their fixtures and negative cases are defined. Record each result in this document with its scope, reproducible command, provenance and limitations. A stable support matrix, an approved project license, cleared distribution rights for bundled materials, and a passing offline release candidate are required before tagging v1.0. Native integration can use the same graph and validated Vult after this milestone.
+POCs 00–03 form the regression baseline. POC 04 now covers page triage and visual scan review. The next milestone is a reviewed graph from a scanned RC schematic, with proposed component terminals, values and wire joins checked against the original scan and the native netlist. Add capabilities once their fixtures and negative cases are defined. Record each result in this document with its scope, reproducible command, provenance and limitations. A stable support matrix, an approved project license, cleared distribution rights for bundled materials, and a passing offline release candidate are required before tagging v1.0. Native integration can use the same graph and validated Vult after this milestone.
 
 ## Verify and rebuild
 
@@ -57,7 +57,7 @@ Nine proofs cover the distinct input and modeling risks. Prefer original fixture
 | 01 | Original KiCad vector RC schematics | Verified low-pass and high-pass graphs, including monochrome exports and an open pin. [Fixtures](fixtures/kicad/) |
 | 02 | Original two-page PDF with a selectable ladder netlist | Verified graph, page and line provenance, and byte-identical Vult relative to the original netlist. [PDF](examples/loaded_rc_multipage.pdf) · [Netlist](examples/loaded_rc.cir) |
 | 03 | Original KiCad RLC and Sallen-Key vector drawings | Verified for the documented export settings. All 17 native pin assignments match across both circuits. The joined crossing and reversed feedback are rejected. [POC 03 evidence](#kicad-second-order-vector-pdfs) |
-| 04 | Printed schematic scan or rasterized PDF | Partial. Raster proposals are benchmarked locally. Require verified joins, text and pin nets, including an ambiguous scan that requires review. [Raster work](#sketchlogic-and-raster-wire-tracing) |
+| 04 | Printed schematic scan or rasterized PDF | Partial. Uploads report page types and can preview the first image-based page for review. Circuit2DSP checks selected straight spans for pixel gaps. Next, connect reviewed symbol, value and wire proposals to a verified graph. [PDF intake and scan review](#pdf-intake-and-scan-review) |
 | 05 | Original hand-drawn schematic | Planned. Verify human correction of ambiguous symbols, values and wire joins before export. |
 | 06 | Published Pultec EQP-1A schematic | Planned. Start with the passive EQ section. Document source impedance, load, switch positions and transformer assumptions before extending to other sections. [Pulse Techniques](https://pulsetechniques.com/) |
 | 07 | Published Teletronix LA-2A schematic | Planned. Verify the stage graph, then model the T4 optical element and tube stages with explicit assumptions. Compare gain reduction, attack and recovery against documented model inputs. [Universal Audio](https://www.uaudio.com/) |
@@ -77,7 +77,7 @@ These phase numbers identify the earlier development and research records below.
 | 2. Reference lab and Vult workbench | Delivered | Keep browser playback and exports reproducible. |
 | 3. Korg pin audit | Scoped delivery | Keep POC 00 as a regression and apply its audit method to other circuits. |
 | 4. Circuit2DSP and shared graph | Delivered for supported inputs | Extend provenance as input coverage grows. |
-| 5. Schematic recognition | In progress | Classify PDF pages and promote scanned and hand-drawn inputs from proposals to reviewed graphs. |
+| 5. Schematic recognition | In progress | Promote scanned and hand-drawn inputs from proposals to reviewed graphs. |
 | 6. Graph-derived Vult | Partial delivery | Extend graph-derived export beyond the verified topologies. |
 | 7. Reference stage fidelity | Software validation planned | Use reviewed stage graphs and SPICE comparisons. Physical recordings and tuning are deferred. |
 | 8. Packaging and native integrations | Planned | Package the service, compare JavaScript and C++, and verify a target integration. |
@@ -449,6 +449,19 @@ python scripts/check_studio.py
 ### Multi-segment vector paths
 
 The synthetic RC fixture routes the lead to C1 through an orthogonal detour. Encoding the same route as separate line segments or as one stroked PDF path produces identical source coordinates, graph connectivity and Vult code. The comparison covers the original, rotated and rescaled fixtures. A 0.25-point gap leaves the wire unresolved, and a PDF move operation within a painted path does not bridge separate subpaths. Diagonal paths remain outside the supported drawing conventions. The Chromium check also tests the rotated terminal overlay and confirms that the gapped upload returns an error while the last valid schematic remains visible.
+
+### PDF intake and scan review
+
+The local server classifies each parsed PDF page as vector drawing, raster image, mixed vector and image, text only, or empty. Selectable text is reported separately. Classification describes observed PDF objects. Recognition still requires a supported drawing or a selectable netlist. The browser displays warnings and the first image-based page for rejected uploads. Image-only uploads require a verified netlist for simulation and export.
+
+In Circuit2DSP, use **Check a straight span** and select two points along the same horizontal or vertical span. The check samples a band up to three pixels wide in the rendered preview, uses a luminance threshold of 190, and reports the longest run without dark pixels. The result depends on preview resolution, alignment, contrast and neighboring marks. Use the highlighted span as visual evidence when reviewing circuit connectivity. This step leaves the circuit graph unchanged.
+
+The [open-pin scan](fixtures/raster/high_pass_open_scan.pdf) is a 144 DPI raster export of the [original KiCad vector fixture](fixtures/kicad/high_pass_open_mono_no_popups.pdf), using the same rendering helper as the PDF intake test. The browser test distinguishes an intact portion of the R1.2 lead from the deliberate open segment nearer the terminal. It also exercises the page list on a synthetic mixed PDF and verifies that the Workbench withholds Vult export for a scan.
+
+```sh
+python -m unittest discover -s tests -p test_pdf_intake.py
+python scripts/check_studio.py
+```
 
 ## Dependency licenses
 

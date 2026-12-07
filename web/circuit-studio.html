@@ -69,6 +69,20 @@ i{color:var(--dim);font-style:normal}b.v{color:var(--c);font-weight:600}
 <div id="ctl"></div>
 <details id="graph-evidence" hidden><summary>Component sources</summary><ul id="graph-sources"></ul></details></section>
 <aside class="card">
+<details id="pdf-intake" hidden open>
+  <summary>PDF pages</summary>
+  <ul id="pdf-pages"></ul>
+  <figure id="pdf-review" hidden>
+    <figcaption></figcaption>
+    <div id="review-sheet" style="position:relative">
+      <img alt="Image-based PDF page for review" style="display:block;width:100%;height:auto">
+      <svg id="review-overlay" aria-hidden="true" style="position:absolute;inset:0;width:100%;height:100%;pointer-events:none"></svg>
+    </div>
+    <button id="check-ink" type="button">Check a straight span</button>
+    <output id="ink-result" role="status"></output>
+    <p>Use the pixel check to flag possible gaps for review.</p>
+  </figure>
+</details>
 <figure id="source-preview" hidden>
   <figcaption id="source-selection" aria-live="polite"></figcaption>
   <div id="source-sheet">
@@ -78,7 +92,7 @@ i{color:var(--dim);font-style:normal}b.v{color:var(--c);font-weight:600}
 </figure>
 <div class="tabs"><button id="t1" class="on">Model equations</button><button id="t2">Netlist</button></div>
 <pre id="code"></pre><textarea id="net" spellcheck="false" hidden aria-label="Netlist"></textarea>
-<p style="color:var(--dim);margin:.6rem 0 0;font-size:12px">Hover a line or a part to link them. Upload a PDF with a text netlist block (<code>.netlist … .end</code>); the hosted Studio also reads supported RC drawings through the Python converter.</p></aside>
+<p style="color:var(--dim);margin:.6rem 0 0;font-size:12px">Hover a line or a part to link them. Upload a PDF with a text netlist block (<code>.netlist … .end</code>) or a supported vector drawing.</p></aside>
 </main>
 <script>
 const $=s=>document.querySelector(s),SI={g:1e9,meg:1e6,k:1e3,m:1e-3,u:1e-6,n:1e-9,p:1e-12};
@@ -330,10 +344,95 @@ if(location.pathname==='/studio'){
 async function hostedGraph(file){
   const isPdf=/\.pdf$/i.test(file.name);
   const response=await fetch('/circuit-graph',{method:'POST',body:file,
-    headers:{'Content-Type':isPdf?'application/pdf':'text/plain','X-Circuit-Preview':'1'}});
+    headers:{'Content-Type':isPdf?'application/pdf':'text/plain','X-Circuit-Preview':'1','X-PDF-Intake':'1'}});
   if(response.ok)return response.json();
   if(response.status===409)return null;
+  if(response.headers.get('Content-Type')?.startsWith('application/json'))return response.json();
   throw Error(await response.text());
+}
+let inkStart, checkingInk=false;
+const reviewImage=$('#pdf-review img'), reviewOverlay=$('#review-overlay');
+function resetInkCheck(message=''){
+  inkStart=undefined;
+  checkingInk=false;
+  reviewImage.style.cursor='';
+  reviewOverlay.replaceChildren();
+  $('#ink-result').textContent=message;
+}
+$('#check-ink').onclick=()=>{
+  if(!reviewImage.naturalWidth)return;
+  resetInkCheck('Select both ends of a horizontal or vertical span.');
+  checkingInk=true;
+  reviewImage.style.cursor='crosshair';
+  reviewOverlay.setAttribute('viewBox','0 0 '+reviewImage.naturalWidth+' '+reviewImage.naturalHeight);
+};
+function markInk(shape,attributes){
+  const node=document.createElementNS('http://www.w3.org/2000/svg',shape);
+  for(const [name,value] of Object.entries(attributes))node.setAttribute(name,value);
+  reviewOverlay.append(node);
+}
+function longestInkGap(image,start,end,horizontal){
+  const canvas=document.createElement('canvas');
+  canvas.width=image.naturalWidth;canvas.height=image.naturalHeight;
+  const context=canvas.getContext('2d');
+  context.drawImage(image,0,0);
+  const axis=horizontal?'x':'y', across=horizontal?'y':'x';
+  const from=Math.min(start[axis],end[axis]), length=Math.abs(end[axis]-start[axis])+1;
+  const cross=Math.max(0,start[across]-1);
+  const breadth=Math.min(horizontal?canvas.height:canvas.width,start[across]+2)-cross;
+  const area=horizontal?context.getImageData(from,cross,length,breadth):context.getImageData(cross,from,breadth,length);
+  let run=0,longest=0;
+  for(let i=0;i<length;i++){
+    let ink=false;
+    for(let j=0;j<breadth;j++){
+      const offset=4*(horizontal?j*length+i:i*breadth+j);
+      const [red,green,blue]=area.data.subarray(offset,offset+3);
+      if(0.299*red+0.587*green+0.114*blue<190){ink=true;break;}
+    }
+    run=ink?0:run+1;
+    longest=Math.max(longest,run);
+  }
+  return longest;
+}
+reviewImage.onclick=event=>{
+  if(!checkingInk)return;
+  const rect=reviewImage.getBoundingClientRect(),width=reviewImage.naturalWidth,height=reviewImage.naturalHeight;
+  const point={
+    x:Math.max(0,Math.min(width-1,Math.floor((event.clientX-rect.left)*width/rect.width))),
+    y:Math.max(0,Math.min(height-1,Math.floor((event.clientY-rect.top)*height/rect.height)))
+  };
+  if(!inkStart){
+    inkStart=point;
+    markInk('circle',{cx:point.x,cy:point.y,r:3,fill:'#0074d9'});
+    $('#ink-result').textContent='Select the other end of the span.';
+    return;
+  }
+  const dx=Math.abs(point.x-inkStart.x),dy=Math.abs(point.y-inkStart.y);
+  if(Math.min(dx,dy)>3||Math.max(dx,dy)<4){
+    resetInkCheck('Choose a longer horizontal or vertical span and retry.');
+    return;
+  }
+  const horizontal=dx>=dy,start=inkStart;
+  if(horizontal)point.y=start.y;else point.x=start.x;
+  const gap=longestInkGap(reviewImage,start,point,horizontal);
+  resetInkCheck(gap?'Longest gap · '+gap+' preview pixels.':'Continuous dark pixels along this span.');
+  markInk('line',{x1:start.x,y1:start.y,x2:point.x,y2:point.y,
+    stroke:gap?'#b95211':'#0074d9','stroke-width':2,'stroke-dasharray':'4 3'});
+};
+function showPdfIntake(pages=[],review){
+  $('#pdf-intake').hidden=!pages.length;
+  $('#pdf-pages').replaceChildren(...pages.map(page=>{
+    const item=document.createElement('li');
+    item.textContent='Page '+page.page+' · '+page.label
+      +(page.selectable_text?' · selectable text':'');
+    return item;
+  }));
+  resetInkCheck();
+  $('#pdf-review').hidden=!review;
+  if(review){
+    $('#pdf-review figcaption').textContent='Page '+review.page+' · Review source image';
+    reviewImage.src='data:image/png;base64,'+review.png;
+  }else reviewImage.removeAttribute('src');
 }
 async function pdfNetlist(file){
   const text=await pdfText(file);
@@ -345,6 +444,7 @@ let uploadVersion=0;
 async function openFile(file){
   if(!file)return;
   const version=++uploadVersion;
+  showPdfIntake();
   $('#msg').textContent='Reading '+file.name+'…';
   try{
     const hosted=location.pathname==='/studio';
@@ -352,6 +452,8 @@ async function openFile(file){
       :{netlist:/\.pdf$/i.test(file.name)?await pdfNetlist(file):await file.text()};
     if(version!==uploadVersion)return;
     if(model===null){await openAudit();return;}
+    showPdfIntake(model.pages,model.review);
+    if(model.message)throw Error(model.message);
     load(model.netlist,model.graph,model.preview);
   }catch(error){
     if(version===uploadVersion)$('#msg').textContent=error.message;

@@ -28,6 +28,7 @@ def triage_pdf(pdf_path: Path) -> Dict[str, Any]:
         "tamanho_paginas": [],
         "textos_por_pagina": [],
         "elementos_por_pagina": [],
+        "pages": [],
         "avisos": [],
         "erros": []
     }
@@ -60,6 +61,7 @@ def triage_pdf(pdf_path: Path) -> Dict[str, Any]:
                 images = getattr(page, 'images', [])
 
                 num_vetorial = len(lines) + len(curves) + len(rects)
+                report["pages"].append(page_summary(i + 1, num_vetorial, len(images), text))
                 report["vetorial"] = report["vetorial"] or (num_vetorial > 0)
 
                 report["elementos_por_pagina"].append({
@@ -88,6 +90,28 @@ def triage_pdf(pdf_path: Path) -> Dict[str, Any]:
         report["erros"].append("PDF parece ser apenas imagem escaneada (sem vetores nem texto). Fora do escopo.")
 
     return report
+
+
+def page_summary(number, vectors, images, text):
+    """Report PDF content types independently of schematic recognition."""
+    has_text = bool(text and text.strip())
+    if images and vectors:
+        kind, label = "mixed", "Mixed vector and image"
+    elif images:
+        kind, label = "raster", "Raster image"
+    elif vectors:
+        kind, label = "vector", "Vector drawing"
+    elif has_text:
+        kind, label = "text", "Text only"
+    else:
+        kind, label = "empty", "Empty"
+    return {"page": number, "kind": kind, "label": label, "selectable_text": has_text,
+            "vector_objects": vectors, "image_objects": images}
+
+
+def summarize_page(page, text):
+    vectors = len(page.lines) + len(page.curves) + len(page.rects)
+    return page_summary(page.page_number, vectors, len(page.images), text)
 
 
 def main():

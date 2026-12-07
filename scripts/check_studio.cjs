@@ -2,7 +2,7 @@ const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const { chromium } = require("playwright");
 
-const { url, spice, rotated_pdf, open_path_pdf } = JSON.parse(fs.readFileSync(0, "utf8"));
+const { url, spice, rotated_pdf, open_path_pdf, scan_pdf, mixed_pdf } = JSON.parse(fs.readFileSync(0, "utf8"));
 const rate = 48000;
 const fixture = fs.readFileSync("examples/vector_rc.pdf");
 
@@ -157,6 +157,34 @@ async function main() {
     await page.locator("#file").setInputFiles(multipagePdf);
     await page.locator("#graph-sources").getByText("PDF page 1 · line 3").waitFor({ state: "attached" });
     await page.locator("#graph-sources").getByText("PDF page 2 · line 3").waitFor({ state: "attached" });
+    assert.deepEqual(await page.locator("#pdf-pages li").allTextContents(),
+      ["Page 1 · Text only · selectable text", "Page 2 · Text only · selectable text"]);
+
+    await page.locator("#file").setInputFiles({
+      name: "mixed.pdf", mimeType: "application/pdf", buffer: Buffer.from(mixed_pdf, "base64"),
+    });
+    await page.locator("#msg").getByText(/Image-based schematic content needs review/).waitFor();
+    assert.deepEqual(await page.locator("#pdf-pages li").allTextContents(),
+      ["Page 1 · Mixed vector and image · selectable text", "Page 2 · Raster image"]);
+    await page.waitForFunction(() => document.querySelector("#pdf-review img").naturalWidth > 0);
+    assert.match(await page.locator("#pdf-review figcaption").textContent(), /^Page 1/);
+
+    await page.locator("#file").setInputFiles("fixtures/raster/high_pass_open_scan.pdf");
+    await page.locator("#pdf-pages").getByText("Page 1 · Raster image", { exact: true }).waitFor();
+    await page.waitForFunction(() => document.querySelector("#pdf-review img").naturalWidth > 0);
+    const reviewImage = page.locator("#pdf-review img");
+    const reviewBox = await reviewImage.boundingBox();
+    for (const [start, end, expected] of [
+      [282, 291, "Continuous dark pixels along this span."],
+      [275, 284, /Longest gap · [1-9][0-9]* preview pixels/],
+    ]) {
+      await page.getByRole("button", { name: "Check a straight span" }).click();
+      for (const y of [start, end]) {
+        await reviewImage.click({ position: { x: 410.4 / 842 * reviewBox.width, y: y / 595.5 * reviewBox.height } });
+      }
+      await page.locator("#ink-result").getByText(expected).waitFor();
+      assert.equal(await page.locator("#review-overlay line").count(), 1);
+    }
 
     const dc = [];
     for (const load of ["22k", "44k"]) {
@@ -271,6 +299,14 @@ async function main() {
       await page.getByRole("link", { name: "Export Vult" }).click();
       assert.equal((await ended).suggestedFilename(), filename);
     }
+    await page.locator("input[type=file]").setInputFiles({
+      name: "scan.pdf", mimeType: "application/pdf", buffer: Buffer.from(scan_pdf, "base64"),
+    });
+    await page.getByRole("button", { name: "Generate model" }).click();
+    await page.locator("#status").getByText(/Image-based schematic content needs review/).waitFor();
+    await page.locator("#pdf-pages").getByText("Page 1 · Raster image", { exact: true }).waitFor();
+    await page.waitForFunction(() => document.querySelector("#pdf-review img").naturalWidth > 0);
+    assert.ok(await page.getByRole("link", { name: "Export Vult" }).isHidden());
     assert.deepEqual(errors, []);
   } finally {
     await browser.close();

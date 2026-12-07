@@ -17,6 +17,7 @@ sys.path.insert(0, str(ROOT / "tests"))
 from app import ConverterHandler
 from converter import analyze_graph, analyze_netlist
 from monotron_audit import audit_monotron
+from test_pdf_intake import mixed_pdf, scan_pdf
 from test_vector_topology import vector_fixture
 from spice_decks import ac_deck, korg_variants
 
@@ -85,6 +86,8 @@ if __name__ == "__main__":
                     vector_fixture(rotation=270, routed_wire="bent")
                 ).decode("ascii"),
                 "open_path_pdf": base64.b64encode(vector_fixture(routed_wire="gap")).decode("ascii"),
+                "scan_pdf": base64.b64encode(scan_pdf()).decode("ascii"),
+                "mixed_pdf": base64.b64encode(mixed_pdf()).decode("ascii"),
             }
             subprocess.run(["node", ROOT / "scripts/check_studio.cjs"], cwd=ROOT,
                            input=json.dumps(request), text=True, check=True)

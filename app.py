@@ -5,9 +5,10 @@ import hashlib
 import json
 import subprocess
 import tempfile
+from pypdfium2 import PdfiumError
 
 from circuit_graph import parse_netlist, to_netlist
-from converter import MONOTRON, ROOT, analyze, analyze_netlist, pdf_circuit_graph, pdf_preview, studio_netlist
+from converter import MONOTRON, ROOT, PdfImportError, analyze, analyze_netlist, pdf_preview, read_pdf_circuit, studio_netlist
 from monotron_audit import audit_monotron
 
 
@@ -17,6 +18,7 @@ class ConverterHandler(BaseHTTPRequestHandler):
         "/examples/loaded_rc_multipage.pdf": ROOT / "examples/loaded_rc_multipage.pdf",
         "/examples/series_rlc.pdf": ROOT / "fixtures/kicad/series_rlc.pdf",
         "/examples/sallen_key.pdf": ROOT / "fixtures/kicad/sallen_key.pdf",
+        "/examples/high_pass_open_scan.pdf": ROOT / "fixtures/raster/high_pass_open_scan.pdf",
     }
 
     def do_GET(self):
@@ -55,14 +57,33 @@ class ConverterHandler(BaseHTTPRequestHandler):
         self.end_headers()
         self.wfile.write(body)
 
-    def reply_graph(self, graph, pdf=None):
-        payload = {"graph": graph, "netlist": to_netlist(graph)}
+    def reply_json(self, status, payload):
+        self.reply(status, "application/json", json.dumps(payload).encode())
+
+    def page_preview(self, pdf, page):
+        bounds, png = pdf_preview(pdf, page)
+        return {"bounds": bounds, "page": page, "png": base64.b64encode(png).decode("ascii")}
+
+    def reply_graph(self, graph, pdf=None, pages=None):
+        payload = {"graph": graph, "netlist": to_netlist(graph), "pages": pages or []}
         origin = graph["components"][0]["origin"]
         if pdf is not None and origin["kind"] == "pdf_vector":
-            bounds, png = pdf_preview(pdf, origin["page"])
-            payload["preview"] = {"bounds": bounds, "page": origin["page"],
-                                  "png": base64.b64encode(png).decode("ascii")}
-        self.reply(200, "application/json", json.dumps(payload).encode())
+            payload["preview"] = self.page_preview(pdf, origin["page"])
+        self.reply_json(200, payload)
+
+    def reply_pdf_error(self, pdf, error):
+        if self.headers.get("X-PDF-Intake") != "1":
+            self.reply(422, "text/plain; charset=utf-8", str(error).encode())
+            return
+        payload = {"message": str(error), "pages": error.pages}
+        review_page = next((page["page"] for page in error.pages if page["image_objects"]), None)
+        if review_page is not None:
+            # A renderer error must not hide the classification or import error.
+            try:
+                payload["review"] = self.page_preview(pdf, review_page)
+            except (PdfiumError, ValueError):
+                pass
+        self.reply_json(422, payload)
 
     def do_POST(self):
         if self.path not in ("/convert", "/analyze", "/netlist", "/circuit-graph"):
@@ -86,7 +107,12 @@ class ConverterHandler(BaseHTTPRequestHandler):
                         self.reply(409, "text/plain", b"Open the Monotron branch audit.")
                     else:
                         preview = pdf if self.headers.get("X-Circuit-Preview") == "1" else None
-                        self.reply_graph(pdf_circuit_graph(pdf), preview)
+                        try:
+                            graph, _, pages = read_pdf_circuit(pdf)
+                        except PdfImportError as exc:
+                            self.reply_pdf_error(pdf, exc)
+                            return
+                        self.reply_graph(graph, preview, pages)
                     return
                 if self.path == "/netlist":
                     netlist = studio_netlist(pdf)
@@ -95,7 +121,11 @@ class ConverterHandler(BaseHTTPRequestHandler):
                         return
                     self.reply(200, "text/plain; charset=utf-8", netlist.encode())
                     return
-                result = analyze_netlist(data) if text_input else analyze(pdf)
+                try:
+                    result = analyze_netlist(data) if text_input else analyze(pdf)
+                except PdfImportError as exc:
+                    self.reply_pdf_error(pdf, exc)
+                    return
                 if self.path == "/analyze":
                     if result["kind"] != "reference":
                         compiler = ROOT / "node_modules/.bin/vultc"
@@ -108,7 +138,7 @@ class ConverterHandler(BaseHTTPRequestHandler):
                         if "this.Circuit_filter_sample = function(" not in kernel:
                             raise ValueError("The browser compiler could not build this model.")
                         result["kernel"] = kernel
-                    self.reply(200, "application/json", json.dumps(result).encode())
+                    self.reply_json(200, result)
                     return
                 name, code = result["filename"], result["source"]
             self.reply(200, "text/plain; charset=utf-8", code.encode(), name)

@@ -61,6 +61,60 @@ def filled_junction(curve):
     return curve["fill"] and operators in (["m", "c", "c", "c", "c", "h"], ["m", "c", "c", "c", "c"])
 
 
+def ground_symbols(lines, scale):
+    """Find the three-bar ground symbol and return its bars and physical leads."""
+    shapes = []
+    for axis in (0, 1):
+        across = 1 - axis
+        parallel = [(i, a[across], (a[axis] + b[axis]) / 2, b[axis] - a[axis])
+                    for i, (a, b) in enumerate(lines) if a[across] == b[across]]
+        for triple in combinations(parallel, 3):
+            first, second, third = sorted(triple, key=lambda bar: bar[3], reverse=True)
+            i, level, center, length = first
+            step = second[1] - level
+            if (not 6 * scale <= length <= 24 * scale
+                    or not scale <= abs(step) <= 6 * scale
+                    or abs(third[1] - second[1] - step) > 0.4 * scale
+                    or any(abs(bar[2] - center) > 0.25 * scale for bar in (second, third))
+                    or not 0.45 * length <= second[3] <= 0.85 * length
+                    or not 0.25 * length <= third[3] <= 0.75 * second[3]):
+                continue
+            anchor = (center, level) if axis == 0 else (level, center)
+            shapes.append(({i, second[0], third[0]}, anchor, across, step))
+
+    bars = set()
+    for indices, _, _, _ in shapes:
+        if bars & indices:
+            raise ValueError("Vector RC drawing: ambiguous ground symbol bars.")
+        bars.update(indices)
+
+    leads = []
+    for indices, anchor, across, step in shapes:
+        contacts = 0
+        for i, wire in enumerate(lines):
+            if i in bars:
+                continue
+            if not any(segments_meet(wire, lines[j]) for j in indices):
+                continue
+            a, b = wire
+            if anchor in wire:
+                other = b if a == anchor else a
+                if a[1 - across] == b[1 - across] and (other[across] - anchor[across]) * step < 0:
+                    contacts += 1
+                    continue
+            raise ValueError("Vector RC drawing: unexpected wire contact at ground symbol.")
+        if not contacts:
+            raise ValueError("Vector RC drawing: ground symbol has no connected lead.")
+        if contacts > 1:
+            raise ValueError("Vector RC drawing: ambiguous ground symbol lead.")
+        leads.append(anchor)
+    return bars, leads
+
+
+def segments_meet(first, second):
+    return all(a <= d and c <= b for a, b, c, d in zip(first[0], first[1], second[0], second[1]))
+
+
 def trace_vector_rc(page):
     def reject(reason):
         raise ValueError(f"Vector RC drawing: {reason}.")
@@ -103,6 +157,8 @@ def trace_vector_rc(page):
             reject("unsupported filled junction shape")
         dots.append(((junction["x0"] + junction["x1"]) / 2,
                      (junction["top"] + junction["bottom"]) / 2))
+    bars, ground_leads = ground_symbols(lines, scale)
+    lines = [line for i, line in enumerate(lines) if i not in bars]
     pins = ([(x,y+h/2),(x+w,y+h/2)] if w>h else [(x+w/2,y),(x+w/2,y+h)])
     center = lambda pair: tuple((a+b)/2 for a,b in zip(*pair))
     ends = {p for line in lines for p in line}
@@ -150,14 +206,9 @@ def trace_vector_rc(page):
         return seen
 
     nets = {}
-    for node, pattern in [("in", "IN"), ("out", "OUT"), ("0", "GND|0")]:
-        labels = [word for word in words if re.fullmatch(pattern, word["text"], re.I)]
-        if len(labels) != 1:
-            reject("label the three nets IN, OUT and GND")
-        points = sorted((dist(word_center(labels[0]), p), p) for p in vertices)
-        if points[0][0] > 30 * scale or (len(points) > 1 and points[1][0] - points[0][0] < 2 * scale):
-            reject("ambiguous net label")
-        seeds = endpoint_segments(points[0][1])
+
+    def label_net(point, node):
+        seeds = endpoint_segments(point)
         segments = connected(seeds[0])
         if not set(seeds) <= segments:
             reject("net label touches an unmarked crossing")
@@ -165,6 +216,22 @@ def trace_vector_rc(page):
             if segment in nets and nets[segment] != node:
                 reject("conflicting net labels")
             nets[segment] = node
+
+    for point in ground_leads:
+        if not endpoint_segments(point):
+            reject("ground symbol does not terminate on a wire")
+        label_net(point, "0")
+
+    for node, pattern in [("in", "IN"), ("out", "OUT"), ("0", "GND|0")]:
+        labels = [word for word in words if re.fullmatch(pattern, word["text"], re.I)]
+        if not labels and node == "0" and ground_leads:
+            continue
+        if len(labels) != 1:
+            reject("supply IN and OUT labels and a GND label or connected ground symbol")
+        points = sorted((dist(word_center(labels[0]), p), p) for p in vertices)
+        if points[0][0] > 30 * scale or (len(points) > 1 and points[1][0] - points[0][0] < 2 * scale):
+            reject("ambiguous net label")
+        label_net(points[0][1], node)
 
     if len(nets) != len(wires):
         reject("unresolved wire or terminal")

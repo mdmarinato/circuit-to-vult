@@ -27,4 +27,6 @@ The [example audit](docs/example-evidence.md) records the actual test results. T
 
 ## Next experiment
 
-Add explicit ground symbols to the RC fixture set and trace them as ground without requiring selectable GND text. Include a nearby unconnected symbol and require that it does not hide a floating wire. Then carry the source graph into a highlighted PDF view and extend verified Vult generation to loaded multi-element networks. See the [roadmap](docs/roadmap.md) for acceptance criteria and later work.
+The reader now accepts the three-bar ground symbol when the wire terminates at the center of its longest bar. The rotated and resized fixtures preserve the RC graph and Vult source. A 0.25-point gap remains open, and an output wired to a ground symbol is rejected as a conflict. Run `python -m unittest discover -s tests -p test_vector_topology.py -v` to repeat the checks.
+
+Next, display the source PDF beside the graph and highlight a component's terminals when selected. Verify that the overlay aligns after page rotation. Then extend verified Vult generation to loaded multi-element networks. See the [roadmap](docs/roadmap.md) for acceptance criteria and later work.

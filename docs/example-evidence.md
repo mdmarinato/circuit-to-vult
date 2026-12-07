@@ -81,3 +81,8 @@ The Chromium check doubles L1 from 100 mH to 200 mH in the [series RLC](../examp
 | Unity-gain Sallen-Key | 8.444 × 10⁻¹² | 3.940 × 10⁻⁸ dB | 1.560 × 10⁻⁷° |
 
 The browser check also downloads both Vult files through the Workbench. These results cover the stated topologies and component variants.
+
+
+## Multi-segment vector paths
+
+The synthetic RC fixture routes the lead to C1 through an orthogonal detour. Encoding the same route as separate line segments or as one stroked PDF path produces identical source coordinates, graph connectivity and Vult code. The comparison covers the original, rotated and rescaled fixtures. A 0.25-point gap leaves the wire unresolved, and a PDF move operation within a painted path does not bridge separate subpaths. Diagonal paths remain outside the supported drawing conventions. The Chromium check also tests the rotated terminal overlay and confirms that the gapped upload returns an error while the last valid schematic remains visible.

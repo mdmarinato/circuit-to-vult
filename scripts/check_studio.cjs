@@ -2,7 +2,7 @@ const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const { chromium } = require("playwright");
 
-const { url, spice, rotated_pdf } = JSON.parse(fs.readFileSync(0, "utf8"));
+const { url, spice, rotated_pdf, open_path_pdf } = JSON.parse(fs.readFileSync(0, "utf8"));
 const rate = 48000;
 const fixture = fs.readFileSync("examples/vector_rc.pdf");
 
@@ -124,6 +124,14 @@ async function main() {
     });
     assert.deepEqual(overlay, [true, true]);
     console.log("Rotated PDF overlay matches both capacitor terminals on the rendered page");
+
+    const rejectedPath = page.waitForResponse(res => res.url() === url + "/circuit-graph");
+    await page.locator("#file").setInputFiles({
+      name: "open-path.pdf", mimeType: "application/pdf", buffer: Buffer.from(open_path_pdf, "base64"),
+    });
+    assert.equal((await rejectedPath).status(), 422);
+    await page.waitForFunction(() => document.querySelector("#msg").textContent.includes("unresolved wire"));
+    assert.match(await page.locator("#source-selection").textContent(), /C1 terminals/);
 
     const ladder = fs.readFileSync("examples/loaded_rc.cir", "utf8");
     const dc = [];

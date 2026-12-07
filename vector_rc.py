@@ -115,17 +115,40 @@ def segments_meet(first, second):
     return all(a <= d and c <= b for a, b, c, d in zip(first[0], first[1], second[0], second[1]))
 
 
+def orthogonal_segment(start, end):
+    a, b = sorted(tuple(round(value, 2) for value in point) for point in (start, end))
+    if a == b or (a[0] != b[0] and a[1] != b[1]):
+        raise ValueError("Vector RC drawing: unsupported diagonal or zero-length wire.")
+    return a, b
+
+
+def path_segments(path):
+    """Split a stroked path into wire segments without crossing move operations."""
+    segments = []
+    previous = None
+    for operator, point in path:
+        if operator == "l" and previous is not None:
+            segments.append(orthogonal_segment(previous, point))
+        previous = point
+    return segments
+
+
 def trace_vector_rc(page):
     def reject(reason):
         raise ValueError(f"Vector RC drawing: {reason}.")
 
     rectangles = list(page.rects)
     junctions = []
+    lines = []
     for curve in page.curves:
         if filled_junction(curve):
             junctions.append(curve)
             continue
         path = curve["path"]
+        if (curve["stroke"] and not curve["fill"] and path[0][0] == "m"
+                and all(op[0] in ("m", "l") for op in path)):
+            lines.extend(path_segments(path))
+            continue
         points = [op[1] for op in path if op[0] in ("m", "l")]
         corners = {(x, y) for x in (curve["x0"], curve["x1"])
                    for y in (curve["top"], curve["bottom"])}
@@ -134,15 +157,10 @@ def trace_vector_rc(page):
                 or any(a[0] != b[0] and a[1] != b[1] for a,b in zip(points, points[1:]+points[:1]))):
             reject("unsupported vector path")
         rectangles.append(curve)
-    if len(rectangles) != 1 or not 4 <= len(page.lines) <= 80 or page.images:
+    lines.extend(orthogonal_segment((line["x0"], line["top"]), (line["x1"], line["bottom"]))
+                 for line in page.lines)
+    if len(rectangles) != 1 or not 4 <= len(lines) <= 80 or page.images:
         reject("expected one rectangular resistor, two capacitor plates and straight wires")
-    lines = []
-    for line in page.lines:
-        a = (round(line["x0"], 2), round(line["top"], 2))
-        b = (round(line["x1"], 2), round(line["bottom"], 2))
-        if a == b or (a[0] != b[0] and a[1] != b[1]):
-            reject("unsupported diagonal or zero-length wire")
-        lines.append((a, b))
     rect = rectangles[0]
     x, y, w, h = rect["x0"], rect["top"], rect["width"], rect["height"]
     if min(w,h) <= 0 or max(w,h) < 1.5 * min(w,h):

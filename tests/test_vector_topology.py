@@ -8,7 +8,8 @@ from converter import analyze
 
 
 def vector_fixture(rotation=0, scale=1, crossing=False, split=False, dot=False, tee=False,
-                   ground_symbol=False, ground_gap=0, ground_label=False, ground_on_output=False):
+                   ground_symbol=False, ground_gap=0, ground_label=False, ground_on_output=False,
+                   routed_wire=None):
     wires = [
         "45 139 m 85 139 l", "125 139 m 190 139 l", "190 139 m 237 139 l",
         "190 139 m 190 98 l", "180 98 m 200 98 l", "180 91 m 200 91 l",
@@ -35,6 +36,20 @@ def vector_fixture(rotation=0, scale=1, crossing=False, split=False, dot=False, 
             wires[6] = f"190 91 m 190 {y + ground_gap} l"
         wires.extend(f"{x - half} {y - offset} m {x + half} {y - offset} l"
                      for half, offset in ((9, 0), (6, 4), (3, 8)))
+    if routed_wire:
+        # The output branch takes a two-corner detour before reaching the capacitor.
+        route = ["190 139 m 190 126 l", "190 126 m 172 126 l",
+                 "172 126 m 172 112 l", "172 112 m 190 112 l", "190 112 m 190 98 l"]
+        if routed_wire == "bent":
+            route = ["190 139 m 190 126 l 172 126 l 172 112 l 190 112 l 190 98 l"]
+        elif routed_wire == "gap":
+            route = ["190 139 m 190 126 l 172 126 l",
+                     "172 125.75 m 172 112 l 190 112 l 190 98 l"]
+        elif routed_wire == "subpaths":
+            route = ["190 139 m 190 126 l 172 126 l 172 112 m 190 112 l 190 98 l"]
+        elif routed_wire == "diagonal":
+            route = ["190 139 m 172 126 l 172 112 l 190 112 l 190 98 l"]
+        wires[3:4] = route
     commands = [f"{scale} 0 0 {scale} 0 0 cm", "85 133 40 12 re S"]
     commands.extend(f"{wire} S" for wire in wires)
     if dot:
@@ -123,3 +138,24 @@ class VectorTopologyTests(TestCase):
     def test_ground_symbol_on_output_is_a_conflict(self):
         with self.assertRaisesRegex(ValueError, "conflicting net labels"):
             self.analyze_fixture(ground_symbol=True, ground_on_output=True)
+
+
+    def test_bent_wire_matches_equivalent_separate_line_segments(self):
+        for rotation, scale in ((0, 1), (90, 0.45), (270, 2.5)):
+            with self.subTest(rotation=rotation, scale=scale):
+                separate = self.analyze_fixture(rotation=rotation, scale=scale, routed_wire="segments")
+                bent = self.analyze_fixture(rotation=rotation, scale=scale, routed_wire="bent")
+                self.assert_same_circuit(bent)
+                self.assertEqual(bent["graph"], separate["graph"])
+
+    def test_near_miss_between_wire_paths_stays_open(self):
+        with self.assertRaisesRegex(ValueError, "unresolved wire or terminal"):
+            self.analyze_fixture(routed_wire="gap")
+
+    def test_move_inside_one_painted_path_does_not_create_a_wire(self):
+        with self.assertRaisesRegex(ValueError, "unresolved wire or terminal"):
+            self.analyze_fixture(routed_wire="subpaths")
+
+    def test_diagonal_inside_wire_path_is_rejected(self):
+        with self.assertRaisesRegex(ValueError, "diagonal or zero-length wire"):
+            self.analyze_fixture(routed_wire="diagonal")

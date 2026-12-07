@@ -84,7 +84,10 @@ if __name__ == "__main__":
                     "sallen_key": sallen_key,
                     "sallen_key_changed": sallen_key.replace("20n", "40n"),
                 }),
-                "rotated_pdf": base64.b64encode(vector_fixture(rotation=270)).decode("ascii"),
+                "rotated_pdf": base64.b64encode(
+                    vector_fixture(rotation=270, routed_wire="bent")
+                ).decode("ascii"),
+                "open_path_pdf": base64.b64encode(vector_fixture(routed_wire="gap")).decode("ascii"),
             }
             subprocess.run(["node", ROOT / "scripts/check_studio.cjs"], cwd=ROOT,
                            input=json.dumps(request), text=True, check=True)

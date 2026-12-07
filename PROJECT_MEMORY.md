@@ -33,6 +33,8 @@ The [loaded RC netlist](examples/loaded_rc.cir) exports to Vult through the Work
 
 The [series RLC](examples/series_rlc.cir) and [unity-gain Sallen-Key](examples/sallen_key.cir) netlists also export to Vult. The browser suite compares each fixture and a changed component value with ngspice at five prewarped frequencies. The Sallen-Key reference uses a 10⁹-gain dependent source to approximate the ideal op-amp. Export supports these fixed topologies.
 
+The vector reader now traces open, stroked orthogonal paths with several vertices. The original and rotated/rescaled versions produce the same graph and Vult source as separate line segments. The tests reject a 0.25-point gap and a pen-up move across a discontinuity, and Chromium verifies the rotated path overlay and the upload error for the gapped drawing.
+
 ## Next experiment
 
-Extend vector drawing coverage. Add an annotated RC fixture whose wires use orthogonal paths with several vertices, plus a near-miss that must remain disconnected. Compare the extracted graph and generated Vult against equivalent segmented-line fixtures, and retain the PDF overlay check. See the [roadmap](docs/roadmap.md) for the subsequent Korg and native-host milestones.
+Broaden the fixture set with a second ground symbol style or another capacitor orientation, and verify that the existing ground and crossing rules continue to reject unintended joins. Keep the general Korg extraction separate from the validated R71/C21/R73 audit until each new stage has independent electrical evidence. See the [roadmap](docs/roadmap.md) for the subsequent Korg and native-host milestones.

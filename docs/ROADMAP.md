@@ -28,7 +28,7 @@ The passive coverage milestone passed an end-to-end browser check on the loaded 
 
 ## Interim proof of concept
 
-Circuit Studio now accepts supported vector RC PDFs through the Python backend and visualizes the resulting netlist in a live JavaScript solver. The external vc-LFO schematic and KiCad BOM provide a later held-out extraction target. [Studio evidence and gaps](CIRCUIT_STUDIO.md)
+Circuit Studio now accepts supported vector RC PDFs through the Python backend and visualizes the resulting netlist in a live JavaScript solver. The external vc-LFO schematic and KiCad BOM provide a held-out extraction target with an 80-designator baseline. The legacy detector recovered zero designators. A separate OCR experiment found 58 matching tokens and still needs geometry and value qualification. [Studio evidence and gaps](CIRCUIT_STUDIO.md)
 
 The Sallen–Key electrical prototype is available through the CLI with four explicit values. The unity-gain ideal follower cases with C2 at 22 nF and 44 nF passed the 48 kHz AC and step gates against an independent SPICE deck. Peak step error was 2.78 mV. The PDF path still needs ordered follower pins, topology recognition and schematic-to-code traceability. [CLI](../scripts/build_rc_network.py) · [SPICE fixture](../tests/corpus/rc/sallen_key.cir)
 

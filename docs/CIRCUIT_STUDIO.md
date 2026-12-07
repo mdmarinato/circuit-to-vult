@@ -18,3 +18,14 @@ The [vc-LFO folder](https://github.com/tkilla64/eurorack/tree/main/vc-lfo) provi
 The one-page PDF was printed by Microsoft Print to PDF. No selectable schematic text was recovered by pdftotext. The current Studio endpoint returned HTTP 422 for an unsupported vector path. The evaluated PDF SHA-256 is `43bddd086dd4afeefbdfbf0746540b61517cc970bbc865a6624411d9cd0066b8`. The BOM can check reference designators, values and part types independently. Its rows do not contain pin-to-net assignments. Pin topology needs an original KiCad schematic/netlist or an independently reviewed manual annotation.
 
 The complete LFO uses TL074 op-amps, switching diodes, BJTs and a MOSFET. Use it as a held-out extraction and parts-accounting case. With independently verified nodes, choose a bounded stage and compare it to SPICE first. Full conversion requires nonlinear oscillator behavior, range switching and reset qualification, including the published 0.009–20 Hz operating range. The held-out RC cascade and Sallen–Key remain the initial proof-of-concept gates.
+
+### vc-LFO inventory baseline
+
+The normalized BOM fixture expands the 80 designators from the KiCad HTML introduced in upstream revision `4bc1c4b7492940b31f7f33bfdabf2f0e5fa35423`. It includes the source hashes and upstream MIT notice. Value comparison ignores case and whitespace. Unit equivalence, symbol geometry and pin connectivity require separate checks.
+
+```sh
+python circuit2vult/circuit2vult.py /path/to/vc-LFO-schematic.pdf --out build/vc-lfo --end components
+python scripts/compare_component_inventory.py tests/corpus/vc_lfo/bom.json build/vc-lfo/components.json
+```
+
+The legacy run found 11,501 lines, 111 curves, one rectangle and zero selectable words. It detected 0 of 80 BOM designators, giving 0% recall and undefined precision. A separate grayscale render at 300 dpi with Tesseract sparse text mode (`--psm 11`) yielded 58 distinct exact BOM designator tokens of 80 (72.5%). That is raw token coverage. No nearby values, symbol ownership or pins were verified in the OCR experiment. Use geometric review before treating OCR tokens as component assignments.

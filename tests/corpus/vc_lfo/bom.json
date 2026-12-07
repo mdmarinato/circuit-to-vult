@@ -1,0 +1,328 @@
+{
+  "schema_version": 1,
+  "upstream_revision": "4bc1c4b7492940b31f7f33bfdabf2f0e5fa35423",
+  "bom_sha256": "bc94ff2073d285b7c2d7fbe5f32c275604a5eae541969393ba6071667869fae7",
+  "pdf_sha256": "43bddd086dd4afeefbdfbf0746540b61517cc970bbc865a6624411d9cd0066b8",
+  "components": {
+    "C1": {
+      "value": "10nF",
+      "library_part": "Device:C"
+    },
+    "C2": {
+      "value": "10uF/25V",
+      "library_part": "Device:CP"
+    },
+    "C3": {
+      "value": "10uF/25V",
+      "library_part": "Device:CP"
+    },
+    "C4": {
+      "value": "100nF",
+      "library_part": "Device:C"
+    },
+    "C5": {
+      "value": "1 uF",
+      "library_part": "Device:C"
+    },
+    "C6": {
+      "value": "100nF",
+      "library_part": "Device:C"
+    },
+    "C7": {
+      "value": "100nF",
+      "library_part": "Device:C"
+    },
+    "C8": {
+      "value": "100nF",
+      "library_part": "Device:C"
+    },
+    "C9": {
+      "value": "100nF",
+      "library_part": "Device:C"
+    },
+    "C10": {
+      "value": "100pF",
+      "library_part": "Device:C"
+    },
+    "D1": {
+      "value": "GREEN LED",
+      "library_part": "Device:LED"
+    },
+    "D2": {
+      "value": "YELLOW LED",
+      "library_part": "Device:LED"
+    },
+    "D3": {
+      "value": "1N4148",
+      "library_part": "Diode:1N4148"
+    },
+    "D4": {
+      "value": "1N4148",
+      "library_part": "Diode:1N4148"
+    },
+    "D5": {
+      "value": "1N4148",
+      "library_part": "Diode:1N4148"
+    },
+    "D6": {
+      "value": "1N4148",
+      "library_part": "Diode:1N4148"
+    },
+    "D7": {
+      "value": "1N4148",
+      "library_part": "Diode:1N4148"
+    },
+    "D8": {
+      "value": "1N4148",
+      "library_part": "Diode:1N4148"
+    },
+    "D9": {
+      "value": "1N4148",
+      "library_part": "Diode:1N4148"
+    },
+    "D10": {
+      "value": "1N4148",
+      "library_part": "Diode:1N4148"
+    },
+    "J1": {
+      "value": "CV_IN",
+      "library_part": "Connector:AudioJack2_SwitchT"
+    },
+    "J2": {
+      "value": "RESET_IN",
+      "library_part": "Connector:AudioJack2_SwitchT"
+    },
+    "J3": {
+      "value": "Bus Power",
+      "library_part": "Connector_Generic:Conn_02x05_Odd_Even"
+    },
+    "J4": {
+      "value": "TRI_OUT",
+      "library_part": "Connector:AudioJack2_SwitchT"
+    },
+    "J5": {
+      "value": "RAMP_DWN_OUT",
+      "library_part": "Connector:AudioJack2_SwitchT"
+    },
+    "J6": {
+      "value": "RAMP_UP_OUT",
+      "library_part": "Connector:AudioJack2_SwitchT"
+    },
+    "J7": {
+      "value": "SQR_OUT",
+      "library_part": "Connector:AudioJack2_SwitchT"
+    },
+    "J8": {
+      "value": "SIN_OUT",
+      "library_part": "Connector:AudioJack2_SwitchT"
+    },
+    "Q1": {
+      "value": "BC847",
+      "library_part": "Transistor_BJT:BC847"
+    },
+    "Q3": {
+      "value": "BC847",
+      "library_part": "Transistor_BJT:BC847"
+    },
+    "Q5": {
+      "value": "BC847",
+      "library_part": "Transistor_BJT:BC847"
+    },
+    "Q2": {
+      "value": "BC857",
+      "library_part": "Transistor_BJT:BC857"
+    },
+    "Q4": {
+      "value": "BSS138",
+      "library_part": "Transistor_FET:BSS138"
+    },
+    "R1": {
+      "value": "270",
+      "library_part": "Device:R"
+    },
+    "R2": {
+      "value": "10k",
+      "library_part": "Device:R"
+    },
+    "R3": {
+      "value": "10k",
+      "library_part": "Device:R"
+    },
+    "R11": {
+      "value": "10k",
+      "library_part": "Device:R"
+    },
+    "R18": {
+      "value": "10k",
+      "library_part": "Device:R"
+    },
+    "R19": {
+      "value": "10k",
+      "library_part": "Device:R"
+    },
+    "R20": {
+      "value": "10k",
+      "library_part": "Device:R"
+    },
+    "R33": {
+      "value": "10k",
+      "library_part": "Device:R"
+    },
+    "R34": {
+      "value": "10k",
+      "library_part": "Device:R"
+    },
+    "R36": {
+      "value": "10k",
+      "library_part": "Device:R"
+    },
+    "R4": {
+      "value": "47k",
+      "library_part": "Device:R"
+    },
+    "R22": {
+      "value": "47k",
+      "library_part": "Device:R"
+    },
+    "R5": {
+      "value": "3k3",
+      "library_part": "Device:R"
+    },
+    "R6": {
+      "value": "4k7",
+      "library_part": "Device:R"
+    },
+    "R7": {
+      "value": "100k",
+      "library_part": "Device:R"
+    },
+    "R8": {
+      "value": "100k",
+      "library_part": "Device:R"
+    },
+    "R9": {
+      "value": "100k",
+      "library_part": "Device:R"
+    },
+    "R10": {
+      "value": "100k",
+      "library_part": "Device:R"
+    },
+    "R12": {
+      "value": "100k",
+      "library_part": "Device:R"
+    },
+    "R13": {
+      "value": "100k",
+      "library_part": "Device:R"
+    },
+    "R21": {
+      "value": "100k",
+      "library_part": "Device:R"
+    },
+    "R24": {
+      "value": "100k",
+      "library_part": "Device:R"
+    },
+    "R27": {
+      "value": "100k",
+      "library_part": "Device:R"
+    },
+    "R31": {
+      "value": "100k",
+      "library_part": "Device:R"
+    },
+    "R32": {
+      "value": "100k",
+      "library_part": "Device:R"
+    },
+    "R14": {
+      "value": "51k",
+      "library_part": "Device:R"
+    },
+    "R15": {
+      "value": "51k",
+      "library_part": "Device:R"
+    },
+    "R16": {
+      "value": "51k",
+      "library_part": "Device:R"
+    },
+    "R17": {
+      "value": "3k9",
+      "library_part": "Device:R"
+    },
+    "R23": {
+      "value": "1k",
+      "library_part": "Device:R"
+    },
+    "R28": {
+      "value": "1k",
+      "library_part": "Device:R"
+    },
+    "R37": {
+      "value": "1k",
+      "library_part": "Device:R"
+    },
+    "R38": {
+      "value": "1k",
+      "library_part": "Device:R"
+    },
+    "R39": {
+      "value": "1k",
+      "library_part": "Device:R"
+    },
+    "R40": {
+      "value": "1k",
+      "library_part": "Device:R"
+    },
+    "R41": {
+      "value": "1k",
+      "library_part": "Device:R"
+    },
+    "R25": {
+      "value": "22k",
+      "library_part": "Device:R"
+    },
+    "R26": {
+      "value": "22k",
+      "library_part": "Device:R"
+    },
+    "R29": {
+      "value": "560",
+      "library_part": "Device:R"
+    },
+    "R30": {
+      "value": "560",
+      "library_part": "Device:R"
+    },
+    "R35": {
+      "value": "82k",
+      "library_part": "Device:R"
+    },
+    "RV1": {
+      "value": "B100k",
+      "library_part": "Device:R_POT"
+    },
+    "RV2": {
+      "value": "B100k",
+      "library_part": "Device:R_POT"
+    },
+    "RV3": {
+      "value": "B10K",
+      "library_part": "Device:R_POT_TRIM"
+    },
+    "SW1": {
+      "value": "SW_SPDT",
+      "library_part": "Switch:SW_SPDT"
+    },
+    "U1": {
+      "value": "TL074",
+      "library_part": "Amplifier_Operational:TL074"
+    },
+    "U2": {
+      "value": "TL074",
+      "library_part": "Amplifier_Operational:TL074"
+    }
+  }
+}

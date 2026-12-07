@@ -1,0 +1,20 @@
+# Circuit Studio integration
+
+Open `/studio` on the development server. The imported standalone page includes a live node and current diagram, scope, component sliders, probe selection, equations and four examples. With the server running, PDF upload posts to `/studio/netlist`. The Python analyzer returns normalized designators, nets and SI values from supported RC inputs. This endpoint requires no Vult compiler. The Studio renders and executes that netlist with its own JavaScript linear solver.
+
+The standalone file accepts pasted and uploaded text offline. Its PDF.js path requires network access and a selectable netlist block. The hosted Studio uses this path as a fallback for text netlists outside the Python RC subset. It retains the current circuit when a new input fails to parse or solve.
+
+## Evidence and open work
+
+- HTTP verification uses the bundled cascade and checks all five component values. Chromium headless loaded all four presets and imported the cascade PDF through the backend. The canvas-independent solver produced finite nonzero samples, and invalid input left the cascade loaded.
+- The existing 16 ngspice cases qualify compiled Vult through a separate runner. A direct cross-check of the Studio JavaScript solver against those reference decks is pending. Listening quality, visual review and the PDF.js fallback remain unverified.
+- The Studio equation view describes the JavaScript solver. Integrate extracted pin geometry, source ranges and compiled Vult with the existing workbench coverage so the diagram can lead back to the original drawing and generated code.
+- Replace ScriptProcessorNode with AudioWorklet, qualify controls and solver behavior across sample rates, and add explicit coverage for singular circuits, clipping, nonlinear devices and the generic Sallen–Key PDF path.
+
+## External reference candidate
+
+The [vc-LFO folder](https://github.com/tkilla64/eurorack/tree/main/vc-lfo) provides a [schematic](https://github.com/tkilla64/eurorack/blob/main/vc-lfo/vc-LFO-schematic.pdf), a [KiCad BOM in HTML](https://github.com/tkilla64/eurorack/blob/main/vc-lfo/vc-LFO.html), and published controls and operating range. The repository declares MIT. Keep upstream attribution with any future vendored material.
+
+The one-page PDF was printed by Microsoft Print to PDF. No selectable schematic text was recovered by pdftotext. The current Studio endpoint returned HTTP 422 for an unsupported vector path. The evaluated PDF SHA-256 is `43bddd086dd4afeefbdfbf0746540b61517cc970bbc865a6624411d9cd0066b8`. The BOM can check reference designators, values and part types independently. Its rows do not contain pin-to-net assignments. Pin topology needs an original KiCad schematic/netlist or an independently reviewed manual annotation.
+
+The complete LFO uses TL074 op-amps, switching diodes, BJTs and a MOSFET. Use it as a held-out extraction and parts-accounting case. With independently verified nodes, choose a bounded stage and compare it to SPICE first. Full conversion requires nonlinear oscillator behavior, range switching and reset qualification, including the published 0.009–20 Hz operating range. The held-out RC cascade and Sallen–Key remain the initial proof-of-concept gates.

@@ -124,3 +124,7 @@ python scripts/build_rc_network.py tests/corpus/rc/sallen_key.json --sallen-key 
 ```
 
 R1 and R2 form the input chain. C1 connects their junction to the follower output and C2 connects the follower input to ground. The model assumes an ideal follower, ideal input drive and an unloaded output. The verification target compares nominal and doubled C2 against an independent ngspice deck at 48 kHz. PDF extraction for this topology is pending.
+
+### Circuit Studio
+
+Open `/studio` on the development server to inspect a live netlist, move the output probe and listen. Try the bundled [RC cascade PDF](tests/corpus/rc/loaded_cascade.pdf) for a drawing-to-netlist example. Open [the standalone HTML](web/circuit-studio.html) directly for text netlists and the four presets. [Integration and qualification notes](docs/CIRCUIT_STUDIO.md)

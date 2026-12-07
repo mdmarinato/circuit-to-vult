@@ -14,6 +14,9 @@ class ConverterHandler(BaseHTTPRequestHandler):
         if self.path == "/examples/vector_rc.pdf":
             self.reply(200, "application/pdf", (ROOT / "examples/vector_rc.pdf").read_bytes(), "vector_rc.pdf")
             return
+        if self.path == "/studio":
+            self.reply(200, "text/html; charset=utf-8", (ROOT / "web/circuit-studio.html").read_bytes())
+            return
         if self.path == "/workbench":
             self.reply(200, "text/html; charset=utf-8", (ROOT / "web/workbench.html").read_bytes())
             return
@@ -44,7 +47,7 @@ class ConverterHandler(BaseHTTPRequestHandler):
         return kernel
 
     def do_POST(self):
-        if self.path not in ("/convert", "/analyze", "/recompile"):
+        if self.path not in ("/convert", "/analyze", "/recompile", "/studio/netlist"):
             self.send_error(404)
             return
         try:
@@ -68,6 +71,17 @@ class ConverterHandler(BaseHTTPRequestHandler):
                     pdf = Path(work) / "entrada.pdf"
                     pdf.write_bytes(body)
                     result = analyze(pdf, include_preview=self.path == "/analyze")
+                if self.path == "/studio/netlist":
+                    graph = result.get("circuit")
+                    if graph is None:
+                        raise ValueError("Studio PDF import requires an extracted RC circuit.")
+                    rows = [".netlist"]
+                    for part in graph["components"]:
+                        first, second = part["terminals"]
+                        rows.append(f'{part["designator"]} {first} {second} {part["value_si"]:.17g}')
+                    rows.extend([".end", ""])
+                    self.reply(200, "text/plain; charset=utf-8", "\n".join(rows).encode())
+                    return
                 if self.path != "/convert":
                     if result["kind"] != "reference":
                         if not (ROOT / "node_modules/.bin/vultc").is_file():

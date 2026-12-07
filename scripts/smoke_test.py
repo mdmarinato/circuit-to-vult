@@ -5,6 +5,7 @@ from functools import partial
 from http.server import HTTPServer
 from hashlib import sha256
 import json
+from math import isclose
 import re
 from pathlib import Path
 import subprocess
@@ -22,12 +23,21 @@ from converter import REFERENCE_NOTICE
 
 def verify(base):
     fetch = partial(urlopen, timeout=60)
-    for route in ("/", "/workbench", "/monotron"):
+    for route in ("/", "/workbench", "/monotron", "/studio"):
         with fetch(base + route) as response:
             if response.status != 200 or response.headers.get_content_type() != "text/html":
                 raise RuntimeError(f"Unexpected response for {route}")
 
     fixture = (ROOT / "examples/vector_rc.pdf").read_bytes()
+    cascade = (ROOT / "tests/corpus/rc/loaded_cascade.pdf").read_bytes()
+    with fetch(Request(base + "/studio/netlist", data=cascade)) as response:
+        rows = response.read().decode().splitlines()
+    expected = {"R1": 1000, "R2": 4700, "R3": 10000, "C1": 1e-7, "C2": 4.7e-8}
+    actual = {fields[0]: float(fields[3]) for fields in (row.split() for row in rows[1:-1])}
+    if rows[0] != ".netlist" or rows[-1] != ".end" or actual.keys() != expected.keys() or any(
+        not isclose(actual[name], value) for name, value in expected.items()
+    ):
+        raise RuntimeError("Unexpected Studio PDF netlist")
     with fetch(Request(base + "/analyze", data=fixture)) as response:
         model = json.load(response)
     if model["kind"] != "low_pass" or not any("159 Hz" in line for line in model["evidence"]):

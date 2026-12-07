@@ -16,11 +16,12 @@ from circuit_graph import NETLIST_BLOCK, component_statement, parse_netlist
 from parallel_rc import parallel_rc_source
 from rc_ladder import ladder_source
 from second_order import second_order_model
+from vector_kicad import trace_kicad_rlc
 from vector_rc import trace_vector_rc
 
 ROOT = Path(__file__).resolve().parent
 MONOTRON = "ce0d8d050366265ff3b909af76357342763815105aacfebd1146abd0c52020ae"
-PDF_INPUT_ERROR = "Use a supported RC drawing or one selectable .netlist block."
+PDF_INPUT_ERROR = "Use a supported vector drawing or one selectable .netlist block."
 
 
 def convert(pdf):
@@ -35,7 +36,8 @@ def _read_pdf_graph(pdf, error):
                 raise ValueError("Upload a PDF with at most 20 pages.")
             pages = [page.extract_text() or "" for page in doc.pages]
             if len(pages) == 1 and ".netlist" not in pages[0].lower():
-                text, origins = trace_vector_rc(doc.pages[0])
+                page = doc.pages[0]
+                text, origins = trace_kicad_rlc(page) or trace_vector_rc(page)
                 return parse_netlist(text, page=1, vector_origins=origins), text
     except ValueError:
         raise
@@ -118,7 +120,7 @@ def analyze_graph(graph, digest):
     parts = {}
     control = None
     first_origin = graph["components"][0]["origin"]
-    evidence = ["Page 1 · Vector symbols and wire endpoints traced to IN, OUT and GND."] if first_origin["kind"] == "pdf_vector" else []
+    evidence = ["Page 1 · Vector pin contacts and wire connections traced on the drawing."] if first_origin["kind"] == "pdf_vector" else []
     if any(part["kind"] in ("l", "o") for part in graph["components"]):
         kind, label, source = second_order_model(graph)
         evidence.extend(component_statement(part).upper() for part in graph["components"])

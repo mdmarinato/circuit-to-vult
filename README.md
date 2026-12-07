@@ -25,6 +25,7 @@ Open `http://localhost:3000` in your browser. Once dependencies are installed, P
 ## Supported inputs
 
 - Single-page vector RC schematics with the supported symbol and wiring conventions. [Vector RC example](examples/vector_rc.pdf)
+- Single-page series RLC drawings exported by KiCad in the default color theme with property popups. [KiCad RLC example](fixtures/kicad/series_rlc.pdf)
 - Plain netlists or PDFs with one selectable `.netlist` block, including blocks that span pages. Studio simulates supported linear components. Exports cover first-order RC, loaded RC ladders, series RLC, and unity-gain Sallen-Key low-pass circuits. [Two-page RC example](examples/loaded_rc_multipage.pdf) · [Text netlist](examples/loaded_rc.cir)
 
 Uploads are limited to 10 MB and PDFs to 20 pages. Scans, hand-drawn schematics and arbitrary vector layouts are still in development. Monotron playback uses behavioral models, with a separate pin-level audit of one filter branch.

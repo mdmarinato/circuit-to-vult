@@ -1,5 +1,7 @@
 """Check the PDF wires against terminal positions verified by the KiCad XML export."""
 
+from collections import defaultdict
+import json
 from unittest import TestCase
 
 import pdfplumber
@@ -8,6 +10,29 @@ from converter import ROOT, analyze, analyze_netlist
 
 
 class KiCadFixtureTests(TestCase):
+    def test_series_rlc_vector_matches_native_pin_nets(self):
+        folder = ROOT / "fixtures/kicad"
+        native = json.loads((folder / "series_rlc_native.json").read_text())
+        result = analyze(folder / "series_rlc.pdf")
+        values = {}
+        nets = defaultdict(list)
+        for part in result["graph"]["components"]:
+            name = part["id"].upper()
+            values[name] = part["literal"]
+            for pin in part["pins"]:
+                nets[pin["node"]].append(f'{name}.{pin["role"]}')
+                self.assertEqual(len(pin["point"]), 2)
+        expected = native["series_rlc"]
+        self.assertEqual(values, expected["values"])
+        for node, label in (("0", "/GND"), ("in", "/IN"), ("out", "/OUT"), ("a", "Net-(L1-Pad1)")):
+            self.assertCountEqual(nets[node], expected["nets"][label])
+        netlist = (ROOT / "examples/series_rlc.cir").read_bytes()
+        self.assertEqual(result["source"], analyze_netlist(netlist)["source"])
+        self.assertIn("L1.1", native["series_rlc_joined"]["nets"]["/OUT"])
+        self.assertIn("L1.2", native["series_rlc_joined"]["nets"]["/OUT"])
+        with self.assertRaisesRegex(ValueError, "L1 has both ends on one node"):
+            analyze(folder / "series_rlc_joined.pdf")
+
     def test_exported_wires_meet_the_four_reference_pins(self):
         # Each path runs from a verified terminal to its label or common junction.
         nets = {

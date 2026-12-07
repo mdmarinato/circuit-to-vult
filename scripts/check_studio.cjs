@@ -137,6 +137,13 @@ async function main() {
     await page.waitForFunction(() => document.querySelector("#msg").textContent.includes("unresolved wire"));
     assert.match(await page.locator("#source-selection").textContent(), /C1 terminals/);
 
+    await page.locator("#file").setInputFiles("fixtures/kicad/series_rlc.pdf");
+    await page.locator("#graph-sources").getByRole("button", { name: "L1", exact: true }).click();
+    await page.locator("#source-selection").getByText(/L1 terminals/).waitFor();
+    assert.equal(await page.locator("#source-markers circle").count(), 2);
+    await page.locator("#file").setInputFiles("fixtures/kicad/series_rlc_joined.pdf");
+    await page.locator("#msg").getByText(/L1 has both ends on one node/).waitFor();
+
     const ladder = fs.readFileSync("examples/loaded_rc.cir", "utf8");
     const multipagePdf = "examples/loaded_rc_multipage.pdf";
     await page.locator("#file").setInputFiles(multipagePdf);
@@ -233,13 +240,17 @@ async function main() {
       .filter(row => row.textContent.endsWith("· open")).length === 2);
     assert.ok(await page.locator("#audit-simulate").isHidden());
     await page.goto(url + "/workbench");
+    const rlcSample = await page.request.get(url + "/examples/series_rlc.pdf");
+    assert.equal(rlcSample.status(), 200);
+    assert.deepEqual(await rlcSample.body(), fs.readFileSync("fixtures/kicad/series_rlc.pdf"));
     for (const [fixtureName, title, filename] of [
-      ["loaded_rc.cir", "Two-stage RC ladder", "rc_ladder.vult"],
-      ["loaded_rc_multipage.pdf", "Two-stage RC ladder", "rc_ladder.vult"],
-      ["series_rlc.cir", "Series RLC low-pass", "rlc_low_pass.vult"],
-      ["sallen_key.cir", "Unity-gain Sallen-Key low-pass", "sallen_key.vult"],
+      ["examples/loaded_rc.cir", "Two-stage RC ladder", "rc_ladder.vult"],
+      ["examples/loaded_rc_multipage.pdf", "Two-stage RC ladder", "rc_ladder.vult"],
+      ["examples/series_rlc.cir", "Series RLC low-pass", "rlc_low_pass.vult"],
+      ["fixtures/kicad/series_rlc.pdf", "Series RLC low-pass", "rlc_low_pass.vult"],
+      ["examples/sallen_key.cir", "Unity-gain Sallen-Key low-pass", "sallen_key.vult"],
     ]) {
-      await page.locator("input[type=file]").setInputFiles(`examples/${fixtureName}`);
+      await page.locator("input[type=file]").setInputFiles(fixtureName);
       const analyzed = page.waitForResponse(res => res.url() === url + "/analyze");
       await page.getByRole("button", { name: "Generate model" }).click();
       assert.equal((await analyzed).status(), 200);

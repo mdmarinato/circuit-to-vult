@@ -34,6 +34,7 @@ The lab build regenerates the tracked `monotron.html` using the locked Vult comp
 | --- | --- |
 | `app.py`, `converter.py`, `circuit_graph.py` | HTTP routes, PDF ingestion, shared netlist graph and RC code export |
 | `vector_rc.py`, `rc_ladder.py`, `second_order.py` | Vector RC recognition, wire tracing, and fixed two-stage RC, RLC, and Sallen-Key export |
+| `vector_kicad.py` | Default-color KiCad RLC recognition and pin provenance |
 | `web/circuit-studio.html`, `web/workbench.html` | Browser simulation and Vult export interfaces |
 | `monotron_audit.py`, `fixtures/monotron/` | Scoped Korg pin audit, reference annotation and schematic crop |
 | `circuit2vult/` | General reference extraction, block classification and Vult generation |
@@ -55,7 +56,7 @@ Nine proofs cover the distinct input and modeling risks. Prefer original fixture
 | 00 | Korg Monotron Delay service schematic | Historical prototype. Verified R71/C21/R73 branch and open-wire negative fixture. Full playback uses behavioral models. [Official PDF](https://www.korg.com/download/global/monotron_delay_schematic/monotron_DELAY_sch.pdf) |
 | 01 | Original KiCad vector RC schematics | Verified low-pass and high-pass graphs, including monochrome exports and an open pin. [Fixtures](fixtures/kicad/) |
 | 02 | Original two-page PDF with a selectable ladder netlist | Verified graph, page and line provenance, and byte-identical Vult relative to the original netlist. [PDF](examples/loaded_rc_multipage.pdf) · [Netlist](examples/loaded_rc.cir) |
-| 03 | Original KiCad RLC and Sallen-Key vector drawings | Next. Use native pin nets as ground truth. Include a crossing with and without a join and verify op-amp pin roles. Existing text exporters establish the DSP baseline. [RLC](examples/series_rlc.cir) · [Sallen-Key](examples/sallen_key.cir) |
+| 03 | Original KiCad RLC and Sallen-Key vector drawings | Partial. Series RLC matches six native pin connections and exports the same Vult as its text baseline. Both crossing variants are verified. Next, build and verify the Sallen-Key drawing, including op-amp pin roles. [RLC evidence](#kicad-series-rlc-vector-pdfs) · [Sallen-Key text baseline](examples/sallen_key.cir) |
 | 04 | Printed schematic scan or rasterized PDF | Partial. Raster proposals are benchmarked locally. Require verified joins, text and pin nets, including an ambiguous scan that requires review. [Raster work](#sketchlogic-and-raster-wire-tracing) |
 | 05 | Original hand-drawn schematic | Planned. Verify human correction of ambiguous symbols, values and wire joins before export. |
 | 06 | Published Pultec EQP-1A schematic | Planned. Start with the passive EQ section. Document source impedance, load, switch positions and transformer assumptions before extending to other sections. [Pulse Techniques](https://pulsetechniques.com/) |
@@ -423,6 +424,23 @@ The Chromium check doubles L1 from 100 mH to 200 mH in the [series RLC](examples
 | Unity-gain Sallen-Key | 8.444 × 10⁻¹² | 3.940 × 10⁻⁸ dB | 1.560 × 10⁻⁷° |
 
 The browser check also downloads both Vult files through the Workbench. These results cover the stated topologies and component variants.
+
+### KiCad series RLC vector PDFs
+
+KiCad 9.0.2 exported the two original RLC schematics in the default color theme with property popups. The importer reads references and values as literal PDF data. It connects colored wire strokes and junction dots, verifies each pin stem meets a wire endpoint, and uses selectable `IN`, `OUT` and `GND` labels. The internal wire group receives a local node name. Passive pins are ordered by their page coordinates. The current fixtures have the same visual order as the numbered native pins.
+
+The unmarked crossing preserves all six KiCad pin connections and three values and produces byte-identical Vult to the text baseline. The marked crossing connects both inductor pins to `OUT`, which blocks export. The browser suite checks both uploads, the inductor overlay and Workbench download with non-local browser requests blocked. This RLC path requires one sheet, the default KiCad colors, property popups and orthogonal wires. [Original design](fixtures/kicad/series_rlc.kicad_sch) · [Marked crossing](fixtures/kicad/series_rlc_joined.kicad_sch) · [Native pin reference](fixtures/kicad/series_rlc_native.json) · [Text baseline](examples/series_rlc.cir)
+
+Re-export the source PDFs and native XML for comparison. The JSON reference retains the `components/comp` references and values, and the `nets/net` names and pin memberships from the XML. The coil drawing follows the KiCad `Device:L` symbol. [KiCad schematic symbol library](https://gitlab.com/kicad/libraries/kicad-symbols)
+
+```sh
+for name in series_rlc series_rlc_joined; do
+  kicad-cli sch export pdf -o "/tmp/$name.pdf" "fixtures/kicad/$name.kicad_sch"
+  kicad-cli sch export netlist --format kicadxml -o "/tmp/$name.xml" "fixtures/kicad/$name.kicad_sch"
+done
+python -m unittest discover -s tests -p test_kicad_fixture.py
+python scripts/check_studio.py
+```
 
 
 ### Multi-segment vector paths

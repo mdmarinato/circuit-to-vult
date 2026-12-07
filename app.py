@@ -12,6 +12,12 @@ from monotron_audit import audit_monotron
 
 
 class ConverterHandler(BaseHTTPRequestHandler):
+    pdf_examples = {
+        "/examples/vector_rc.pdf": ROOT / "examples/vector_rc.pdf",
+        "/examples/loaded_rc_multipage.pdf": ROOT / "examples/loaded_rc_multipage.pdf",
+        "/examples/series_rlc.pdf": ROOT / "fixtures/kicad/series_rlc.pdf",
+    }
+
     def do_GET(self):
         if self.path == "/studio":
             self.reply(200, "text/html; charset=utf-8", (ROOT / "web/circuit-studio.html").read_bytes())
@@ -24,8 +30,8 @@ class ConverterHandler(BaseHTTPRequestHandler):
             crop = ROOT / "fixtures/monotron/r71-c21.png"
             self.reply(200, "image/png", crop.read_bytes())
             return
-        if self.path in ("/examples/vector_rc.pdf", "/examples/loaded_rc_multipage.pdf"):
-            example = ROOT / self.path.lstrip("/")
+        if self.path in self.pdf_examples:
+            example = self.pdf_examples[self.path]
             self.reply(200, "application/pdf", example.read_bytes(), example.name)
             return
         if self.path == "/workbench":

@@ -1,4 +1,5 @@
 import hashlib
+from importlib.util import find_spec
 import json
 import shutil
 from unittest import TestCase, skipUnless
@@ -6,7 +7,7 @@ from unittest.mock import patch
 
 from circuit_graph import parse_netlist
 from converter import ROOT, analyze
-from scripts.review_raster_rc import review, suggest_fields, suggest_pins
+from scripts.review_raster_rc import propose_scan, review, suggest_fields, suggest_pins
 
 
 FIXTURES = ROOT / "fixtures/raster"
@@ -65,3 +66,24 @@ class RasterReviewTests(TestCase):
         self.assertEqual(opened[0], intact[0])
         self.assertEqual(opened[1]["pins"][0], intact[1]["pins"][0])
         self.assertEqual(opened[1]["pins"][1], {"point": [821, 555], "gap_samples": 6})
+
+    @skipUnless(find_spec("cv2") and shutil.which("tesseract"), "proposal tools are optional")
+    def test_proposals_require_confirmation_and_preserve_open_pin(self):
+        intact = FIXTURES / "high_pass_scan.pdf"
+        report = propose_scan(intact, self.annotation)
+        draft = report["draft_review"]
+        self.assertEqual(report["status"], "needs_review")
+        with self.assertRaisesRegex(ValueError, "Confirm"):
+            review(intact, draft)
+        draft["confirmed"] = True
+        netlist, source = review(intact, draft)
+        self.assertEqual(netlist, "C1 in out 100n\nR1 out 0 10k\n")
+        self.assertEqual(source, analyze(ROOT / "fixtures/kicad/high_pass.pdf")["source"])
+
+        opened = FIXTURES / "high_pass_open_scan.pdf"
+        self.annotation["pdf_sha256"] = hashlib.sha256(opened.read_bytes()).hexdigest()
+        report = propose_scan(opened, self.annotation)
+        pin = report["components"][1]["pins"][1]
+        self.assertEqual(pin["gap_samples"], 6)
+        self.assertEqual(pin["candidate_paths"], [])
+        self.assertNotIn("draft_review", report)

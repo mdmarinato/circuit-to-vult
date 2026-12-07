@@ -53,6 +53,8 @@ def review_image(pdf, annotation):
 
 
 def review(pdf, annotation):
+    if "confirmed" in annotation and annotation["confirmed"] is not True:
+        raise ValueError("Confirm the proposed components and paths before exporting.")
     parts = annotation["components"]
     if sorted(part["id"][:1] for part in parts) != ["C", "R"]:
         raise ValueError("The review requires one resistor and one capacitor.")
@@ -112,7 +114,10 @@ def read_field(image, bounds, pattern, alphabet):
 
 def suggest_fields(pdf, annotation):
     """Read cropped fields as suggestions without changing the review."""
-    image = review_image(pdf, annotation)
+    return read_fields(review_image(pdf, annotation), annotation)
+
+
+def read_fields(image, annotation):
     fields = {
         "id": (re.compile(r"[RC][0-9]+"), "RC0123456789"),
         "value": (re.compile(r"[0-9]+(?:\.[0-9]+)?(?:meg|[kmunp])"), "0123456789.kKmunpeg"),
@@ -166,10 +171,13 @@ def locate_fields(image, pins):
 
 def suggest_pins(pdf, annotation):
     """Propose pin positions for the standard-size KiCad RC symbols."""
-    ink = np.asarray(review_image(pdf, annotation)) < 190
+    return probe_pins(np.asarray(review_image(pdf, annotation)) < 190, annotation["symbol_boxes"])
+
+
+def probe_pins(ink, bodies):
     height, width = ink.shape
     suggestions = []
-    for body in annotation["symbol_boxes"]:
+    for body in bodies:
         kind, box = body["kind"], body["box"]
         left, top, right, bottom = box
         if (kind not in ("R", "C") or any(type(point) is not int for point in box)
@@ -198,6 +206,82 @@ def suggest_pins(pdf, annotation):
     return suggestions
 
 
+def image_point(point, width, height):
+    x, y = point
+    return type(x) is int and type(y) is int and 0 <= x < width and 0 <= y < height
+
+
+def candidate_paths(ink, pin, anchors):
+    """Evaluate straight and single-bend routes to reviewer-supplied anchors."""
+    if pin["gap_samples"]:
+        return []
+    start = pin["point"]
+    paths = []
+    for net, end in anchors.items():
+        if start == end:
+            continue
+        bends = ([None] if start[0] == end[0] or start[1] == end[1]
+                 else [[start[0], end[1]], [end[0], start[1]]])
+        for bend in bends:
+            path = [start, bend, end] if bend else [start, end]
+            try:
+                for a, b in zip(path, path[1:]):
+                    check_span(ink, a, b, net)
+            except ValueError:
+                continue
+            paths.append({"net": net, "path": path})
+    return paths
+
+
+def propose_scan(pdf, annotation):
+    """Build an evidence report from a selected region and named wire anchors."""
+    from scripts.raster_rc_geometry import locate_symbols
+
+    image = review_image(pdf, annotation)
+    left, top, right, bottom = annotation["symbol_region"]
+    if not (image_point((left, top), image.width, image.height)
+            and image_point((right - 1, bottom - 1), image.width, image.height)
+            and 0 < right - left <= 600 and 0 < bottom - top <= 600):
+        raise ValueError("Choose a symbol search region of at most 600 by 600 preview pixels.")
+    anchors = annotation["net_anchors"]
+    if (set(anchors) != {"in", "out", "0"}
+            or any(not image_point(point, image.width, image.height) for point in anchors.values())
+            or len({tuple(point) for point in anchors.values()}) != 3):
+        raise ValueError("Choose distinct IN, OUT and ground anchors within the preview.")
+    bodies = [{"kind": kind, "box": [left + x, top + y, left + x + w, top + y + h]}
+              for kind, (x, y, w, h) in locate_symbols(np.asarray(image.crop((left, top, right, bottom))), 144)]
+    if sorted(body["kind"] for body in bodies) != ["C", "R"]:
+        return {"status": "unresolved_symbols", "symbols": bodies}
+    ink = np.asarray(image) < 190
+    components = probe_pins(ink, bodies)
+    fields = read_fields(image, {"components": [
+        {"pins": [{"path": [pin["point"]]} for pin in part["pins"]]} for part in components
+    ]})
+    for part, readings in zip(components, fields):
+        part["fields"] = readings
+        for pin in part["pins"]:
+            pin["candidate_paths"] = candidate_paths(ink, pin, anchors)
+    report = {"status": "needs_review", "components": components}
+    draft = draft_components(components)
+    if draft is not None:
+        report["draft_review"] = {"pdf_sha256": annotation["pdf_sha256"],
+                                  "confirmed": False, "components": draft}
+    return report
+
+
+def draft_components(components):
+    """Build a draft only when every field and route has one candidate."""
+    draft = []
+    for part in components:
+        name = part["fields"]["id"]["candidate"]
+        value = part["fields"]["value"]["candidate"]
+        paths = [pin["candidate_paths"] for pin in part["pins"]]
+        if not name or not name.startswith(part["kind"]) or not value or any(len(route) != 1 for route in paths):
+            return None
+        draft.append({"id": name, "value": value, "pins": [route[0] for route in paths]})
+    return draft
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("pdf", type=Path)
@@ -205,6 +289,7 @@ def main():
     output = parser.add_mutually_exclusive_group()
     output.add_argument("--suggest-fields", action="store_true", help="Print local OCR suggestions for selected boxes.")
     output.add_argument("--suggest-pins", action="store_true", help="Probe pin locations near selected symbol bodies.")
+    output.add_argument("--propose-scan", action="store_true", help="Propose symbols, fields and wire routes for review.")
     output.add_argument("--vult", action="store_true", help="Print Vult instead of a netlist.")
     args = parser.parse_args()
     try:
@@ -215,8 +300,11 @@ def main():
         if args.suggest_pins:
             print(json.dumps(suggest_pins(args.pdf, annotation), indent=2))
             return
+        if args.propose_scan:
+            print(json.dumps(propose_scan(args.pdf, annotation), indent=2))
+            return
         netlist, vult = review(args.pdf, annotation)
-    except (KeyError, OSError, TypeError, ValueError, subprocess.SubprocessError) as exc:
+    except (ImportError, KeyError, OSError, TypeError, ValueError, subprocess.SubprocessError) as exc:
         parser.exit(1, f"Review blocked: {exc}\n")
     print(vult if args.vult else netlist, end="")
 

@@ -1,0 +1,34 @@
+import hashlib
+import json
+from unittest import TestCase
+
+from circuit_graph import parse_netlist
+from converter import ROOT, analyze
+from scripts.review_raster_rc import review
+
+
+FIXTURES = ROOT / "fixtures/raster"
+
+
+class RasterReviewTests(TestCase):
+    def setUp(self):
+        self.annotation = json.loads((FIXTURES / "high_pass_scan_review.json").read_text())
+
+    def test_review_matches_native_high_pass_values_and_pins(self):
+        netlist, vult = review(FIXTURES / "high_pass_scan.pdf", self.annotation)
+        graph = parse_netlist(netlist)
+        # KiCad XML from high_pass.kicad_sch, with /GND normalized to 0.
+        self.assertEqual(
+            {part["id"]: (part["literal"], [pin["node"] for pin in part["pins"]])
+             for part in graph["components"]},
+            {"c1": ("100n", ["in", "out"]), "r1": ("10k", ["out", "0"])},
+        )
+        self.assertEqual(vult, analyze(ROOT / "fixtures/kicad/high_pass.pdf")["source"])
+
+    def test_open_pin_blocks_review_and_artifacts(self):
+        scan = FIXTURES / "high_pass_open_scan.pdf"
+        with self.assertRaisesRegex(ValueError, "different PDF"):
+            review(scan, self.annotation)
+        self.annotation["pdf_sha256"] = hashlib.sha256(scan.read_bytes()).hexdigest()
+        with self.assertRaisesRegex(ValueError, r"R1\.2: [1-9][0-9]* preview pixels without ink"):
+            review(scan, self.annotation)

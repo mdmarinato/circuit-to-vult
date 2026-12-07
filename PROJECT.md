@@ -57,7 +57,7 @@ Nine proofs cover the distinct input and modeling risks. Prefer original fixture
 | 01 | Original KiCad vector RC schematics | Verified low-pass and high-pass graphs, including monochrome exports and an open pin. [Fixtures](fixtures/kicad/) |
 | 02 | Original two-page PDF with a selectable ladder netlist | Verified graph, page and line provenance, and byte-identical Vult relative to the original netlist. [PDF](examples/loaded_rc_multipage.pdf) · [Netlist](examples/loaded_rc.cir) |
 | 03 | Original KiCad RLC and Sallen-Key vector drawings | Verified for the documented export settings. All 17 native pin assignments match across both circuits. The joined crossing and reversed feedback are rejected. [POC 03 evidence](#kicad-second-order-vector-pdfs) |
-| 04 | Printed schematic scan or rasterized PDF | Partial. Uploads report page types and can preview the first image-based page for review. Circuit2DSP checks selected straight spans for pixel gaps. Next, connect reviewed symbol, value and wire proposals to a verified graph. [PDF intake and scan review](#pdf-intake-and-scan-review) |
+| 04 | Printed schematic scan or rasterized PDF | Partial. Page triage and pixel review work locally. One manually annotated RC scan matches the native KiCad pins and values and passes Vult generation. Next, generate proposals for human review. [PDF intake and scan review](#pdf-intake-and-scan-review) |
 | 05 | Original hand-drawn schematic | Planned. Verify human correction of ambiguous symbols, values and wire joins before export. |
 | 06 | Published Pultec EQP-1A schematic | Planned. Start with the passive EQ section. Document source impedance, load, switch positions and transformer assumptions before extending to other sections. [Pulse Techniques](https://pulsetechniques.com/) |
 | 07 | Published Teletronix LA-2A schematic | Planned. Verify the stage graph, then model the T4 optical element and tube stages with explicit assumptions. Compare gain reduction, attack and recovery against documented model inputs. [Universal Audio](https://www.uaudio.com/) |
@@ -457,6 +457,18 @@ The local server classifies each parsed PDF page as vector drawing, raster image
 In Circuit2DSP, use **Check a straight span** and select two points along the same horizontal or vertical span. The check samples a band up to three pixels wide in the rendered preview, uses a luminance threshold of 190, and reports the longest run without dark pixels. The result depends on preview resolution, alignment, contrast and neighboring marks. Use the highlighted span as visual evidence when reviewing circuit connectivity. This step leaves the circuit graph unchanged.
 
 The [open-pin scan](fixtures/raster/high_pass_open_scan.pdf) is a 144 DPI raster export of the [original KiCad vector fixture](fixtures/kicad/high_pass_open_mono_no_popups.pdf), using the same rendering helper as the PDF intake test. The browser test distinguishes an intact portion of the R1.2 lead from the deliberate open segment nearer the terminal. It also exercises the page list on a synthetic mixed PDF and verifies that the Workbench withholds Vult export for a scan.
+
+#### Reviewed RC netlist
+
+The first offline CLI example uses a single-page [high-pass scan](fixtures/raster/high_pass_scan.pdf) and a [manual annotation](fixtures/raster/high_pass_scan_review.json). The reviewer supplies component references, values and ordered pixel paths from each pin to a net anchor. Coordinates refer to the 144 DPI preview, starting at the top left. Each path follows orthogonal spans. Paths with the same net label end at the same anchor. The command verifies the scan hash, checks the spans for dark pixels, and reuses the existing RC exporter. Values, symbol identity and junction meaning come from the reviewer. The pixel check can corroborate drawn spans, and its reliability depends on the scan and annotation.
+
+The netlist reproduces the values and all four pin assignments checked with `kicad-cli sch export netlist --format kicadxml` on the [native high-pass design](fixtures/kicad/high_pass.kicad_sch). Its Vult is byte-identical to the vector export. Rechecking the same paths on the open-pin control reports six missing samples at R1.2 and blocks both outputs.
+
+```sh
+python scripts/review_raster_rc.py fixtures/raster/high_pass_scan.pdf fixtures/raster/high_pass_scan_review.json
+python scripts/review_raster_rc.py fixtures/raster/high_pass_scan.pdf fixtures/raster/high_pass_scan_review.json --vult
+python -m unittest discover -s tests -p test_raster_review.py
+```
 
 ```sh
 python -m unittest discover -s tests -p test_pdf_intake.py

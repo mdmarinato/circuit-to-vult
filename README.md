@@ -114,7 +114,9 @@ The [README](#quick-start) owns setup and usage. Use Python 3.11 or newer, the p
 
 **Triangular ground.** A closed, stroked triangle can ground an orthogonal lead that ends at the center of its base. The fixture preserves the pin graph and Vult at all four quarter turns. The same drawing with a 0.25-point gap is rejected. All 31 Python tests, the example checks and the Chromium/Vult/ngspice suite passed.
 
-**Next experiment.** Annotate an RC drawing from a second schematic exporter and compare its pin graph against the existing fixtures. [Vector evidence](#vector-topology-fixtures) · [Multi-segment path evidence](#multi-segment-vector-paths)
+**KiCad export experiment.** The authored schematic specifies R1 = 10 kΩ between IN and OUT and C1 = 100 nF between OUT and GND. The KiCad 9.0.2 PDF exports selectable net labels, while component annotations are drawn as paths. The reader rejects that geometry before reconstructing the pins, so graph equivalence is unverified. The fixture records this boundary and can be regenerated with `kicad-cli sch export pdf --exclude-drawing-sheet -o fixtures/kicad/rc.pdf fixtures/kicad/rc.sch`. [Schematic](fixtures/kicad/rc.sch) · [PDF export](fixtures/kicad/rc.pdf)
+
+**Next experiment.** Compare the KiCad schematic netlist with the visible PDF and preserve a verified match as ground truth. Evaluate a separate path for outlined component labels. [Vector evidence](#vector-topology-fixtures) · [Multi-segment path evidence](#multi-segment-vector-paths)
 
 ### Phase 6 · Graph-derived linear DSP and response validation
 

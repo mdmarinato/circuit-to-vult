@@ -116,7 +116,7 @@ CircuitNet combines image segmentation and a CNN for hand-drawn symbols, then ge
 
 #### SketchLogic and raster wire tracing
 
-SketchLogic uses YOLO to detect seven digital gate classes in four orientations, then uses OpenCV preprocessing, skeletonization and contour-based wire tracing to export IRis diagrams. Its documented inputs are spacious hand-drawn logic sketches without wire crossovers. The checked-out source declares GPL-3.0. This review covered the README and source, with model execution pending. [SketchLogic at 908a55b](https://github.com/ShahzaibAhmad05/SketchLogic/tree/908a55b76bd7ec4c2f134700c0527a7eec3a350c) · [Model inference](https://github.com/ShahzaibAhmad05/SketchLogic/blob/908a55b76bd7ec4c2f134700c0527a7eec3a350c/sketchlogic/model/inference.py) · [IRis](https://github.com/d-khalid/IRis)
+SketchLogic uses YOLO to detect seven digital gate classes in four orientations, then uses OpenCV preprocessing, skeletonization and contour-based wire tracing to export IRis diagrams. Its documented inputs are spacious hand-drawn logic sketches without wire crossovers. The checked-out source declares GPL-3.0. The trained release checkpoint is exercised in the detector-only benchmark below. [SketchLogic at 908a55b](https://github.com/ShahzaibAhmad05/SketchLogic/tree/908a55b76bd7ec4c2f134700c0527a7eec3a350c) · [Model inference](https://github.com/ShahzaibAhmad05/SketchLogic/blob/908a55b76bd7ec4c2f134700c0527a7eec3a350c/sketchlogic/model/inference.py) · [IRis](https://github.com/d-khalid/IRis)
 
 **Application to phase 5.** CircuitNet remains the candidate for passive symbol detection. SketchLogic is a reference for isolating wires and associating their endpoints with detected symbols. Its gap-healing function performs morphological closing, which can join genuinely disconnected leads. Evaluate any analogous raster step on the annotated RC fixtures, including an open pin and crossings with and without junction dots. Preserve the original pixels and record inferred joins for review before exporting Vult. Keep the current vector reader as the baseline for the same electrical graph. [Image preprocessing and gap healing](https://github.com/ShahzaibAhmad05/SketchLogic/blob/908a55b76bd7ec4c2f134700c0527a7eec3a350c/sketchlogic/connector/image_handler.py) · [Wire connector](https://github.com/ShahzaibAhmad05/SketchLogic/blob/908a55b76bd7ec4c2f134700c0527a7eec3a350c/sketchlogic/connector/wiring/connector.py)
 
@@ -126,11 +126,26 @@ Rishabh Verma's counter-type ADC demonstration documents a comparator, a four-bi
 
 **Application to phase 7.** Separate capture-chain calibration from instrument tuning. First record a line-level loopback through the audio interface and check gain, clipping, noise and latency. Then record the same stimulus through the Monotron with documented knob positions, input level and sample rate. Save lossless PCM, calibrate the time and level alignment, and compare the measured gain/phase and delay echoes with the Vult render. Fit on one set of recordings and verify on separate recordings, retaining the unprocessed capture and the estimated measurement uncertainty. The verified Korg RC branch remains a software benchmark. Hardware recordings are pending.
 
+#### Run the trained SketchLogic detector
+
+The official v0.1.0 Windows release contains an 18 MB `SketchLogic.pt` checkpoint. The extractor verifies the GitHub release asset SHA-256 and reads the PyInstaller archive directly. The optional inference script verifies the extracted checkpoint SHA-256, checks all 28 class labels, and reports candidate boxes, gate types, orientations and confidence. Runtime weights are kept locally and retrieved from the upstream release. [Release and asset](https://github.com/ShahzaibAhmad05/SketchLogic/releases/tag/v0.1.0) · [Extractor](scripts/extract_sketchlogic_model.py) · [Inference](scripts/check_sketchlogic_model.py)
+
+From the repository root, use an optional Python environment with PyInstaller 6.22.3 and Ultralytics 8.4.67. The benchmark ran with PyTorch 2.15.0+cpu.
+
+```sh
+curl -fL https://github.com/ShahzaibAhmad05/SketchLogic/releases/download/v0.1.0/sketchlogic.exe -o /tmp/sketchlogic.exe
+python scripts/extract_sketchlogic_model.py /tmp/sketchlogic.exe /tmp/SketchLogic.pt
+python scripts/build_raster_bench.py /tmp/circuit2vult-raster --dpi 144
+python scripts/check_sketchlogic_model.py /tmp/SketchLogic.pt fixtures/raster/and_gate.png /tmp/circuit2vult-raster/*.png
+```
+
+On CPU, direct image inference detected the synthetic AND gate at 0° with confidence 0.867. It returned zero detections on all five 144 DPI analog fixtures at the 0.25 confidence threshold, consistent with the digital gate vocabulary on these inputs. The benchmark produces symbol proposals for review. Analog component classification and pin-level connectivity require separate evidence. [Synthetic AND fixture](fixtures/raster/and_gate.png)
+
 #### Reproduce the raster benchmark
 
 Run `python scripts/build_raster_bench.py /tmp/circuit2vult-raster --dpi 144` to render five grayscale fixtures and a manifest. The low-pass and high-pass use the KiCad pin references. The open-pin case keeps R1.2 disconnected. Two synthetic crossings test the same geometry with and without a junction dot. The dotted case creates a net conflict and must block export. [Raster benchmark](scripts/build_raster_bench.py) · [KiCad pin checks](tests/test_kicad_fixture.py) · [Crossing fixtures](tests/test_vector_topology.py)
 
-The benchmark also probes the known open lead before and after a 5×5 morphological closing, using Pillow to reproduce the operation described in SketchLogic. At 72 DPI, the blank rows in the measured strip dropped from 3 to 0. At 144 and 300 DPI they stayed at 6 and 13, respectively. This is pixel evidence of a false bridge at low resolution. Keep the original image available to review inferred joins. Full CircuitNet and SketchLogic model runs are pending. [SketchLogic gap-healing source](https://github.com/ShahzaibAhmad05/SketchLogic/blob/908a55b76bd7ec4c2f134700c0527a7eec3a350c/sketchlogic/connector/image_handler.py)
+The benchmark also probes the known open lead before and after a 5×5 morphological closing, using Pillow to reproduce the operation described in SketchLogic. At 72 DPI, the blank rows in the measured strip dropped from 3 to 0. At 144 and 300 DPI they stayed at 6 and 13, respectively. This is pixel evidence of a false bridge at low resolution. Keep the original image available to review inferred joins. CircuitNet classifier weights remain unavailable in the reviewed tree and releases. SketchLogic wire tracing and IRis export remain unevaluated. [SketchLogic gap-healing source](https://github.com/ShahzaibAhmad05/SketchLogic/blob/908a55b76bd7ec4c2f134700c0527a7eec3a350c/sketchlogic/connector/image_handler.py)
 
 #### CircuitNet component proposals on the raster fixtures
 

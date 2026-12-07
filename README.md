@@ -91,9 +91,18 @@ JosephsonCircuits.jl is a research reference for frequency-domain nonlinear anal
 
 The archived tscircuit component converter exposes footprint conversion in its public entry point. Its README directs users to the maintained KiCad-to-Circuit-JSON and reverse converters. The archive is a reference for footprint geometry. Its license file says MIT, while its package manifest declares ISC. [Archived README, source and license at 96b794d](https://github.com/tscircuit/kicad-component-converter/tree/96b794de61062527b2c4bff523701bd1c9686a37) · [Forward converter](https://github.com/tscircuit/kicad-to-circuit-json) · [Reverse converter](https://github.com/tscircuit/circuit-json-to-kicad) · [Circuit JSON schema](https://github.com/tscircuit/circuit-json)
 
-**Local evaluation.** Node 24.22.3 ran `kicad-to-circuit-json@0.0.170` in a temporary directory. It needed explicit installs of `@tscircuit/circuit-json-util@0.0.137` and `kicadts@0.0.66` to resolve missing runtime imports. Running `addFile`, `runUntilFinished` and `getOutput` on each native RC fixture returned two source components, four numbered source ports, five schematic traces and three named nets, with zero warnings. The fixture references R1 and C1 appear in schematic text. The value literals appear in `manufacturer_part_number` in these source component records. The result establishes useful geometry and metadata. Pin-to-net equivalence still requires verification. [Low-pass fixture](fixtures/kicad/rc.kicad_sch) · [High-pass fixture](fixtures/kicad/high_pass.kicad_sch)
+**Local evaluation.** Node 24.22.3 ran `kicad-to-circuit-json@0.0.170` in a temporary directory. It needed explicit installs of `@tscircuit/circuit-json-util@0.0.137` and `kicadts@0.0.66` to resolve missing runtime imports. Running `addFile`, `runUntilFinished` and `getOutput` on each native RC fixture returned two source components, four numbered source ports, five schematic traces and three named nets, with zero warnings. The fixture references R1 and C1 appear in schematic text. The value literals appear in `manufacturer_part_number` in these source component records. The optional check now traces the exported geometry from labels to numbered ports. All four terminals and value literals match the KiCad XML reference on both fixtures. Moving the ground lead in the high-pass source leaves R1.2 disconnected, matching the open-pin reference. [Low-pass fixture](fixtures/kicad/rc.kicad_sch) · [High-pass fixture](fixtures/kicad/high_pass.kicad_sch)
 
-**Application to phases 4–6.** Evaluate Circuit JSON as an optional native schematic adapter and evidence format. For each fixture, compare component references, SI values, every pin-to-net assignment and open-pin behavior against the KiCad CLI netlist. Only promote an adapter that preserves these checks and the Vult output of the equivalent circuit. Native schematic evidence can also validate a PDF exported from the same source. PCB footprints can inform a later physical-design view.
+**Application to phases 4–6.** Use Circuit JSON as a second source of native schematic evidence. The current check matches component types, value literals and numbered pins. A production adapter would additionally need reliable instance references, normalized values and coverage for branching and hierarchy. Only promote an adapter that preserves these checks and the Vult output of the equivalent circuit. Native schematic evidence can also validate a PDF exported from the same source. PCB footprints can inform a later physical-design view.
+
+Run the optional check from the repository root. It uses the upstream converter API and circuit2vult's fixture assertions. The tool packages live outside the application's dependency tree.
+
+```sh
+bench_dir="$(mktemp -d)"
+npm install --ignore-scripts --prefix "$bench_dir" \
+  kicad-to-circuit-json@0.0.170 @tscircuit/circuit-json-util@0.0.137 kicadts@0.0.66
+node scripts/check_kicad_circuit_json.mjs "$bench_dir"
+```
 
 #### CircuitNet and scanned schematics
 

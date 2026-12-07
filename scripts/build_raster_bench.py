@@ -16,6 +16,11 @@ from test_vector_topology import vector_fixture
 def render(output, dpi):
     low = {"R1.1": "IN", "R1.2": "OUT", "C1.1": "OUT", "C1.2": "GND"}
     high = {"C1.1": "IN", "C1.2": "OUT", "R1.1": "OUT", "R1.2": "GND"}
+    # Manually checked body bounds in PDF points, including outlines and plates.
+    # Leads and text are excluded from component boxes.
+    low_boxes = {"R1": (366.8, 241.8, 382, 247.8), "C1": (404.3, 263.8, 416.5, 269)}
+    high_boxes = {"C1": (371.8, 238.7, 377, 250.9), "R1": (407.4, 258.8, 413.4, 274)}
+    boxes_by_case = {"low-pass": low_boxes, "high-pass": high_boxes, "open-pin": high_boxes}
     cases = [
         ("low-pass", "rc_mono_no_popups.pdf", low, None),
         ("high-pass", "high_pass_mono_no_popups.pdf", high, None),
@@ -50,6 +55,13 @@ def render(output, dpi):
                 "crossing_joins": junction,
                 "exportable": pins is not None and None not in pins.values(),
             })
+            if name in boxes_by_case:
+                x0, y0 = bounds[:2]
+                manifest[-1]["symbol_boxes_xyxy"] = {
+                    ref: [round((point - origin) * dpi / 72, 3)
+                          for point, origin in zip(box, (x0, y0, x0, y0))]
+                    for ref, box in boxes_by_case[name].items()
+                }
             if name == "open-pin":
                 # Probe the known gap in a narrow strip around the resistor lead.
                 # A filled row is only pixel evidence, not a circuit graph.

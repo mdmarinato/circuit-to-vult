@@ -444,6 +444,8 @@ python scripts/review_raster_rc.py fixtures/raster/high_pass_scan.pdf fixtures/r
 python -m unittest discover -s tests -p test_raster_review.py
 ```
 
+To review in Circuit2DSP, upload the scan and open its proposal JSON under **PDF pages**. The preview highlights symbol boxes, pins and candidate routes. The report must match the uploaded PDF fingerprint. Review the displayed evidence and confirm it to download Vult. The local server rechecks the confirmed draft against the uploaded scan before export. The browser regression covers report mismatch, the open pin, confirmation and a byte-for-byte Vult comparison. Run `python scripts/check_studio.py` in the optional raster environment to include these checks.
+
 The netlist reproduces the values and all four pin assignments checked with `kicad-cli sch export netlist --format kicadxml` on the [native high-pass design](fixtures/kicad/high_pass.kicad_sch). Its Vult is byte-identical to the vector export. Rechecking the same paths on the open-pin control reports six missing samples at R1.2 and blocks both outputs.
 
 ```sh

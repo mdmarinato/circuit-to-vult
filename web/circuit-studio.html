@@ -76,11 +76,16 @@ i{color:var(--dim);font-style:normal}b.v{color:var(--c);font-weight:600}
     <figcaption></figcaption>
     <div id="review-sheet" style="position:relative">
       <img alt="Image-based PDF page for review" style="display:block;width:100%;height:auto">
+      <svg id="proposal-overlay" preserveAspectRatio="none" aria-hidden="true" style="position:absolute;inset:0;width:100%;height:100%;pointer-events:none"></svg>
       <svg id="review-overlay" aria-hidden="true" style="position:absolute;inset:0;width:100%;height:100%;pointer-events:none"></svg>
     </div>
     <button id="check-ink" type="button">Check a straight span</button>
     <output id="ink-result" role="status"></output>
-    <p>Use the pixel check to flag possible gaps for review.</p>
+    <label>Proposal report <input id="proposal-file" type="file" accept=".json,application/json"></label>
+    <ul id="proposal-evidence"></ul>
+    <label id="proposal-confirm-label" hidden><input id="proposal-confirm" type="checkbox"> I checked the components and wire routes</label>
+    <button id="proposal-export" type="button" hidden disabled>Export reviewed Vult</button>
+    <output id="proposal-message" role="status"></output>
   </figure>
 </details>
 <figure id="source-preview" hidden>
@@ -366,10 +371,10 @@ $('#check-ink').onclick=()=>{
   reviewImage.style.cursor='crosshair';
   reviewOverlay.setAttribute('viewBox','0 0 '+reviewImage.naturalWidth+' '+reviewImage.naturalHeight);
 };
-function markInk(shape,attributes){
+function markInk(shape,attributes,overlay=reviewOverlay){
   const node=document.createElementNS('http://www.w3.org/2000/svg',shape);
   for(const [name,value] of Object.entries(attributes))node.setAttribute(name,value);
-  reviewOverlay.append(node);
+  overlay.append(node);
 }
 function longestInkGap(image,start,end,horizontal){
   const canvas=document.createElement('canvas');
@@ -419,7 +424,105 @@ reviewImage.onclick=event=>{
   markInk('line',{x1:start.x,y1:start.y,x2:point.x,y2:point.y,
     stroke:gap?'#b95211':'#0074d9','stroke-width':2,'stroke-dasharray':'4 3'});
 };
-function showPdfIntake(pages=[],review){
+let proposalSource, proposalDraft, proposalVersion=0;
+const proposalInput=$('#proposal-file'), proposalOverlay=$('#proposal-overlay');
+const proposalConfirm=$('#proposal-confirm'), proposalExport=$('#proposal-export');
+function clearProposal(){
+  proposalVersion++;
+  proposalDraft=undefined;
+  proposalOverlay.replaceChildren();
+  $('#proposal-evidence').replaceChildren();
+  proposalConfirm.checked=false;
+  proposalConfirm.disabled=false;
+  $('#proposal-confirm-label').hidden=true;
+  proposalExport.hidden=true;
+  proposalExport.disabled=true;
+  $('#proposal-message').textContent='';
+}
+proposalInput.onchange=async event=>{
+  const file=event.target.files[0];
+  clearProposal();
+  if(!file||!proposalSource)return;
+  const version=proposalVersion;
+  try{
+    const report=JSON.parse(await file.text());
+    if(version!==proposalVersion)return;
+    if(report.pdf_sha256!==proposalSource.digest)throw Error('The report belongs to a different PDF.');
+    const size=report.image_size;
+    if(!Array.isArray(size)||size.length!==2||!size.every(n=>Number.isInteger(n)&&n>0&&n<=2400))
+      throw Error('The report needs valid preview dimensions.');
+    proposalOverlay.setAttribute('viewBox','0 0 '+size.join(' '));
+    const components=report.components||report.symbols;
+    if(!Array.isArray(components))throw Error('The report has no symbol list.');
+    for(const part of components){
+      const [x,y,right,bottom]=part.box;
+      markInk('rect',{x,y,width:right-x,height:bottom-y,fill:'none',stroke:'#0074d9','stroke-width':2},proposalOverlay);
+      const name=part.fields?.id.candidate||part.kind;
+      (part.pins||[]).forEach((pin,index)=>{
+        const routes=pin.candidate_paths||[];
+        const item=document.createElement('li');
+        const evidence=pin.gap_samples ? pin.gap_samples+' gap samples'
+          : routes.length ? routes.map(route=>route.net.toUpperCase()).join(', ') : 'No route';
+        item.textContent=name+'.'+(index+1)+' · '+(part.fields?.value.candidate||'Value pending')+' · '+evidence;
+        $('#proposal-evidence').append(item);
+        markInk('circle',{cx:pin.point[0],cy:pin.point[1],r:4,fill:pin.gap_samples?'#b95211':'#0074d9'},proposalOverlay);
+        for(const route of routes) markInk('polyline',{points:route.path.map(point=>point.join(',')).join(' '),
+          fill:'none',stroke:'#0074d9','stroke-width':2},proposalOverlay);
+      });
+    }
+    if(report.draft_review){
+      const displayed=components.map(part=>({id:part.fields?.id.candidate,
+        value:part.fields?.value.candidate,pins:(part.pins||[]).map(pin=>
+          !pin.gap_samples&&pin.candidate_paths?.length===1?pin.candidate_paths[0]:null)}));
+      if(report.draft_review.pdf_sha256!==report.pdf_sha256
+          ||JSON.stringify(report.draft_review.components)!==JSON.stringify(displayed))
+        throw Error('The draft does not match the displayed proposals.');
+      proposalDraft=report.draft_review;
+    }
+    $('#proposal-confirm-label').hidden=!proposalDraft;
+    proposalExport.hidden=!proposalDraft;
+    $('#proposal-message').textContent=proposalDraft?'Review the highlighted routes before exporting.':'The report has unresolved proposals.';
+  }catch(error){
+    if(version===proposalVersion){
+      clearProposal();
+      $('#proposal-message').textContent=error.message;
+    }
+  }
+};
+proposalConfirm.onchange=()=>{proposalExport.disabled=!proposalConfirm.checked;};
+proposalExport.onclick=async()=>{
+  if(!proposalDraft||!proposalConfirm.checked)return;
+  const version=proposalVersion;
+  proposalExport.disabled=true;
+  proposalConfirm.disabled=true;
+  try{
+    const response=await fetch('/raster-export',{method:'POST',body:proposalSource.file,headers:{
+      'Content-Type':'application/pdf',
+      'X-Raster-Review':encodeURIComponent(JSON.stringify({...proposalDraft,confirmed:true}))
+    }});
+    if(!response.ok)throw Error(await response.text());
+    const blob=await response.blob();
+    if(version!==proposalVersion)return;
+    const url=URL.createObjectURL(blob), link=document.createElement('a');
+    link.href=url;
+    link.download='reviewed_rc.vult';
+    link.click();
+    setTimeout(()=>URL.revokeObjectURL(url),1000);
+    $('#proposal-message').textContent='Reviewed Vult downloaded.';
+  }catch(error){
+    if(version===proposalVersion)$('#proposal-message').textContent=error.message;
+  }finally{
+    if(version===proposalVersion){
+      proposalConfirm.disabled=false;
+      proposalExport.disabled=!proposalConfirm.checked;
+    }
+  }
+};
+function showPdfIntake(pages=[],review,file){
+  clearProposal();
+  proposalInput.value='';
+  proposalConfirm.disabled=false;
+  proposalSource=review?.pdf_sha256?{digest:review.pdf_sha256,file}:undefined;
   $('#pdf-intake').hidden=!pages.length;
   $('#pdf-pages').replaceChildren(...pages.map(page=>{
     const item=document.createElement('li');
@@ -452,7 +555,7 @@ async function openFile(file){
       :{netlist:/\.pdf$/i.test(file.name)?await pdfNetlist(file):await file.text()};
     if(version!==uploadVersion)return;
     if(model===null){await openAudit();return;}
-    showPdfIntake(model.pages,model.review);
+    showPdfIntake(model.pages,model.review,file);
     if(model.message)throw Error(model.message);
     load(model.netlist,model.graph,model.preview);
   }catch(error){

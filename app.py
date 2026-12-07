@@ -1,3 +1,4 @@
+from urllib.parse import unquote
 from http.server import BaseHTTPRequestHandler, HTTPServer
 from pathlib import Path
 import base64
@@ -10,6 +11,7 @@ from pypdfium2 import PdfiumError
 from circuit_graph import parse_netlist, to_netlist
 from converter import MONOTRON, ROOT, PdfImportError, analyze, analyze_netlist, pdf_preview, read_pdf_circuit, studio_netlist
 from monotron_audit import audit_monotron
+from scripts.review_raster_rc import review as review_raster
 
 
 class ConverterHandler(BaseHTTPRequestHandler):
@@ -81,12 +83,13 @@ class ConverterHandler(BaseHTTPRequestHandler):
             # A renderer error must not hide the classification or import error.
             try:
                 payload["review"] = self.page_preview(pdf, review_page)
+                payload["review"]["pdf_sha256"] = hashlib.sha256(pdf.read_bytes()).hexdigest()
             except (PdfiumError, ValueError):
                 pass
         self.reply_json(422, payload)
 
     def do_POST(self):
-        if self.path not in ("/convert", "/analyze", "/netlist", "/circuit-graph"):
+        if self.path not in ("/convert", "/analyze", "/netlist", "/circuit-graph", "/raster-export"):
             self.send_error(404)
             return
         try:
@@ -102,6 +105,19 @@ class ConverterHandler(BaseHTTPRequestHandler):
             with tempfile.TemporaryDirectory() as work:
                 pdf = Path(work) / "entrada.pdf"
                 pdf.write_bytes(data)
+                if self.path == "/raster-export":
+                    try:
+                        encoded = self.headers.get("X-Raster-Review", "")
+                        if len(encoded) > 16000:
+                            raise ValueError("The scan review is too large.")
+                        annotation = json.loads(unquote(encoded))
+                        if annotation.get("confirmed") is not True:
+                            raise ValueError("Confirm the scan review before exporting.")
+                        _, source = review_raster(pdf, annotation)
+                    except (AttributeError, KeyError, TypeError, PdfiumError) as exc:
+                        raise ValueError("Invalid scan review or unreadable PDF.") from exc
+                    self.reply(200, "text/plain; charset=utf-8", source.encode(), "reviewed_rc.vult")
+                    return
                 if self.path == "/circuit-graph":
                     if hashlib.sha256(data).hexdigest() == MONOTRON:
                         self.reply(409, "text/plain", b"Open the Monotron branch audit.")

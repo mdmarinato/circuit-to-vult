@@ -35,9 +35,19 @@ The three fixtures cover low-pass, high-pass and a deliberate open resistor pin.
 
 The original ten drafts still match the reference Vult. The high-pass scan at both tested angles now adds two matching drafts. The open resistor pin blocks drafts in all eleven conditions. A pin observation measures the candidate net set, including an empty set for the deliberately disconnected pin. Full 72 DPI and 96 DPI drafts remain pending.
 
+### Next OCR change
+
+The 96 DPI OCR follow-up increases correct fields from **4 to 10 of 24** across both contrast conditions and the three fixtures, with one fewer incorrect reading. It preserves all 12 verified drafts and the 11 open-pin controls. Stronger sharpening is limited to scans with adequate contrast, alongside the existing 72 DPI recovery. Independent OCR thresholds did not recover reliable 72 DPI labels. Full automatic drafts at both resolutions remain open. The online Studio still runs v0.3.0.
+
+### Independent raster OCR reference
+
+The Hidden Data Centre LPG/VCA is a separate field-reading benchmark. Its published image shows the KiCad feedback pair R5 (100 kΩ) and C2 (100 pF). The two components share the op-amp output and inverting-input nodes. The check reads four manually bounded fields at controlled reductions of the published raster. It does not infer wiring or export this active circuit. The repository also contains a 72 DPI raster PDF of a different LTspice drawing. [Published KiCad image](https://github.com/thehiddendatacentre/Single_Supply_Synth_Circuits/blob/bd3cfff1c277d348f0425132961e2a2fec6823a2/LPG_VCA/LPG_VCA.png) · [Native KiCad schematic](https://github.com/thehiddendatacentre/Single_Supply_Synth_Circuits/blob/bd3cfff1c277d348f0425132961e2a2fec6823a2/LPG_VCA/LPG_VCA/LPG_VCA.sch)
+
+Download the pinned PNG from that source and run `python scripts/check_external_rc_fields.py /path/to/LPG_VCA.png`. The script checks its SHA-256 before running. Its baseline matches 4/4 fields at 144 DPI, 2/4 at 96 DPI and 1/4 at 72 DPI. The upstream file is fetched separately and is not bundled.
+
 ## Reviewed RC netlist
 
-Select the symbol region and IN, OUT and ground anchors. Inspect the component values and wire paths. Export requires confirmation and the server checks the reviewed paths against the scanned image.
+Select the symbol region and IN, OUT and ground anchors. Expand a reference or value under the proposal evidence and select **Inspect crop** to see the label enlarged. Inspect the component values and wire paths. Export requires confirmation and the server checks the reviewed paths against the scanned image.
 
 ## Korg Monotron Delay
 

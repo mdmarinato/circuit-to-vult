@@ -238,6 +238,10 @@ async function main() {
         await generateOnPage();
         await page.locator("#proposal-message").getByText(/Review the highlighted routes/).waitFor();
         assert.equal(await page.locator("#proposal-overlay polyline").count(), 4);
+        await page.locator("#proposal-evidence summary").first().click();
+        await page.getByRole("button", { name: /Inspect crop/ }).first().click();
+        await page.locator("#proposal-crop").waitFor();
+        assert.ok(await page.locator("#proposal-crop").evaluate(canvas => canvas.width > 0 && canvas.height > 0));
         assert.ok(await page.locator("#proposal-export").isDisabled());
         await page.locator("#proposal-confirm").check();
         const capacitor = page.getByLabel("C Value", { exact: true });

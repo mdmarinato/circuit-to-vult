@@ -62,7 +62,7 @@ def review_image(pdf, annotation):
                 pixels_x, pixels_y = raster["srcsize"]
                 density = max(pixels_x / page.width, pixels_y / page.height)
                 if density < 2:
-                    strength = 200 if density < 1.15 else 120
+                    strength = 200 if density < 1.15 or light - dark >= 192 else 120
                     image = image.filter(ImageFilter.UnsharpMask(radius=1, percent=strength, threshold=3))
         return image
 

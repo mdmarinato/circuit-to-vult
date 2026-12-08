@@ -119,7 +119,7 @@ h1{margin:0;font-size:clamp(18px,3vw,26px);font-weight:700;letter-spacing:.04em}
   <p>Korg Monotron Delay schematic → Vult behavioral model → Web Audio at 48 kHz.</p>
   <p>The generator combines extracted circuit blocks with oscillator, filter and delay models. The audio callback runs JavaScript compiled from the Vult source below with vultc 0.4.15.</p>
   <nav class="files" aria-label="Download lab files">
-    <a download="monotron_DELAY_sch.pdf" href="data:application/pdf;base64,@@PDF@@">Schematic PDF</a>
+    <a href="https://www.korg.com/download/global/monotron_delay_schematic/monotron_DELAY_sch.pdf">Official schematic PDF</a>
     <a id="source-download" download="Player.vult">Vult source</a>
     <a href="" download="cyBORG-Delay-monotrem.html">Complete lab HTML</a>
   </nav>

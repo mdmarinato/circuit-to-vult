@@ -355,6 +355,13 @@ async function main() {
       await page.getByRole("button", { name: "Generate model" }).click();
       assert.equal((await analyzed).status(), 200);
       await page.getByText(title, { exact: true }).waitFor();
+      const play = page.getByRole("button", { name: "Play test signal" });
+      await play.click();
+      const stop = page.getByRole("button", { name: "Stop", exact: true });
+      await stop.waitFor();
+      assert.equal(await page.evaluate(() => audio.state), "running");
+      await stop.click();
+      await play.waitFor();
       const ended = page.waitForEvent("download");
       await page.getByRole("link", { name: "Export Vult" }).click();
       assert.equal((await ended).suggestedFilename(), filename);

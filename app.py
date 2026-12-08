@@ -1,3 +1,4 @@
+import argparse
 from urllib.parse import unquote
 from http.server import BaseHTTPRequestHandler, HTTPServer
 from pathlib import Path
@@ -10,7 +11,7 @@ from pypdfium2 import PdfiumError
 
 from circuit_graph import parse_netlist, to_netlist
 from converter import MONOTRON, ROOT, PdfImportError, analyze, analyze_netlist, pdf_preview, read_pdf_circuit, studio_netlist
-from monotron_audit import audit_monotron
+from monotron_audit import FIXTURE as MONOTRON_FIXTURE, audit_monotron
 from scripts.review_raster_rc import propose_scan, review_image, review as review_raster
 
 
@@ -28,7 +29,11 @@ class ConverterHandler(BaseHTTPRequestHandler):
             self.reply(200, "text/html; charset=utf-8", (ROOT / "web/circuit-studio.html").read_bytes())
             return
         if self.path in ("/studio/monotron-audit", "/studio/monotron-audit?case=open"):
-            audit = audit_monotron(open_wire=self.path.endswith("?case=open"))
+            try:
+                audit = audit_monotron(open_wire=self.path.endswith("?case=open"))
+            except FileNotFoundError:
+                self.reply(503, "text/plain", b"Run python scripts/prepare_reference.py to prepare the Monotron audit.")
+                return
             self.reply(200, "application/json", json.dumps(audit).encode())
             return
         if self.path == "/studio/monotron-crop":
@@ -178,4 +183,10 @@ class ConverterHandler(BaseHTTPRequestHandler):
 
 
 if __name__ == "__main__":
-    HTTPServer(("0.0.0.0", 3000), ConverterHandler).serve_forever()
+    parser = argparse.ArgumentParser(description="Run the local Circuit2DSP service.")
+    parser.add_argument("--host", default="127.0.0.1")
+    parser.add_argument("--port", type=int, default=3000)
+    args = parser.parse_args()
+    with HTTPServer((args.host, args.port), ConverterHandler) as server:
+        print(f"Circuit2DSP is listening on http://{args.host}:{server.server_port}/", flush=True)
+        server.serve_forever()

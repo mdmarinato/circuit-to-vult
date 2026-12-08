@@ -2,6 +2,10 @@
 
 [Release plan](#release-10) · [Proofs of concept](#proof-of-concept-suite) · [Verification commands](#verify-and-rebuild) · [Research references](#external-tools-and-research-references) · [Verification results](#verification-evidence)
 
+## Release 0.1.0
+
+The first release packages the verified local workflows below, including export and browser audition. It ships the original examples, regression fixtures and the compiled Monotron behavioral player. Prepare the official Korg schematic separately for the branch audit. The milestones in the next section define the wider 1.0 target.
+
 ## Release 1.0
 
 Release 1.0 targets a local PDF-to-Vult workflow with reproducible installation and a published support matrix. The supported scope comes from verified fixtures.
@@ -29,16 +33,21 @@ Hardware capture, PCB photo conversion, native hosts and full commercial-instrum
 
 ## Verify and rebuild
 
+Install Tesseract, Chromium and the ngspice shared library (`libngspice0` on Debian 13). In the project's virtual environment, run:
+
 ```sh
+python -m pip install -r requirements-review.txt
+npm ci
+python scripts/prepare_reference.py
 python -m unittest discover -s tests -v
 python scripts/check_examples.py
 python scripts/check_studio.py
 python scripts/build_lab.py --compiler node_modules/.bin/vultc
 ```
 
-The Circuit2DSP check requires Playwright for Node, Chromium and the ngspice shared library. For the tested Playwright version, run `npm install --no-save --package-lock=false playwright@1.62.1`. Chromium defaults to `/usr/bin/chromium` and can be set with `CHROMIUM_PATH`. It compares 48 kHz impulse responses from the browser solver and compiled Vult, and checks gain and phase against ngspice for the loaded RC ladder, the two second-order examples, and the isolated Korg branch. See [test requirements, test conditions and results](#circuit2dsp-verification-at-48-khz).
+The Circuit2DSP check requires Playwright for Node, Chromium and the ngspice shared library. Playwright is pinned in package-lock.json. Chromium defaults to `/usr/bin/chromium` and can be set with `CHROMIUM_PATH`. It compares 48 kHz impulse responses from the browser solver and compiled Vult, and checks gain and phase against ngspice for the loaded RC ladder, the two second-order examples, and the isolated Korg branch. See [test requirements, test conditions and results](#circuit2dsp-verification-at-48-khz).
 
-The lab build regenerates the tracked `monotron.html` using the locked Vult compiler. It embeds the reference PDF, exact compiler input, and generated JavaScript. Playback requires only the HTML and a browser.
+The lab build regenerates the tracked `monotron.html` using the locked Vult compiler. It links to the official reference PDF and embeds the exact compiler input and generated JavaScript. Playback requires only the HTML and a browser.
 
 ## Project map
 
@@ -231,7 +240,7 @@ The browser converter began in `5ceed53`. The offline Monotron lab and Workbench
 
 ### Phase 3 · Korg ground truth and scoped pin audit
 
-**Delivered for a bounded region.** The bundled one-page vector [Korg schematic](examples/monotron_DELAY_sch.pdf) is the reference. Commit `cae78bb` added the [annotated fixture](fixtures/monotron/r71-c21.json), [source crop](fixtures/monotron/r71-c21.png), and the scoped reader in `monotron_audit.py`. This is the implemented form of the original plan's proposed `r71_c21.truth.json`. The fixture records source, page, coordinates from the upper left, values, junctions, terminal assignments and open-wire geometry.
+**Delivered for a bounded region.** The one-page vector [Korg schematic](https://www.korg.com/download/global/monotron_delay_schematic/monotron_DELAY_sch.pdf) is the reference. Prepare the local PDF and audit crop with `python scripts/prepare_reference.py`. Commit `cae78bb` added the [annotated fixture](fixtures/monotron/r71-c21.json), source crop, and the scoped reader in `monotron_audit.py`. This is the implemented form of the original plan's proposed `r71_c21.truth.json`. The fixture records source, page, coordinates from the upper left, values, junctions, terminal assignments and open-wire geometry.
 
 - **Electrical topology.** R71 (4.7 kΩ) and C21 (3300 pF) form a series branch in parallel with R73 (5.6 kΩ). The pins span three nodes. The `audio` label lies on the other side of R78. R73 and C19 supply nearby competing text. Compare the four R71/C21 terminals and the two R73 terminals individually.
 - **Baseline finding.** The general extractor reported 142 candidates, 132 with value text and 63 with at least one connected pin. It missed all four R71/C21 terminal assignments and omitted the visible R51 and C19 candidates in that run. Doubling the extracted R71 or C21 value left the behavioral Vult statements unchanged. The source ZIP's count of 118 unique designators represents an earlier reported baseline. Candidate counts and validated inventories are different measurements. Suspect designators such as `C41748` and `C41749` still need manual review before a complete inventory can be claimed.
@@ -342,9 +351,9 @@ The fixture variants update only one selectable value. Doubling either component
 
 ### Korg Monotron Delay
 
-The following baseline observations describe the general extractor at commit `7bb715b`. The dedicated audit results appear in [Circuit2DSP verification at 48 kHz](#circuit2dsp-verification-at-48-khz). [Bundled schematic](examples/monotron_DELAY_sch.pdf), page 1. [Official source](https://www.korg.com/download/global/monotron_delay_schematic/monotron_DELAY_sch.pdf).
+The following baseline observations describe the general extractor at commit `7bb715b`. The dedicated audit results appear in [Circuit2DSP verification at 48 kHz](#circuit2dsp-verification-at-48-khz). The reference is on page 1. [Official source](https://www.korg.com/download/global/monotron_delay_schematic/monotron_DELAY_sch.pdf).
 
-![Korg schematic crop showing R71 and C21 below R73, with the C18 and R65 junction at left and the R78 path to audio at right](fixtures/monotron/r71-c21.png)
+To inspect the annotated R71/C21 crop, prepare the reference locally and open the Studio audit.
 
 The crop spans `(550, 42, 790, 210)` in PDF points, with the origin at the top left. Approximate terminal positions below use the points where the illustrated device meets its lead. Left and right are local pin names assigned for this annotation.
 

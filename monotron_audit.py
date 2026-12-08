@@ -1,4 +1,4 @@
-"""Audit the annotated passive branch on page 1 of the bundled schematic."""
+"""Audit the annotated passive branch on page 1 of the locally prepared schematic."""
 
 import json
 from pathlib import Path

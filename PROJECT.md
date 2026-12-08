@@ -6,9 +6,9 @@ Studio extracts RC symbol labels, values and pin connections from a selected reg
 
 ## Current deployment
 
-The [live Circuit2DSP Studio](https://freeforge.mdmarinato.workers.dev/circuit2vult/) runs on the Oracle VPS behind a Cloudflare Tunnel. The freeforge Worker forwards this path to a dedicated tunnel origin. The public path was checked with a fixture PDF upload, OCR of C1 (100 nF) and R1 (10 kΩ), and a confirmed Vult download. The Studio includes the browser solver, value controls, a listening probe, model equations and generated Vult. POC 00 is available from **Reference tests**.
+The [live Circuit2DSP Studio](https://freeforge.mdmarinato.workers.dev/circuit2vult/) runs on the Oracle VPS behind a Cloudflare Tunnel. The freeforge Worker forwards this path to a dedicated tunnel origin. The public path was checked with fixture PDF uploads, OCR of C1 (100 nF) and R1 (10 kΩ), and matching Vult exports at −1° and +1°. Both tilted open-pin controls withheld the draft. The Studio includes the browser solver, value controls, a listening probe, model equations and generated Vult. POC 00 is available from **Reference tests**.
 
-The VPS uses a separate loopback systemd service on port 3010. The production service is pinned to revision `2320db9`. New recognition changes require a deployment and a repeat of the public PDF check. The origin hostname currently also accepts public requests. Routing it exclusively through the Worker would require an Access policy and service credentials.
+The VPS uses a separate loopback systemd service on port 3010. The verified production deployment uses tag `v0.3.0`. New recognition changes require a deployment and a repeat of the public PDF check. The origin hostname currently also accepts public requests. Routing it exclusively through the Worker would require an Access policy and service credentials.
 
 ## Verified coverage
 
@@ -115,6 +115,10 @@ python3 -m venv .venv
 npm ci --omit=dev
 .venv/bin/python app.py --port 3010
 ```
+
+On the Oracle Linux 9 x86-64 deployment, Python 3.12 and Git came from BaseOS and AppStream, Node.js from the `nodejs:22/common` module, and Tesseract with `tesseract-langpack-eng` from Oracle Developer EPEL. Check `tesseract --list-langs` for `eng` and install the pinned dependencies in the virtual environment. The 1 GiB VM ran out of memory during package installation. A 2 GiB swap file and separate package transactions allowed setup to finish.
+
+For an application-only update on this VM, fetch the verified Git tag, record the current revision, check out the tag, and restart `circuit2vult.service`. Check the loopback endpoint before testing the public link. The service can take a few seconds to start. Restore the preceding revision and restart if the new revision fails. The VPS checkout uses the public GitHub repository. An API token is needed for a Wrangler deployment when Worker code or configuration changes.
 
 Run that final command under a separate systemd service using a dedicated unprivileged account and the checkout as its working directory. Keep the listener on loopback. In Cloudflare Tunnel, add a tunnel origin hostname pointing to `http://127.0.0.1:3010`. Restrict the origin hostname to the Worker using Cloudflare Access and a service token, supplied to the Worker as secrets.
 

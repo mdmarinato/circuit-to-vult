@@ -32,6 +32,12 @@ Open **http://127.0.0.1:3000/**. In Workbench, upload the [RC schematic](example
 
 Uploads are limited to 10 MB and PDFs to 20 pages. Studio scan proposals require Tesseract and `python -m pip install -r requirements-review.txt`. Review and confirm the proposed components and wire paths before export. [Scan review and export](PROJECT.md#reviewed-rc-netlist)
 
+See the [project record](PROJECT.md) for tested scan conditions, known limits and planned work.
+
+## Releases
+
+Download the source archive, standalone Monotron player and checksum file from the [latest release](https://github.com/mdmarinato/circuit-to-vult/releases/latest). Run `sha256sum -c SHA256SUMS.txt` in the download directory. Open `monotron.html` directly for the player or use Quick start for Studio.
+
 ## Monotron reference audit
 
 For the scoped Studio audit, run `python scripts/prepare_reference.py` once. It downloads the official schematic, verifies its SHA-256 and prepares the local crop. To use a copy you already downloaded, pass `--pdf /path/to/monotron_DELAY_sch.pdf`. The behavioral player is available from the release. The audit verifies one RC branch. [Monotron evidence](PROJECT.md#korg-monotron-delay)

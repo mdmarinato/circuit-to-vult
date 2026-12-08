@@ -13,7 +13,7 @@ import sys
 
 import numpy as np
 import pdfplumber
-from PIL import Image, ImageOps
+from PIL import Image, ImageFilter, ImageOps
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from converter import analyze_netlist
@@ -50,7 +50,18 @@ def review_image(pdf, annotation):
             raise ValueError("Supply a single-page raster PDF.")
         if not 0 < max(page.width, page.height) <= 1200:
             raise ValueError("The scanned page exceeds the review size limit.")
-        return page.to_image(resolution=144, antialias=True).original.convert("L")
+        image = page.to_image(resolution=144, antialias=True).original.convert("L")
+        dark, light = image.getextrema()
+        # Restore pale linework while leaving near-uniform backgrounds alone.
+        if 32 <= light - dark < 192:
+            image = ImageOps.autocontrast(image)
+        if len(page.images) == 1:
+            raster = page.images[0]
+            if raster["width"] == page.width and raster["height"] == page.height:
+                pixels_x, pixels_y = raster["srcsize"]
+                if max(pixels_x / page.width, pixels_y / page.height) < 2:
+                    image = image.filter(ImageFilter.UnsharpMask(radius=1, percent=120, threshold=3))
+        return image
 
 
 def review(pdf, annotation):
@@ -95,17 +106,22 @@ def review(pdf, annotation):
     return netlist, analyze_netlist(netlist.encode())["source"]
 
 
-def read_field(image, bounds, pattern, alphabet, rotation=0):
+def read_field(image, bounds, pattern, alphabet, rotation=0, scale=None, psm=7):
     x0, y0, x1, y1 = bounds
     if (any(type(point) is not int for point in bounds)
             or not (0 <= x0 < x1 <= image.width and 0 <= y0 < y1 <= image.height)):
         raise ValueError("An OCR crop is outside the preview.")
     crop = image.crop(bounds).rotate(rotation, expand=True)
-    crop = crop.resize((crop.width * 3, crop.height * 3), Image.Resampling.BICUBIC)
+    # The rotated fallback crops are tighter than the horizontal field crops.
+    if scale is None:
+        scale = 3 if rotation else 4
+    crop = crop.resize((crop.width * scale, crop.height * scale), Image.Resampling.BICUBIC)
+    # Normalize OCR contrast without changing the wire-validation image.
+    crop = ImageOps.autocontrast(crop)
     data = BytesIO()
     ImageOps.expand(crop, border=15, fill=255).save(data, format="PNG")
     result = subprocess.run(
-        ["tesseract", "stdin", "stdout", "--psm", "7", "-c", f"tessedit_char_whitelist={alphabet}"],
+        ["tesseract", "stdin", "stdout", "--psm", str(psm), "-c", f"tessedit_char_whitelist={alphabet}"],
         input=data.getvalue(),
         capture_output=True, check=True, timeout=15,
         env={"OMP_THREAD_LIMIT": "1", **os.environ},
@@ -120,7 +136,7 @@ def suggest_fields(pdf, annotation):
     return read_fields(review_image(pdf, annotation), annotation)
 
 
-def read_fields(image, annotation):
+def read_fields(image, annotation, *, alternate_scale=False):
     fields = {
         "id": (re.compile(r"[RC][0-9]+"), "RC0123456789"),
         "value": (re.compile(r"[0-9]+(?:\.[0-9]+)?(?:meg|[kmunp])"), "0123456789.kKmunpeg"),
@@ -133,13 +149,45 @@ def read_fields(image, annotation):
         boxes = locate_fields(image, part["pins"])
         entry = {}
         for field, options in fields.items():
-            readings = [{"box": box, **read_field(image, box, *options)} for box in boxes]
+            readings = [{"box": box, **read_field(image, box, *options, scale=2 if alternate_scale else None)}
+                        for box in boxes]
+            if field == "id" and not any(item["candidate"] for item in readings):
+                # A capacitor plate can enter a label crop from its left edge.
+                # Retry past a clear gutter only when the first column contains ink.
+                for left, top, right, bottom in boxes:
+                    columns = np.asarray(image.crop((left, top, right, bottom))).min(axis=0)
+                    if columns[0] >= 190:
+                        continue
+                    for offset in range(1, len(columns) // 4 + 1):
+                        if min(columns[offset:offset + 2]) >= 190:
+                            box = [left + offset, top, right, bottom]
+                            readings.append({"box": box, **read_field(image, box, *options)})
+                            break
             if not any(item["candidate"] for item in readings):
                 box = rotated_field_box(image, part["pins"], field)
                 if box:
                     readings.extend({"box": box, "rotation": rotation,
-                                     **read_field(image, box, *options, rotation=rotation)}
+                                     **read_field(image, box, *options, rotation=rotation,
+                                                  scale=5 if alternate_scale and field == "id" else None)}
                                     for rotation in (90, 270))
+            for reading in readings:
+                if field == "value" and reading.get("rotation") and reading["candidate"]:
+                    # A clipped rotated digit can still form a valid electrical value.
+                    checks = []
+                    for scale in (2, 4):
+                        check = read_field(image, reading["box"], *options,
+                                           rotation=reading["rotation"], scale=scale)
+                        checks.append(check["raw"])
+                        if check["candidate"] == reading["candidate"]:
+                            break
+                    else:
+                        # An isolated rotated value can be segmented as a single word.
+                        words = [read_field(image, reading["box"], *options, rotation=reading["rotation"],
+                                            scale=size, psm=8) for size in (2, 3, 4)]
+                        reading["word_readings"] = [word["raw"] for word in words]
+                        choices = {word["candidate"] for word in words}
+                        reading["candidate"] = choices.pop() if len(choices) == 1 else None
+                    reading["scale_checks"] = checks
             candidates = {item["candidate"] for item in readings if item["candidate"] is not None}
             entry[field] = {"readings": readings,
                             "candidate": candidates.pop() if len(candidates) == 1 else None}
@@ -278,15 +326,23 @@ def propose_scan(pdf, annotation):
         return {**metadata, "status": "unresolved_symbols", "symbols": bodies}
     ink = np.asarray(image) < 190
     components = probe_pins(ink, bodies)
-    fields = read_fields(image, {"components": [
+    field_annotation = {"components": [
         {"pins": [{"path": [pin["point"]]} for pin in part["pins"]]} for part in components
-    ]})
+    ]}
+    fields = read_fields(image, field_annotation)
     for part, readings in zip(components, fields):
         part["fields"] = readings
         for pin in part["pins"]:
             pin["candidate_paths"] = candidate_paths(ink, pin, anchors)
     report = {**metadata, "status": "needs_review", "components": components}
     draft = draft_components(components)
+    if (draft is None and all(len(pin["candidate_paths"]) == 1 for part in components for pin in part["pins"])):
+        # Retry incomplete text only when the geometry supports a unique route at every pin.
+        alternate = read_fields(image, field_annotation, alternate_scale=True)
+        candidates = [{**part, "fields": fields} for part, fields in zip(components, alternate)]
+        draft = draft_components(candidates)
+        if draft is not None:
+            report["components"] = candidates
     if draft is not None:
         report["draft_review"] = {"pdf_sha256": annotation["pdf_sha256"],
                                   "confirmed": False, "components": draft}

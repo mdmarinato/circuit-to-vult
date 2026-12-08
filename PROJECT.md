@@ -35,6 +35,10 @@ The three fixtures cover low-pass, high-pass and a deliberate open resistor pin.
 
 The original ten drafts still match the reference Vult. The high-pass scan at both tested angles now adds two matching drafts. The open resistor pin blocks drafts in all eleven conditions. A pin observation measures the candidate net set, including an empty set for the deliberately disconnected pin. Full 72 DPI and 96 DPI drafts remain pending.
 
+### Next OCR change
+
+The 96 DPI OCR follow-up increases correct fields from **4 to 10 of 24** across both contrast conditions and the three fixtures, with one fewer incorrect reading. It preserves all 12 verified drafts and the 11 open-pin controls. Stronger sharpening is limited to scans with adequate contrast, alongside the existing 72 DPI recovery. Independent OCR thresholds did not recover reliable 72 DPI labels. Full automatic drafts at both resolutions remain open. The online Studio still runs v0.3.0.
+
 ## Reviewed RC netlist
 
 Select the symbol region and IN, OUT and ground anchors. Inspect the component values and wire paths. Export requires confirmation and the server checks the reviewed paths against the scanned image.

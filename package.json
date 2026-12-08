@@ -1,5 +1,11 @@
 {
   "name": "circuit2vult",
   "private": true,
-  "dependencies": { "vult": "0.4.15" }
+  "dependencies": {
+    "vult": "0.4.15"
+  },
+  "devDependencies": {
+    "playwright": "1.62.1"
+  },
+  "version": "0.1.0"
 }

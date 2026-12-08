@@ -2,3 +2,7 @@ __pycache__/
 
 .venv/
 node_modules/
+
+# Locally prepared Korg reference material.
+/examples/monotron_DELAY_sch.pdf
+/fixtures/monotron/r71-c21.png

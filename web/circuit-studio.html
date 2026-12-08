@@ -320,7 +320,7 @@ async function pdfText(f){if(!window.pdfjsLib){await new Promise((ok,no)=>{const
 async function openAudit(){
   const open=$('#audit-open').checked;
   const response=await fetch('/studio/monotron-audit'+(open?'?case=open':''));
-  if(!response.ok)throw Error('Could not load the schematic audit.');
+  if(!response.ok)throw Error(await response.text());
   const audit=await response.json();
   $('#audit-source').textContent=audit.source+' · page '+audit.page+' · coordinates measured from the top left';
   const crop=$('#audit-crop');

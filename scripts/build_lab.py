@@ -1,6 +1,5 @@
 """Build the offline instrument from the reference schematic."""
 import argparse
-import base64
 from hashlib import sha256
 from html import escape
 from pathlib import Path
@@ -31,7 +30,6 @@ def build(compiler):
     page = (ROOT / "web/lab.html.in").read_text()
     for token, value in {
         "EVIDENCE": escape("\n".join(result["evidence"])),
-        "PDF": base64.b64encode(pdf).decode(),
         "SOURCE": escape(source),
         "KERNEL": kernel,
         "PDF_HASH": sha256(pdf).hexdigest(),

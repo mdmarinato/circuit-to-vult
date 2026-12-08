@@ -8,7 +8,7 @@ Studio extracts RC symbol labels, values and pin connections from a selected reg
 
 The [live Circuit2DSP Studio](https://freeforge.mdmarinato.workers.dev/circuit2vult/) runs on the Oracle VPS behind a Cloudflare Tunnel. The freeforge Worker forwards this path to a dedicated tunnel origin. The public path was checked with fixture PDF uploads, OCR of C1 (100 nF) and R1 (10 kΩ), and matching Vult exports at −1° and +1°. Both tilted open-pin controls withheld the draft. The Studio includes the browser solver, value controls, a listening probe, model equations and generated Vult. POC 00 is available from **Reference tests**.
 
-The VPS uses a separate loopback systemd service on port 3010. The verified production deployment uses tag `v0.3.0`. New recognition changes require a deployment and a repeat of the public PDF check. The origin hostname currently also accepts public requests. Routing it exclusively through the Worker would require an Access policy and service credentials.
+The VPS uses a separate loopback systemd service on port 3010. The verified production deployment uses revision `b605517`, the application revision packaged in v0.3.1. New recognition changes require a deployment and a repeat of the public PDF check. The origin hostname currently also accepts public requests. Routing it exclusively through the Worker would require an Access policy and service credentials.
 
 ## Verified coverage
 
@@ -35,9 +35,9 @@ The three fixtures cover low-pass, high-pass and a deliberate open resistor pin.
 
 The original ten drafts still match the reference Vult. The high-pass scan at both tested angles now adds two matching drafts. The open resistor pin blocks drafts in all eleven conditions. A pin observation measures the candidate net set, including an empty set for the deliberately disconnected pin. Full 72 DPI and 96 DPI drafts remain pending.
 
-### Next OCR change
+### OCR in v0.3.1
 
-The 96 DPI OCR follow-up increases correct fields from **4 to 10 of 24** across both contrast conditions and the three fixtures, with one fewer incorrect reading. It preserves all 12 verified drafts and the 11 open-pin controls. Stronger sharpening is limited to scans with adequate contrast, alongside the existing 72 DPI recovery. Independent OCR thresholds did not recover reliable 72 DPI labels. Full automatic drafts at both resolutions remain open. The online Studio still runs v0.3.0.
+The 96 DPI OCR follow-up increases correct fields from **4 to 10 of 24** across both contrast conditions and the three fixtures, with one fewer incorrect reading. It preserves all 12 verified drafts and the 11 open-pin controls. Stronger sharpening is limited to scans with adequate contrast, alongside the existing 72 DPI recovery. Independent OCR thresholds did not recover reliable 72 DPI labels. Full automatic drafts at both resolutions remain open. The online Studio includes this change.
 
 ### Independent raster OCR reference
 

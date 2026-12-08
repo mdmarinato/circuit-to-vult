@@ -22,7 +22,13 @@ Select the symbol region and IN, OUT and ground anchors. Inspect the component v
 
 ## Korg Monotron Delay
 
+POC 00 is one entry in the Studio reference tests.
+
 The instrument is a behavioral player. The electrical audit covers the R71/C21/R73 branch and its open-wire control. Prepare the official PDF with the command below. Full schematic recovery and electrical validation of the complete instrument remain open.
+
+## Hosting
+
+The Studio page can run from a static host for the built-in examples and text netlists. Full PDF recognition, local OCR, confirmed scan review and Vult generation use the Python service. To publish the complete workflow, run that service on an application host and serve both the UI and API from the same origin. A Cloudflare Tunnel can route a public hostname to that service. GitHub Pages can host the static examples.
 
 ## Plans
 
@@ -48,7 +54,7 @@ python scripts/check_degraded_scans.py /tmp/circuit-degraded-scans.json
 python scripts/build_lab.py --compiler node_modules/.bin/vultc
 ```
 
-The Circuit2DSP check requires Playwright for Node, Chromium and the ngspice shared library. Playwright is pinned in package-lock.json. Chromium defaults to `/usr/bin/chromium` and can be set with `CHROMIUM_PATH`. It compares 48 kHz impulse responses from the browser solver and compiled Vult, and checks gain and phase against ngspice for the loaded RC ladder, the two second-order examples, and the isolated Korg branch. See [test requirements, test conditions and results](#circuit2dsp-verification-at-48-khz).
+The Circuit2DSP check requires Playwright for Node, Chromium and the ngspice shared library. Playwright is pinned in package-lock.json. Chromium defaults to `/usr/bin/chromium` and can be set with `CHROMIUM_PATH`. It compares 48 kHz impulse responses from the browser solver and compiled Vult, and checks gain and phase against ngspice for the loaded RC ladder, the two second-order examples, and the isolated Korg branch. See the [48 kHz verification record](https://github.com/mdmarinato/circuit-to-vult/blob/v0.1.0/PROJECT.md#circuit2dsp-verification-at-48-khz).
 
 The lab build regenerates the tracked `monotron.html` using the locked Vult compiler. It links to the official reference PDF and embeds the exact compiler input and generated JavaScript. Playback requires only the HTML and a browser.
 

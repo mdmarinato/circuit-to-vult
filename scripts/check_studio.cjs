@@ -54,7 +54,7 @@ async function main() {
     page.setDefaultTimeout(10000);
     const errors = [];
     page.on("pageerror", error => errors.push(error.message));
-    await page.goto(url + "/studio");
+    await page.goto(url + "/");
     let maxError = 0;
     const cases = [
       [fixture, 10000, 100e-9, "10k", "100n"],
@@ -240,9 +240,20 @@ async function main() {
         assert.equal(await page.locator("#proposal-overlay polyline").count(), 4);
         assert.ok(await page.locator("#proposal-export").isDisabled());
         await page.locator("#proposal-confirm").check();
+        const capacitor = page.getByLabel("C Value", { exact: true });
+        await capacitor.fill("");
+        assert.ok(await page.locator("#proposal-export").isDisabled());
+        await capacitor.fill("100n");
+        await page.locator("#proposal-confirm").check();
         const downloaded = page.waitForEvent("download");
         await page.locator("#proposal-export").click();
         assert.equal(fs.readFileSync(await (await downloaded).path(), "utf8"), raster_vult[variant]);
+        assert.equal(await page.locator("#vult").textContent(), raster_vult[variant]);
+        assert.equal(await page.locator("#ctl input").count(), 2);
+        await page.locator("#ctl input").first().fill("0.5");
+        await page.locator("#t3").click();
+        await page.locator("#vult").getByText(/fun filter_sample/).waitFor();
+        assert.notEqual(await page.locator("#vult").textContent(), raster_vult[variant]);
       }
     }
 

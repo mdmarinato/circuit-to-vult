@@ -15,8 +15,12 @@ C1 out 0 100n
 <details><summary>Input PDF fingerprint (SHA-256)</summary><pre id="hash"></pre></details>
 <details><summary>Generated Vult</summary><pre id="source"></pre></details><a id="download">Export Vult</a>
 <div id="preview"><h3>Audition</h3><p>A quiet sawtooth test signal feeds the compiled filter.</p><label id="parameter" hidden><span></span> <input type="range" min="1" max="100" value="100"> <output></output></label><button id="play">Play test signal</button></div>
-<a id="reference" href="/monotron" hidden>Open reference instrument</a></section></main>
+<a id="reference" href="/references/poc-00" hidden>Open reference instrument</a></section></main>
 <script>
+const mount=location.pathname.startsWith('/circuit/')?'/circuit':'';
+for(const link of document.querySelectorAll('a[href^="/"]')){
+  link.setAttribute('href',mount+link.getAttribute('href'));
+}
 const el=id=>document.getElementById(id);
 const form=document.querySelector('form'), slider=el('parameter').querySelector('input');
 let audio, engine, sourceURL;
@@ -67,7 +71,7 @@ form.onsubmit=async event=>{
   await stop();if(sourceURL)URL.revokeObjectURL(sourceURL);el('status').textContent='Reading schematic…';
   try{
     const file=form.querySelector('input').files[0];
-    const response=await fetch('/analyze',{method:'POST',body:file,
+    const response=await fetch(mount+'/analyze',{method:'POST',body:file,
       headers:{'Content-Type':/\.pdf$/i.test(file.name)?'application/pdf':'text/plain','X-PDF-Intake':'1'}});
     if(!response.headers.get('Content-Type')?.startsWith('application/json'))throw Error(await response.text());
     const data=await response.json(), reference=data.kind==='reference';

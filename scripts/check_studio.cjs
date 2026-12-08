@@ -49,7 +49,7 @@ async function main() {
     const page = await browser.newPage();
     await page.route("**/*", route => {
       const requestUrl = new URL(route.request().url());
-      return requestUrl.origin === url ? route.continue() : route.abort();
+      return requestUrl.origin === new URL(url).origin ? route.continue() : route.abort();
     });
     page.setDefaultTimeout(10000);
     const errors = [];

@@ -114,7 +114,8 @@ i{color:var(--dim);font-style:normal}b.v{color:var(--c);font-weight:600}
 <p style="color:var(--dim);margin:.6rem 0 0;font-size:12px">Hover a line or a part to link them. Upload a PDF with a text netlist block (<code>.netlist … .end</code>), a supported vector drawing or a single-page RC scan. Vult source targets the output node. The listening probe uses the live browser solver.</p></aside>
 </main>
 <script>
-const hostedStudio=['/', '/studio'].includes(location.pathname) && location.protocol !== 'file:';
+const mount=location.pathname.startsWith('/circuit/')?'/circuit':'';
+const hostedStudio=['/', '/studio'].includes(location.pathname.slice(mount.length)) && location.protocol !== 'file:';
 const $=s=>document.querySelector(s),SI={g:1e9,meg:1e6,k:1e3,m:1e-3,u:1e-6,n:1e-9,p:1e-12};
 const PRE={"RC low-pass":".netlist\nR1 in out 10k\nC1 out 0 100n\n.end","Two RC + pot (loaded)":".netlist\nVR1 in a 22k\nC1 a 0 10n\nR2 a out 10k\nC2 out 0 4.7n\n.end","Sallen-Key low-pass (op-amp)":".netlist\nR1 in a 10k\nR2 a b 10k\nC1 a out 20n\nC2 b 0 5n\nO1 out out b\n.end","RLC resonant":".netlist\nR1 in a 300\nL1 a out 100m\nC1 out 0 100n\n.end"};
 let C=[],nodes,NI,N,M,Ainv,fs=48000,probe,pos={},x=new Float64Array(1),ctx,proc,playing=0,ph=0,ring=new Float32Array(300),rin=new Float32Array(300),rw=0,dirty=0,ES=[];
@@ -346,7 +347,7 @@ if(hostedStudio){
       ? [c.n,nodes[c.o],nodes[c.a],nodes[c.b]].join(' ')
       : [c.n,nodes[c.a],nodes[c.b],c.v.toLocaleString('en-US',{useGrouping:false,maximumFractionDigits:20})].join(' ')).join('\n');
     try{
-      const response=await fetch('/convert',{method:'POST',body:netlist,headers:{'Content-Type':'text/plain'}});
+      const response=await fetch(mount+'/convert',{method:'POST',body:netlist,headers:{'Content-Type':'text/plain'}});
       const source=await response.text();
       if(!response.ok)throw Error(source);
       if(revision===vultRevision)$('#vult').textContent=source;
@@ -361,12 +362,12 @@ async function pdfText(f){if(!window.pdfjsLib){await new Promise((ok,no)=>{const
  const d=await pdfjsLib.getDocument({data:await f.arrayBuffer(),isEvalSupported:false}).promise;let t='';for(let i=1;i<=Math.min(d.numPages,20);i++){const c=await(await d.getPage(i)).getTextContent();let y=null;for(const it of c.items){const q=Math.round(it.transform[5]);t+=(y!==null&&q!==y?'\n':' ')+it.str;y=q}t+='\n'}return t}
 async function openAudit(){
   const open=$('#audit-open').checked;
-  const response=await fetch('/studio/monotron-audit'+(open?'?case=open':''));
+  const response=await fetch(mount+'/studio/monotron-audit'+(open?'?case=open':''));
   if(!response.ok)throw Error(await response.text());
   const audit=await response.json();
   $('#audit-source').textContent=audit.source+' · page '+audit.page+' · coordinates measured from the top left';
   const crop=$('#audit-crop');
-  crop.src='/studio/monotron-crop';
+  crop.src=mount+'/studio/monotron-crop';
   const [left,top,right,bottom]=audit.crop;
   const markers=$('#audit-markers');
   markers.setAttribute('viewBox',[left,top,right-left,bottom-top].join(' '));
@@ -399,7 +400,7 @@ if(hostedStudio){
 }
 async function hostedGraph(file){
   const isPdf=/\.pdf$/i.test(file.name);
-  const response=await fetch('/circuit-graph',{method:'POST',body:file,
+  const response=await fetch(mount+'/circuit-graph',{method:'POST',body:file,
     headers:{'Content-Type':isPdf?'application/pdf':'text/plain','X-Circuit-Preview':'1','X-PDF-Intake':'1'}});
   if(response.ok)return response.json();
   if(response.status===409)return null;
@@ -612,7 +613,7 @@ proposalSetup.onsubmit=async event=>{
       net_anchors:{in:input,out:output,0:ground}};
     proposalGenerate.disabled=true;
     $('#proposal-message').textContent='Generating proposals…';
-    const response=await fetch('/raster-proposal',{method:'POST',body:proposalSource.file,headers:{
+    const response=await fetch(mount+'/raster-proposal',{method:'POST',body:proposalSource.file,headers:{
       'Content-Type':'application/pdf','X-Raster-Review':encodeURIComponent(JSON.stringify(annotation))
     }});
     if(!response.ok)throw Error(await response.text());
@@ -637,7 +638,7 @@ proposalExport.onclick=async()=>{
   const fields=[...$('#proposal-fields').querySelectorAll('input')];
   fields.forEach(field=>field.disabled=true);
   try{
-    const response=await fetch('/raster-export',{method:'POST',body:proposalSource.file,headers:{
+    const response=await fetch(mount+'/raster-export',{method:'POST',body:proposalSource.file,headers:{
       'Content-Type':'application/pdf',
       'Accept':'application/json',
       'X-Raster-Review':encodeURIComponent(JSON.stringify({...proposalDraft,confirmed:true}))
@@ -711,7 +712,7 @@ async function openFile(file){
     if(version===uploadVersion)$('#msg').textContent=error.message;
   }
 }
-if(!hostedStudio)$('#reference-player').href='../monotron.html';
+$('#reference-player').href=hostedStudio?mount+'/references/poc-00':'../monotron.html';
 $('#file').onchange=e=>openFile(e.target.files[0]);
 addEventListener('dragover',e=>{e.preventDefault();document.body.id='drop'});addEventListener('dragleave',()=>document.body.id='');addEventListener('drop',e=>{e.preventDefault();document.body.id='';openFile(e.dataTransfer.files[0])});
 $('#pre').innerHTML=Object.keys(PRE).map(k=>`<option>${k}</option>`).join('');$('#pre').onchange=()=>load(PRE[$('#pre').value]);

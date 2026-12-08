@@ -38,7 +38,12 @@ class ConverterHandler(BaseHTTPRequestHandler):
             return
         if self.path == "/studio/monotron-crop":
             crop = ROOT / "fixtures/monotron/r71-c21.png"
-            self.reply(200, "image/png", crop.read_bytes())
+            try:
+                image = crop.read_bytes()
+            except FileNotFoundError:
+                self.reply(503, "text/plain", b"Run python scripts/prepare_reference.py to prepare the Monotron audit.")
+                return
+            self.reply(200, "image/png", image)
             return
         if self.path in self.pdf_examples:
             example = self.pdf_examples[self.path]

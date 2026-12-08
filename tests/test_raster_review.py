@@ -2,6 +2,10 @@ import hashlib
 from importlib.util import find_spec
 import json
 import shutil
+from pathlib import Path
+from tempfile import TemporaryDirectory
+
+import pdfplumber
 from unittest import TestCase, skipUnless
 from unittest.mock import patch
 
@@ -102,3 +106,21 @@ class RasterReviewTests(TestCase):
         # KiCad XML from rc.kicad_sch, with /GND normalized to 0.
         self.assertEqual(netlist, "C1 out 0 100n\nR1 in out 10k\n")
         self.assertEqual(source, analyze(ROOT / "fixtures/kicad/rc_mono_no_popups.pdf")["source"])
+
+    @skipUnless(find_spec("cv2") and shutil.which("tesseract"), "proposal tools are optional")
+    def test_alternate_rc_values_from_pixels(self):
+        vector = ROOT / "fixtures/kicad/rc_rotated_fields.pdf"
+        with TemporaryDirectory() as directory:
+            scan = Path(directory) / "scan.pdf"
+            with pdfplumber.open(vector) as document:
+                image = document.pages[0].to_image(resolution=144, antialias=True).original
+                image.convert("L").save(scan, resolution=144)
+            self.annotation["pdf_sha256"] = hashlib.sha256(scan.read_bytes()).hexdigest()
+            report = propose_scan(scan, self.annotation)
+            parts = {part["kind"]: part for part in report["components"]}
+            self.assertEqual(parts["C"]["fields"]["value"]["candidate"], "220n")
+            if "draft_review" in report:
+                draft = {**report["draft_review"], "confirmed": True}
+                netlist, vult = review(scan, draft)
+                self.assertEqual(netlist, "C1 out 0 220n\nR1 in out 22k\n")
+                self.assertEqual(vult, analyze(vector)["source"])

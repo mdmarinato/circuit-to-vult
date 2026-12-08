@@ -9,7 +9,12 @@ permissions:
   contents: write
 
 jobs:
+  checks:
+    permissions:
+      contents: read
+    uses: ./.github/workflows/check.yml
   publish:
+    needs: checks
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
@@ -33,4 +38,4 @@ jobs:
         run: |
           gh release create "$GITHUB_REF_NAME" release/* \
             --verify-tag --title "circuit2vult ${GITHUB_REF_NAME#v}" \
-            --notes-from-tag
+            --generate-notes

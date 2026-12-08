@@ -32,6 +32,8 @@ i{color:var(--dim);font-style:normal}b.v{color:var(--c);font-weight:600}
 .comp text{fill:var(--ink);font-size:13px;text-anchor:middle;paint-order:stroke;stroke:var(--bg);stroke-width:4px}
 .comp.hl path.base{stroke:var(--a);stroke-width:3}.comp.hl text{font-weight:700}
 .nd{cursor:pointer;filter:url(#g)}.nt{fill:var(--dim);font-size:11px;text-anchor:middle;letter-spacing:.1em}
+#proposal-crop{display:block;max-width:100%;margin:.5rem 0;background:#fff;image-rendering:pixelated}
+#proposal-crop[hidden]{display:none}
 #source-sheet{position:relative;background:#fff;border-radius:8px;overflow:hidden}
 #source-image{display:block;width:100%;height:auto}
 #source-markers{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
@@ -95,6 +97,7 @@ i{color:var(--dim);font-style:normal}b.v{color:var(--c);font-weight:600}
     </form>
     <label>Proposal report <input id="proposal-file" type="file" accept=".json,application/json"></label>
     <ul id="proposal-evidence"></ul>
+    <canvas id="proposal-crop" hidden role="img" aria-label="Magnified OCR crop"></canvas>
     <div id="proposal-fields"></div>
     <label id="proposal-confirm-label" hidden><input id="proposal-confirm" type="checkbox"> I checked the components and wire routes</label>
     <button id="proposal-export" type="button" hidden disabled>Load circuit and export Vult</button>
@@ -495,6 +498,7 @@ function clearProposal(){
   proposalOverlay.style.transform='';
   $('#proposal-evidence').replaceChildren();
   $('#proposal-fields').replaceChildren();
+  $('#proposal-crop').hidden=true;
   proposalConfirm.checked=false;
   proposalConfirm.disabled=false;
   $('#proposal-confirm-label').hidden=true;
@@ -518,6 +522,50 @@ function showProposalError(error){
   clearProposal();
   $('#proposal-message').textContent=error.message;
 }
+function showReadingCrop(box,size,deskew){
+  const [left,top,right,bottom]=box;
+  const canvas=$('#proposal-crop'), scale=Math.min(5,280/(right-left));
+  canvas.width=Math.ceil((right-left)*scale);
+  canvas.height=Math.ceil((bottom-top)*scale);
+  const context=canvas.getContext('2d');
+  context.imageSmoothingEnabled=false;
+  context.scale(scale,scale);
+  context.translate(-left,-top);
+  if(deskew){
+    const [x,y]=deskew.center;
+    context.translate(x,y);
+    context.rotate(-deskew.angle*Math.PI/180);
+    context.translate(-x,-y);
+  }
+  context.drawImage(reviewImage,0,0,...size);
+  canvas.hidden=false;
+}
+
+function showFieldReadings(part,name,size,deskew){
+  for(const [field,label] of [['id','reference'],['value','value']]){
+    const readings=part.fields?.[field]?.readings||[];
+    const details=document.createElement('details'), summary=document.createElement('summary');
+    summary.textContent=name+' '+label+' · '+(part.fields?.[field]?.candidate||'Review needed');
+    details.append(summary);
+    for(const reading of readings){
+      const box=reading.box;
+      if(!Array.isArray(box)||box.length!==4||!box.every(Number.isInteger)
+          ||box[0]<0||box[1]<0||box[2]>size[0]||box[3]>size[1]
+          ||box[0]>=box[2]||box[1]>=box[3])continue;
+      const button=document.createElement('button');
+      button.type='button';
+      button.textContent='Inspect crop · '+(reading.raw||'No text read');
+      button.onclick=()=>showReadingCrop(box,size,deskew);
+      details.append(button);
+    }
+    if(details.children.length>1){
+      const row=document.createElement('li');
+      row.append(details);
+      $('#proposal-evidence').append(row);
+    }
+  }
+}
+
 function renderProposal(report){
     if(report.pdf_sha256!==proposalSource.digest)throw Error('The report belongs to a different PDF.');
     const size=report.image_size;
@@ -540,6 +588,7 @@ function renderProposal(report){
       const [x,y,right,bottom]=part.box;
       markInk('rect',{x,y,width:right-x,height:bottom-y,fill:'none',stroke:'#0074d9','stroke-width':2},proposalOverlay);
       const name=part.fields?.id.candidate||part.kind;
+      showFieldReadings(part,name,size,deskew);
       (part.pins||[]).forEach((pin,index)=>{
         const routes=pin.candidate_paths||[];
         const item=document.createElement('li');

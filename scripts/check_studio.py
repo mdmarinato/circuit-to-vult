@@ -8,6 +8,7 @@ from importlib.util import find_spec
 import json
 import shutil
 import math
+import os
 from pathlib import Path
 import subprocess
 import sys
@@ -76,7 +77,7 @@ if __name__ == "__main__":
             rlc = (ROOT / "examples/series_rlc.cir").read_text()
             sallen_key = (ROOT / "examples/sallen_key.cir").read_text()
             request = {
-                "url": f"http://127.0.0.1:{server.server_port}",
+                "url": f"http://127.0.0.1:{server.server_port}" + ("/circuit2vult" if os.getenv("CIRCUIT_PREFIX") == "1" else ""),
                 "spice": spice_responses({
                     **korg_variants(audit),
                     "22k": ladder,

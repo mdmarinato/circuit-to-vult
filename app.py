@@ -24,19 +24,28 @@ class ConverterHandler(BaseHTTPRequestHandler):
         "/examples/high_pass_open_scan.pdf": ROOT / "fixtures/raster/high_pass_open_scan.pdf",
     }
 
+    @property
+    def route(self):
+        return self.path.removeprefix("/circuit2vult") if self.path.startswith("/circuit2vult/") else self.path
+
     def do_GET(self):
-        if self.path in ("/", "/studio"):
+        if self.path == "/circuit2vult":
+            self.send_response(308)
+            self.send_header("Location", "/circuit2vult/")
+            self.end_headers()
+            return
+        if self.route in ("/", "/studio"):
             self.reply(200, "text/html; charset=utf-8", (ROOT / "web/circuit-studio.html").read_bytes())
             return
-        if self.path in ("/studio/monotron-audit", "/studio/monotron-audit?case=open"):
+        if self.route in ("/studio/monotron-audit", "/studio/monotron-audit?case=open"):
             try:
-                audit = audit_monotron(open_wire=self.path.endswith("?case=open"))
+                audit = audit_monotron(open_wire=self.route.endswith("?case=open"))
             except FileNotFoundError:
                 self.reply(503, "text/plain", b"Run python scripts/prepare_reference.py to prepare the Monotron audit.")
                 return
             self.reply(200, "application/json", json.dumps(audit).encode())
             return
-        if self.path == "/studio/monotron-crop":
+        if self.route == "/studio/monotron-crop":
             crop = ROOT / "fixtures/monotron/r71-c21.png"
             try:
                 image = crop.read_bytes()
@@ -45,14 +54,14 @@ class ConverterHandler(BaseHTTPRequestHandler):
                 return
             self.reply(200, "image/png", image)
             return
-        if self.path in self.pdf_examples:
-            example = self.pdf_examples[self.path]
+        if self.route in self.pdf_examples:
+            example = self.pdf_examples[self.route]
             self.reply(200, "application/pdf", example.read_bytes(), example.name)
             return
-        if self.path == "/workbench":
+        if self.route == "/workbench":
             self.reply(200, "text/html; charset=utf-8", (ROOT / "web/workbench.html").read_bytes())
             return
-        if self.path == "/references/poc-00":
+        if self.route == "/references/poc-00":
             self.reply(200, "text/html; charset=utf-8", (ROOT / "monotron.html").read_bytes())
             return
         self.send_error(404)
@@ -103,7 +112,7 @@ class ConverterHandler(BaseHTTPRequestHandler):
         self.reply_json(422, payload)
 
     def do_POST(self):
-        if self.path not in ("/convert", "/analyze", "/netlist", "/circuit-graph", "/raster-export", "/raster-proposal"):
+        if self.route not in ("/convert", "/analyze", "/netlist", "/circuit-graph", "/raster-export", "/raster-proposal"):
             self.send_error(404)
             return
         try:
@@ -113,19 +122,19 @@ class ConverterHandler(BaseHTTPRequestHandler):
                 return
             data = self.rfile.read(size)
             text_input = self.headers.get_content_type() == "text/plain" and not data.startswith(b"%PDF")
-            if self.path == "/circuit-graph" and text_input:
+            if self.route == "/circuit-graph" and text_input:
                 self.reply_graph(parse_netlist(data.decode("utf-8-sig")))
                 return
             with tempfile.TemporaryDirectory() as work:
                 pdf = Path(work) / "entrada.pdf"
                 pdf.write_bytes(data)
-                if self.path in ("/raster-export", "/raster-proposal"):
+                if self.route in ("/raster-export", "/raster-proposal"):
                     try:
                         encoded = self.headers.get("X-Raster-Review", "")
                         if len(encoded) > 16000:
                             raise ValueError("The scan review is too large.")
                         annotation = json.loads(unquote(encoded))
-                        if self.path == "/raster-proposal":
+                        if self.route == "/raster-proposal":
                             self.reply_json(200, propose_scan(pdf, annotation))
                             return
                         if annotation.get("confirmed") is not True:
@@ -141,7 +150,7 @@ class ConverterHandler(BaseHTTPRequestHandler):
                         raise ValueError("Invalid scan review or unreadable PDF.") from exc
                     self.reply(200, "text/plain; charset=utf-8", source.encode(), "reviewed_rc.vult")
                     return
-                if self.path == "/circuit-graph":
+                if self.route == "/circuit-graph":
                     if hashlib.sha256(data).hexdigest() == MONOTRON:
                         self.reply(409, "text/plain", b"Open the Monotron branch audit.")
                     else:
@@ -153,7 +162,7 @@ class ConverterHandler(BaseHTTPRequestHandler):
                             return
                         self.reply_graph(graph, preview, pages)
                     return
-                if self.path == "/netlist":
+                if self.route == "/netlist":
                     netlist = studio_netlist(pdf)
                     if netlist is None:
                         self.reply(409, "text/plain", b"The Monotron pin graph is incomplete. Open /workbench to inspect the extraction evidence.")
@@ -165,7 +174,7 @@ class ConverterHandler(BaseHTTPRequestHandler):
                 except PdfImportError as exc:
                     self.reply_pdf_error(pdf, exc)
                     return
-                if self.path == "/analyze":
+                if self.route == "/analyze":
                     if result["kind"] != "reference":
                         compiler = ROOT / "node_modules/.bin/vultc"
                         if not compiler.is_file():

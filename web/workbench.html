@@ -17,7 +17,7 @@ C1 out 0 100n
 <div id="preview"><h3>Audition</h3><p>A quiet sawtooth test signal feeds the compiled filter.</p><label id="parameter" hidden><span></span> <input type="range" min="1" max="100" value="100"> <output></output></label><button id="play">Play test signal</button></div>
 <a id="reference" href="/references/poc-00" hidden>Open reference instrument</a></section></main>
 <script>
-const mount=location.pathname.startsWith('/circuit/')?'/circuit':'';
+const mount=location.pathname.startsWith('/circuit2vult/')?'/circuit2vult':'';
 for(const link of document.querySelectorAll('a[href^="/"]')){
   link.setAttribute('href',mount+link.getAttribute('href'));
 }

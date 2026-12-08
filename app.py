@@ -26,12 +26,12 @@ class ConverterHandler(BaseHTTPRequestHandler):
 
     @property
     def route(self):
-        return self.path.removeprefix("/circuit") if self.path.startswith("/circuit/") else self.path
+        return self.path.removeprefix("/circuit2vult") if self.path.startswith("/circuit2vult/") else self.path
 
     def do_GET(self):
-        if self.path == "/circuit":
+        if self.path == "/circuit2vult":
             self.send_response(308)
-            self.send_header("Location", "/circuit/")
+            self.send_header("Location", "/circuit2vult/")
             self.end_headers()
             return
         if self.route in ("/", "/studio"):

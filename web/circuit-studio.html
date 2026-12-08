@@ -48,7 +48,7 @@ i{color:var(--dim);font-style:normal}b.v{color:var(--c);font-weight:600}
 <button id="play">▶ Listen</button>
 <details><summary>Reference tests</summary>
 <button id="audit" hidden>POC 00 · Korg branch audit</button>
-<a href="/references/poc-00">POC 00 · Behavioral player</a>
+<a id="reference-player" href="/references/poc-00">POC 00 · Behavioral player</a>
 </details></header>
 <section id="audit-panel" class="card" hidden>
 <h2>Korg Monotron Delay · R71 / C21</h2>
@@ -114,6 +114,7 @@ i{color:var(--dim);font-style:normal}b.v{color:var(--c);font-weight:600}
 <p style="color:var(--dim);margin:.6rem 0 0;font-size:12px">Hover a line or a part to link them. Upload a PDF with a text netlist block (<code>.netlist … .end</code>), a supported vector drawing or a single-page RC scan. Vult source targets the output node. The listening probe uses the live browser solver.</p></aside>
 </main>
 <script>
+const hostedStudio=['/', '/studio'].includes(location.pathname) && location.protocol !== 'file:';
 const $=s=>document.querySelector(s),SI={g:1e9,meg:1e6,k:1e3,m:1e-3,u:1e-6,n:1e-9,p:1e-12};
 const PRE={"RC low-pass":".netlist\nR1 in out 10k\nC1 out 0 100n\n.end","Two RC + pot (loaded)":".netlist\nVR1 in a 22k\nC1 a 0 10n\nR2 a out 10k\nC2 out 0 4.7n\n.end","Sallen-Key low-pass (op-amp)":".netlist\nR1 in a 10k\nR2 a b 10k\nC1 a out 20n\nC2 b 0 5n\nO1 out out b\n.end","RLC resonant":".netlist\nR1 in a 300\nL1 a out 100m\nC1 out 0 100n\n.end"};
 let C=[],nodes,NI,N,M,Ainv,fs=48000,probe,pos={},x=new Float64Array(1),ctx,proc,playing=0,ph=0,ring=new Float32Array(300),rin=new Float32Array(300),rw=0,dirty=0,ES=[];
@@ -335,7 +336,7 @@ function selectTab(active){
 }
 $('#t1').onclick=()=>selectTab('t1');
 $('#t2').onclick=()=>selectTab('t2');
-if(['/', '/studio'].includes(location.pathname) && location.protocol !== 'file:'){
+if(hostedStudio){
   $('#t3').hidden=false;
   $('#t3').onclick=async()=>{
     selectTab('t3');
@@ -390,7 +391,7 @@ async function openAudit(){
   $('#audit-panel').hidden=false;
   $('#msg').textContent='';
 }
-if(['/', '/studio'].includes(location.pathname) && location.protocol !== 'file:'){
+if(hostedStudio){
   $('#audit').hidden=false;
   const showAudit=()=>openAudit().catch(error=>{$('#msg').textContent=error.message});
   $('#audit').onclick=showAudit;
@@ -699,8 +700,7 @@ async function openFile(file){
   showPdfIntake();
   $('#msg').textContent='Reading '+file.name+'…';
   try{
-    const hosted=['/', '/studio'].includes(location.pathname) && location.protocol !== 'file:';
-    const model=hosted?await hostedGraph(file)
+    const model=hostedStudio?await hostedGraph(file)
       :{netlist:/\.pdf$/i.test(file.name)?await pdfNetlist(file):await file.text()};
     if(version!==uploadVersion)return;
     if(model===null){await openAudit();return;}
@@ -711,6 +711,7 @@ async function openFile(file){
     if(version===uploadVersion)$('#msg').textContent=error.message;
   }
 }
+if(!hostedStudio)$('#reference-player').href='../monotron.html';
 $('#file').onchange=e=>openFile(e.target.files[0]);
 addEventListener('dragover',e=>{e.preventDefault();document.body.id='drop'});addEventListener('dragleave',()=>document.body.id='');addEventListener('drop',e=>{e.preventDefault();document.body.id='';openFile(e.dataTransfer.files[0])});
 $('#pre').innerHTML=Object.keys(PRE).map(k=>`<option>${k}</option>`).join('');$('#pre').onchange=()=>load(PRE[$('#pre').value]);

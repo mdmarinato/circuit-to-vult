@@ -54,7 +54,7 @@ async function main() {
     page.setDefaultTimeout(10000);
     const errors = [];
     page.on("pageerror", error => errors.push(error.message));
-    await page.goto(url + "/studio");
+    await page.goto(url + "/");
     let maxError = 0;
     const cases = [
       [fixture, 10000, 100e-9, "10k", "100n"],

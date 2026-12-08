@@ -16,11 +16,9 @@ npm ci --omit=dev
 python app.py
 ```
 
-Open **http://127.0.0.1:3000/**. In Workbench, upload the [RC schematic](examples/vector_rc.pdf), select **Generate model**, then use **Play test signal** or **Export Vult**. After installation, the local import, audition and export workflow works offline.
+Open **http://127.0.0.1:3000/** and upload the [RC schematic](examples/vector_rc.pdf) or pick an example. Select a component to inspect its source, adjust its value and click **Listen**. The **Model equations** tab follows the browser solver and selected probe. **Vult source** generates the output-node implementation for the current values where the circuit topology is supported.
 
-- **Studio** `/studio` inspects, edits and auditions the circuit.
-- **Workbench** `/workbench` reviews the extracted circuit and exports Vult.
-- **Monotron** `/monotron` plays a standalone behavioral model and links to the official reference.
+For an RC scan, mark the region and anchors, review the proposals, correct the reference or value if the pin routes are unique, and choose **Load circuit and export Vult**. The server checks the confirmed routes and the validated circuit opens in the same simulator. The local workflow works offline after installation. [Scan review](PROJECT.md#reviewed-rc-netlist)
 
 ## Supported inputs
 
@@ -38,9 +36,9 @@ See the [project record](PROJECT.md) for tested scan conditions, known limits an
 
 Download the source archive, standalone Monotron player and checksum file from the [latest release](https://github.com/mdmarinato/circuit-to-vult/releases/latest). Run `sha256sum -c SHA256SUMS.txt` in the download directory. Open `monotron.html` directly for the player or use Quick start for Studio.
 
-## Monotron reference audit
+## Reference tests
 
-For the scoped Studio audit, run `python scripts/prepare_reference.py` once. It downloads the official schematic, verifies its SHA-256 and prepares the local crop. To use a copy you already downloaded, pass `--pdf /path/to/monotron_DELAY_sch.pdf`. The behavioral player is available from the release. The audit verifies one RC branch. [Monotron evidence](PROJECT.md#korg-monotron-delay)
+Studio's **Reference tests** menu includes POC 00, a behavioral player and a scoped pin audit of the Korg R71/C21/R73 branch. Prepare the optional official PDF locally with `python scripts/prepare_reference.py`. [Test details](PROJECT.md#korg-monotron-delay)
 
 ## Verify and contribute
 

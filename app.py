@@ -25,7 +25,7 @@ class ConverterHandler(BaseHTTPRequestHandler):
     }
 
     def do_GET(self):
-        if self.path == "/studio":
+        if self.path in ("/", "/studio"):
             self.reply(200, "text/html; charset=utf-8", (ROOT / "web/circuit-studio.html").read_bytes())
             return
         if self.path in ("/studio/monotron-audit", "/studio/monotron-audit?case=open"):
@@ -52,13 +52,10 @@ class ConverterHandler(BaseHTTPRequestHandler):
         if self.path == "/workbench":
             self.reply(200, "text/html; charset=utf-8", (ROOT / "web/workbench.html").read_bytes())
             return
-        if self.path == "/monotron":
+        if self.path == "/references/poc-00":
             self.reply(200, "text/html; charset=utf-8", (ROOT / "monotron.html").read_bytes())
             return
-        if self.path != "/":
-            self.send_error(404)
-            return
-        self.reply(200, "text/html; charset=utf-8", (ROOT / "index.html").read_bytes())
+        self.send_error(404)
 
     def reply(self, status, mime, body, filename=None):
         self.send_response(status)
@@ -133,7 +130,10 @@ class ConverterHandler(BaseHTTPRequestHandler):
                             return
                         if annotation.get("confirmed") is not True:
                             raise ValueError("Confirm the scan review before exporting.")
-                        _, source = review_raster(pdf, annotation)
+                        netlist, source = review_raster(pdf, annotation)
+                        if self.headers.get("Accept") == "application/json":
+                            self.reply_json(200, {"netlist": netlist, "source": source})
+                            return
                     except (ImportError, FileNotFoundError):
                         self.reply(503, "text/plain", b"Install local OpenCV and Tesseract to generate scan proposals.")
                         return

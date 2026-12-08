@@ -77,6 +77,17 @@ def measure(path, annotation, expected_pins, expected_vult):
                 [net] if net is not None else [] for net in expected_pins[reference]
             ],
         }
+    # Count unresolved and incorrect candidates independently of final draft coverage.
+    field_results = {"correct": 0, "incorrect": 0, "unresolved": 0}
+    pin_matches = 0
+    for reference in expected_pins:
+        observation = observations.get(reference, {})
+        for field, expected in (("id", reference), ("value", VALUES[reference])):
+            candidate = observation.get("fields", {}).get(field, {}).get("candidate")
+            outcome = "unresolved" if candidate is None else "correct" if candidate == expected else "incorrect"
+            field_results[outcome] += 1
+        pin_matches += sum(actual == expected for actual, expected in zip(
+            observation.get("pin_candidates", []), observation.get("expected_pin_candidates", [])))
     draft = report.get("draft_review")
     result = {
         "status": report["status"],
@@ -84,6 +95,8 @@ def measure(path, annotation, expected_pins, expected_vult):
             {"kind": part["kind"], "box": part["box"]} for part in components
         ]),
         "observations": observations,
+        "field_results": field_results,
+        "pin_matches": pin_matches,
         "draft": draft is not None,
     }
     if draft is not None:

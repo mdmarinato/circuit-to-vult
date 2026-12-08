@@ -20,11 +20,20 @@ The VPS uses a separate loopback systemd service on port 3010. The production se
 | Open resistor pin | All eleven conditions withhold the draft. |
 | Alternate RC values | The pixel-only test reads a 220 nF capacitor. Full automatic recovery of this alternate circuit is still pending. |
 
-The 33-case raster benchmark produced ten verified drafts. The Python suite ran 57 tests. Chromium exercised the Studio import, review, compilation, audition and export workflows. The fixtures cover specific RC layouts. Performance on arbitrary scanned pages remains unmeasured.
+The 33-case raster benchmark now produces twelve verified drafts. The Python suite ran 58 tests. Chromium exercised the Studio import, review, compilation, audition and export workflows. The fixtures cover specific RC layouts. Performance on arbitrary scanned pages remains unmeasured.
 
 ## Degraded scan benchmark
 
 The three fixtures cover low-pass, high-pass and a deliberate open resistor pin. Reports record OCR outcomes, expected and observed pin routes, alignment and Vult equality. The review checks every span again on export. Small-angle alignment rotates the preview for analysis and maps the evidence back to the uploaded page in Studio. At low resolution, additional sharpening and a straight-span check handle narrow leads and one-pixel transverse offsets. Each proposed connection still requires ink along the complete span.
+
+
+| Benchmark group | Matching pin candidate sets before → after | Correct OCR fields before → after |
+| --- | --- | --- |
+| 72 DPI, including reduced contrast | 7 → 11 of 24 | 0 → 0 of 24 |
+| 96 DPI, including reduced contrast | 22 → 24 of 24 | 4 → 4 of 24 |
+| ±1° rotation | 9 → 22 of 24 | 17 → 22 of 24 |
+
+The original ten drafts still match the reference Vult. The high-pass scan at both tested angles now adds two matching drafts. The open resistor pin blocks drafts in all eleven conditions. A pin observation measures the candidate net set, including an empty set for the deliberately disconnected pin. Full 72 DPI and 96 DPI drafts remain pending.
 
 ## Reviewed RC netlist
 

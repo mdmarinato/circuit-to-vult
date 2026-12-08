@@ -91,6 +91,7 @@ def measure(path, annotation, expected_pins, expected_vult):
     draft = report.get("draft_review")
     result = {
         "status": report["status"],
+        "deskew": report.get("deskew"),
         "symbols": report.get("symbols", [
             {"kind": part["kind"], "box": part["box"]} for part in components
         ]),

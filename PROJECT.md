@@ -4,17 +4,27 @@
 
 Studio extracts RC symbol labels, values and pin connections from a selected region in a single-page scan. The reviewer supplies three net anchors, checks the proposed graph and confirms export. This release improves pale linework, isolates labels touching capacitor plates and cross-checks ambiguous rotated values at multiple OCR scales. A missing Monotron audit crop now returns preparation instructions.
 
+## Current deployment
+
+The [live Circuit2DSP Studio](https://freeforge.mdmarinato.workers.dev/circuit2vult/) runs on the Oracle VPS behind a Cloudflare Tunnel. The freeforge Worker forwards this path to a dedicated tunnel origin. The public path was checked with a fixture PDF upload, OCR of C1 (100 nF) and R1 (10 kΩ), and a confirmed Vult download. The Studio includes the browser solver, value controls, a listening probe, model equations and generated Vult. POC 00 is available from **Reference tests**.
+
+The VPS uses a separate loopback systemd service on port 3010. The production service is pinned to revision `2320db9`. New recognition changes require a deployment and a repeat of the public PDF check. The origin hostname currently also accepts public requests. Routing it exclusively through the Worker would require an Access policy and service credentials.
+
 ## Verified coverage
 
 | Input | Result |
 | --- | --- |
 | Vector RC, series RLC, ideal Sallen-Key and two-page ladder | Graph and model checks use native KiCad or netlist fixtures. Studio compares compiled Vult with browser impulse responses and ngspice. |
 | Two intact RC scans at 144 DPI | Both drafts match all four pin assignments, values and reference Vult at baseline and at 85%, 70%, 55% and 40% contrast. |
-| Lower resolution and rotation | At 96 and 72 DPI, at ±1°, and with resolution and contrast reduced together, proposals still need manual review. Low-resolution sharpening increased matching pin-candidate sets from 21 to 29 across the 48 pin observations in the twelve low-resolution cases. |
+| Lower resolution and rotation | Small-angle alignment and one-pixel wire offsets are handled during proposal generation. Some degraded scans still require manual OCR correction or a better source scan. See the benchmark below. |
 | Open resistor pin | All eleven conditions withhold the draft. |
 | Alternate RC values | The pixel-only test reads a 220 nF capacitor. Full automatic recovery of this alternate circuit is still pending. |
 
 The 33-case raster benchmark produced ten verified drafts. The Python suite ran 57 tests. Chromium exercised the Studio import, review, compilation, audition and export workflows. The fixtures cover specific RC layouts. Performance on arbitrary scanned pages remains unmeasured.
+
+## Degraded scan benchmark
+
+The three fixtures cover low-pass, high-pass and a deliberate open resistor pin. Reports record OCR outcomes, expected and observed pin routes, alignment and Vult equality. The review checks every span again on export. Small-angle alignment rotates the preview for analysis and maps the evidence back to the uploaded page in Studio. At low resolution, additional sharpening and a straight-span check handle narrow leads and one-pixel transverse offsets. Each proposed connection still requires ink along the complete span.
 
 ## Reviewed RC netlist
 
@@ -32,7 +42,7 @@ The Studio page can run from a static host for the built-in examples and text ne
 
 ## Plans
 
-1. Improve recognition at 96 DPI, then 72 DPI. Track field errors and disconnected pins alongside complete drafts.
+1. Improve OCR for small or blurred labels at 72 and 96 DPI. Track field errors and disconnected pins alongside complete drafts.
 2. Validate small rotations and handwritten corrections on additional layouts and independent component values.
 3. Extend verified graphs to multi-sheet designs and bounded Pultec and LA-2A stages with reference measurements.
 4. Verify clean offline installation, review, export and audition before the 1.0 release.

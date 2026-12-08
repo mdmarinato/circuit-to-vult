@@ -5,6 +5,7 @@ import csv
 import hashlib
 from io import BytesIO, StringIO
 import json
+import math
 import os
 from pathlib import Path
 import re
@@ -59,8 +60,10 @@ def review_image(pdf, annotation):
             raster = page.images[0]
             if raster["width"] == page.width and raster["height"] == page.height:
                 pixels_x, pixels_y = raster["srcsize"]
-                if max(pixels_x / page.width, pixels_y / page.height) < 2:
-                    image = image.filter(ImageFilter.UnsharpMask(radius=1, percent=120, threshold=3))
+                density = max(pixels_x / page.width, pixels_y / page.height)
+                if density < 2:
+                    strength = 200 if density < 1.15 else 120
+                    image = image.filter(ImageFilter.UnsharpMask(radius=1, percent=strength, threshold=3))
         return image
 
 
@@ -70,7 +73,15 @@ def review(pdf, annotation):
     parts = annotation["components"]
     if sorted(part["id"][:1] for part in parts) != ["C", "R"]:
         raise ValueError("The review requires one resistor and one capacitor.")
-    ink = np.asarray(review_image(pdf, annotation)) < 190
+    image = review_image(pdf, annotation)
+    deskew = annotation.get("deskew")
+    if deskew is not None:
+        angle, center = deskew["angle"], deskew["center"]
+        if (type(angle) not in (int, float) or not 0.4 <= abs(angle) <= 2
+                or not image_point(center, image.width, image.height)):
+            raise ValueError("Invalid scan alignment.")
+        image = align_image(image, angle, center)
+    ink = np.asarray(image) < 190
 
     anchors = {}
     terminals = set()
@@ -151,6 +162,9 @@ def read_fields(image, annotation, *, alternate_scale=False):
         for field, options in fields.items():
             readings = [{"box": box, **read_field(image, box, *options, scale=2 if alternate_scale else None)}
                         for box in boxes]
+            if alternate_scale and not any(item["candidate"] for item in readings):
+                readings.extend({"box": box, **read_field(image, box, *options, scale=3, psm=8)}
+                                for box in boxes)
             if field == "id" and not any(item["candidate"] for item in readings):
                 # A capacitor plate can enter a label crop from its left edge.
                 # Retry past a clear gutter only when the first column contains ink.
@@ -301,13 +315,24 @@ def candidate_paths(ink, pin, anchors):
             except ValueError:
                 continue
             paths.append({"net": net, "path": path})
+    # A one-pixel transverse offset can make two equivalent bends or leave
+    # an uninked one-pixel stub. Test a straight trace on the anchor's axis.
+    for net, end in anchors.items():
+        dx, dy = abs(end[0] - start[0]), abs(end[1] - start[1])
+        if min(dx, dy) != 1 or max(dx, dy) < 4:
+            continue
+        shifted = [end[0], start[1]] if dx < dy else [start[0], end[1]]
+        try:
+            check_span(ink, shifted, end, net)
+        except ValueError:
+            continue
+        paths = [route for route in paths if route["net"] != net]
+        paths.append({"net": net, "path": [shifted, end]})
     return paths
 
 
 def propose_scan(pdf, annotation):
     """Build an evidence report from a selected region and named wire anchors."""
-    from scripts.raster_rc_geometry import locate_symbols
-
     image = review_image(pdf, annotation)
     left, top, right, bottom = annotation["symbol_region"]
     if not (image_point((left, top), image.width, image.height)
@@ -319,9 +344,60 @@ def propose_scan(pdf, annotation):
             or any(not image_point(point, image.width, image.height) for point in anchors.values())
             or len({tuple(point) for point in anchors.values()}) != 3):
         raise ValueError("Choose distinct IN, OUT and ground anchors within the preview.")
+    metadata = {"pdf_sha256": annotation["pdf_sha256"], "image_size": list(image.size)}
+    original = propose_aligned(image, (left, top, right, bottom), anchors, metadata)
+    if "draft_review" in original:
+        return original
+
+    angle = scan_angle(image.crop((left, top, right, bottom)))
+    if angle is None:
+        return original
+    center = [(left + right) // 2, (top + bottom) // 2]
+    theta = math.radians(angle)
+    cos, sin = math.cos(theta), math.sin(theta)
+    translated = {}
+    for name, (x, y) in anchors.items():
+        dx, dy = x - center[0], y - center[1]
+        translated[name] = [round(center[0] + cos * dx + sin * dy),
+                            round(center[1] - sin * dx + cos * dy)]
+    if not all(image_point(point, image.width, image.height) for point in translated.values()):
+        return original
+
+    aligned = propose_aligned(align_image(image, angle, center), (left, top, right, bottom),
+                              translated, {**metadata, "deskew": {"angle": angle, "center": center}},
+                              ocr_image=image.rotate(angle, Image.Resampling.BICUBIC,
+                                                     center=center, fillcolor=255))
+    def unique_routes(report):
+        return sum(len(pin["candidate_paths"]) == 1 for part in report.get("components", [])
+                   for pin in part["pins"])
+    return aligned if unique_routes(aligned) > unique_routes(original) else original
+
+
+def align_image(image, angle, center):
+    # Nearest-neighbor rotation keeps the wire evidence tied to sampled ink.
+    return image.rotate(angle, Image.Resampling.NEAREST, center=center, fillcolor=255)
+
+
+def scan_angle(region):
+    """Find the small rotation that best concentrates ink in rows and columns."""
+    def score(image):
+        ink = np.asarray(image) < 190
+        return sum(int(counts @ counts) for counts in (ink.sum(axis=0), ink.sum(axis=1)))
+
+    baseline = score(region)
+    angles = [step / 8 for step in range(-16, 17) if abs(step) >= 4]
+    best = max(angles, key=lambda angle: score(
+        region.rotate(angle, Image.Resampling.BILINEAR, fillcolor=255)))
+    improved = score(region.rotate(best, Image.Resampling.BILINEAR, fillcolor=255))
+    return best if improved > 1.02 * baseline else None
+
+
+def propose_aligned(image, region, anchors, metadata, *, ocr_image=None):
+    from scripts.raster_rc_geometry import locate_symbols
+
+    left, top, right, bottom = region
     bodies = [{"kind": kind, "box": [left + x, top + y, left + x + w, top + y + h]}
               for kind, (x, y, w, h) in locate_symbols(np.asarray(image.crop((left, top, right, bottom))), 144)]
-    metadata = {"pdf_sha256": annotation["pdf_sha256"], "image_size": list(image.size)}
     if sorted(body["kind"] for body in bodies) != ["C", "R"]:
         return {**metadata, "status": "unresolved_symbols", "symbols": bodies}
     ink = np.asarray(image) < 190
@@ -329,23 +405,26 @@ def propose_scan(pdf, annotation):
     field_annotation = {"components": [
         {"pins": [{"path": [pin["point"]]} for pin in part["pins"]]} for part in components
     ]}
-    fields = read_fields(image, field_annotation)
+    text_image = ocr_image if ocr_image is not None else image
+    fields = read_fields(text_image, field_annotation)
     for part, readings in zip(components, fields):
         part["fields"] = readings
         for pin in part["pins"]:
-            pin["candidate_paths"] = candidate_paths(ink, pin, anchors)
+            routes = candidate_paths(ink, pin, anchors)
+            pin["candidate_paths"] = routes
+            if len(routes) == 1:
+                pin["point"] = routes[0]["path"][0]
     report = {**metadata, "status": "needs_review", "components": components}
     draft = draft_components(components)
     if (draft is None and all(len(pin["candidate_paths"]) == 1 for part in components for pin in part["pins"])):
         # Retry incomplete text only when the geometry supports a unique route at every pin.
-        alternate = read_fields(image, field_annotation, alternate_scale=True)
+        alternate = read_fields(text_image, field_annotation, alternate_scale=True)
         candidates = [{**part, "fields": fields} for part, fields in zip(components, alternate)]
         draft = draft_components(candidates)
         if draft is not None:
             report["components"] = candidates
     if draft is not None:
-        report["draft_review"] = {"pdf_sha256": annotation["pdf_sha256"],
-                                  "confirmed": False, "components": draft}
+        report["draft_review"] = {**metadata, "confirmed": False, "components": draft}
     return report
 
 

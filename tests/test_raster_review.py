@@ -9,9 +9,11 @@ import pdfplumber
 from unittest import TestCase, skipUnless
 from unittest.mock import patch
 
+import numpy as np
+
 from circuit_graph import parse_netlist
 from converter import ROOT, analyze
-from scripts.review_raster_rc import propose_scan, review, suggest_fields, suggest_pins
+from scripts.review_raster_rc import candidate_paths, propose_scan, review, suggest_fields, suggest_pins
 
 
 FIXTURES = ROOT / "fixtures/raster"
@@ -20,6 +22,18 @@ FIXTURES = ROOT / "fixtures/raster"
 class RasterReviewTests(TestCase):
     def setUp(self):
         self.annotation = json.loads((FIXTURES / "high_pass_scan_review.json").read_text())
+
+    def test_near_aligned_route_keeps_original_open_pin_gate(self):
+        ink = np.zeros((20, 20), dtype=bool)
+        ink[4:16, 8] = True
+        pin = {"point": [9, 4], "gap_samples": 0}
+        anchors = {"out": [8, 15]}
+        self.assertEqual(candidate_paths(ink, pin, anchors),
+                         [{"net": "out", "path": [[8, 4], [8, 15]]}])
+        ink[9, 8] = False
+        self.assertEqual(candidate_paths(ink, pin, anchors), [])
+        ink[9, 8] = True
+        self.assertEqual(candidate_paths(ink, {**pin, "gap_samples": 1}, anchors), [])
 
     def test_review_matches_native_high_pass_values_and_pins(self):
         netlist, vult = review(FIXTURES / "high_pass_scan.pdf", self.annotation)

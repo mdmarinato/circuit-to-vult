@@ -2,6 +2,8 @@
 
 Convert supported schematics and netlists into Vult DSP. Use **Circuit2DSP** to inspect and audition circuits in your browser.
 
+[Open Circuit2DSP online](https://freeforge.mdmarinato.workers.dev/circuit2vult/)
+
 [Releases](https://github.com/mdmarinato/circuit-to-vult/releases) · [Quick start](#quick-start) · [Supported inputs](#supported-inputs) · [Development plan and validation](PROJECT.md)
 
 ## Quick start

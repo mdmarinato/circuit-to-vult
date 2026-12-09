@@ -364,7 +364,7 @@ def rotated_field_box(image, pins, field):
     return None
 
 
-def recover_side_by_side_resistor_fields(image, resistor, fields):
+def recover_side_by_side_resistor_fields(image, resistor, fields, *, native=None):
     """Read the two vertical KiCad labels in separate crops above a horizontal resistor."""
     (x0, y0), (x1, y1) = (pin["path"][0] for pin in resistor["pins"])
     if y0 != y1 or any(reading["candidate"] is not None
@@ -380,19 +380,63 @@ def recover_side_by_side_resistor_fields(image, resistor, fields):
     for rotation in (90, 270):
         pair = {}
         for field, box in boxes.items():
-            options = field_options("R", field)
-            readings = [read_field(image, box, *options, rotation=rotation, scale=scale)
-                        for scale in (4, 5)]
-            fields[field]["readings"].extend(
-                {"box": box, "rotation": rotation, "scale": scale, "pass": "side_by_side", **reading}
-                for scale, reading in zip((4, 5), readings))
-            first, second = (reading["candidate"] for reading in readings)
-            if first is not None and first == second:
-                pair[field] = first
+            if native is None:
+                field_image, scales = image, (4, 5)
+            elif field == "id":
+                field_image, scales = image.point(lambda pixel: 0 if pixel < 200 else 255), (3, 5)
+            else:
+                field_image, scales = native, (3, 4)
+            value = corroborate_label(field_image, box, "R", field, rotation, scales,
+                                      fields[field], "native_split" if native is not None else "side_by_side")
+            if value:
+                pair[field] = value
         if len(pair) == len(boxes):
             pairs.add((pair["id"], pair["value"]))
     if len(pairs) == 1:
         fields["id"]["candidate"], fields["value"]["candidate"] = pairs.pop()
+
+
+def corroborate_label(image, box, kind, field, rotation, scales, evidence, method):
+    readings = [read_field(image, box, *field_options(kind, field), rotation=rotation, scale=scale)
+                for scale in scales]
+    evidence["readings"].extend(
+        {"box": box, "rotation": rotation, "scale": scale, "pass": method, **reading}
+        for scale, reading in zip(scales, readings))
+    first, second = (reading["candidate"] for reading in readings)
+    return first if first == second else None
+
+
+def recover_native_rc_labels(image, native, report):
+    """Recover missing labels only for an unambiguous, axis-aligned RC proposal."""
+    if report.get("deskew") or "draft_review" in report:
+        return
+    parts = report.get("components", ())
+    if [part["kind"] for part in parts] != ["C", "R"] or any(
+        len(pin["candidate_paths"]) != 1 for part in parts for pin in part["pins"]
+    ):
+        return
+    capacitor, resistor = parts
+    fields = resistor["fields"]
+    if any(field["candidate"] is not None for field in fields.values()):
+        return
+    pin_pair = {"pins": [{"path": [pin["point"]]} for pin in resistor["pins"]]}
+    recover_side_by_side_resistor_fields(image, pin_pair, fields, native=native)
+    if any(field["candidate"] is None for field in fields.values()):
+        return
+
+    evidence = capacitor["fields"]["id"]
+    if evidence["candidate"] is None and capacitor["fields"]["value"]["candidate"] is not None:
+        boxes = list(dict.fromkeys(tuple(item["box"]) for item in evidence["readings"]
+                                  if not item.get("rotation")))
+        agreements = {value for box in boxes
+                      if (value := corroborate_label(native, list(box), "C", "id", 0, (2, 5),
+                                                       evidence, "native_reference"))}
+        if len(agreements) == 1:
+            evidence["candidate"] = agreements.pop()
+    draft = draft_components(parts)
+    if draft is not None:
+        report["draft_review"] = {key: report[key] for key in ("pdf_sha256", "image_size")}
+        report["draft_review"].update(confirmed=False, components=draft)
 
 
 def locate_fields(image, pins):
@@ -534,6 +578,11 @@ def propose_scan(pdf, annotation):
                                     symbol_image=geometry)
             if routed_pins(retry) == 4:
                 report = retry
+    if 80 <= source_dpi <= 105 and "draft_review" not in report and report.get("components"):
+        with pdfplumber.open(pdf) as doc:
+            native = doc.pages[0].to_image(resolution=round(source_dpi), antialias=False).original
+        native = native.convert("L").resize(image.size, Image.Resampling.NEAREST)
+        recover_native_rc_labels(image, native, report)
     crosscheck_native_labels(pdf, image, report)
     return report
 

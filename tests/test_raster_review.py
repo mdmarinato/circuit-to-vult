@@ -209,11 +209,16 @@ class RasterReviewTests(TestCase):
         reference = analyze(vector)["source"]
         with TemporaryDirectory() as directory:
             scan = Path(directory) / "scan.pdf"
+            packets = {}
             for dpi in (96, 72):
                 with self.subTest(dpi=dpi):
                     annotation = prepare_scan(scan, image, selection, dpi, 1, 0)
                     report = propose_scan(scan, annotation)
                     self.assertEqual(report.get("ink_mode"), "low_dpi" if dpi == 72 else None)
+                    if dpi == 96:
+                        self.assertFalse(report["draft_review"]["confirmed"])
+                        self.assertEqual(review(scan, {**report["draft_review"], "confirmed": True}),
+                                         ("C1 out 0 220n\nR1 in out 22k\n", reference))
                     parts = []
                     for part in report["components"]:
                         identifier, value = {"C": ("C1", "220n"), "R": ("R1", "22k")}[part["kind"]]
@@ -225,15 +230,18 @@ class RasterReviewTests(TestCase):
                     packet = {"components": parts, "confirmed": True, "pdf_sha256": report["pdf_sha256"]}
                     if "ink_mode" in report:
                         packet["ink_mode"] = report["ink_mode"]
+                    packets[dpi] = packet
                     netlist, source = review(scan, packet)
                     self.assertEqual(netlist, "C1 out 0 220n\nR1 in out 22k\n")
                     self.assertEqual(source, reference)
 
             opened = image.copy()
             ImageDraw.Draw(opened).rectangle((813, 565, 828, 578), fill=255)
-            annotation = prepare_scan(scan, opened, selection, 72, 1, 0)
-            report = propose_scan(scan, annotation)
-            self.assertNotIn("draft_review", report)
-            self.assertNotIn("ink_mode", report)
-            with self.assertRaisesRegex(ValueError, r"C1\.2: [1-9][0-9]* preview pixels without ink"):
-                review(scan, {**packet, "pdf_sha256": annotation["pdf_sha256"]})
+            for dpi, packet in packets.items():
+                with self.subTest(open_wire_dpi=dpi):
+                    annotation = prepare_scan(scan, opened, selection, dpi, 1, 0)
+                    report = propose_scan(scan, annotation)
+                    self.assertNotIn("draft_review", report)
+                    self.assertNotIn("ink_mode", report)
+                    with self.assertRaisesRegex(ValueError, r"C1\.2: [1-9][0-9]* preview pixels without ink"):
+                        review(scan, {**packet, "pdf_sha256": annotation["pdf_sha256"]})

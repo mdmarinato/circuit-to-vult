@@ -23,7 +23,9 @@ jobs:
       - run: npx playwright install --with-deps chromium
       - run: |
           export CHROMIUM_PATH="$(node -p 'require("playwright").chromium.executablePath()')"
-          make verify SCAN_REPORT="$RUNNER_TEMP/degraded-scans.json" RC_REPORT="$RUNNER_TEMP/rc-fidelity.json"
+          make verify SCAN_REPORT="$RUNNER_TEMP/degraded-scans.json" \
+            RC_REPORT="$RUNNER_TEMP/rc-fidelity.json" \
+            INDEPENDENT_SCAN_REPORT="$RUNNER_TEMP/independent-scans.json"
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -31,3 +33,4 @@ jobs:
           path: |
             ${{ runner.temp }}/degraded-scans.json
             ${{ runner.temp }}/rc-fidelity.json
+            ${{ runner.temp }}/independent-scans.json

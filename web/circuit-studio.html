@@ -17,10 +17,21 @@ button.on{background:color-mix(in srgb,var(--a) 16%,var(--bg));color:var(--ink);
 .skip{position:absolute;left:1rem;top:.5rem;z-index:1;background:var(--bg);padding:.5rem;transform:translateY(-200%)}
 .skip:focus{transform:none}
 .sr{position:absolute;width:1px;height:1px;margin:-1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
-@media(pointer:coarse){button,select,summary{min-height:44px}.bar input[type=range]{height:32px}}
+@media(pointer:coarse){
+  button,select,summary{min-height:44px}
+  .bar input[type=range]{height:32px}
+  #proposal-setup input,.reference-links a{min-height:24px}
+  .reference-links a{display:inline-block}
+}
 input[type=range]{accent-color:var(--a);width:100%}
 main[hidden]{display:none}
-#catalog,#reference-result{margin:0 1rem 1rem}
+#catalog,#reference-result,#audio-comparison{margin:0 1rem 1rem}
+#reference-card dl{display:grid;grid-template-columns:max-content minmax(0,1fr);gap:.45rem .9rem}
+#reference-card dt{font-weight:600}
+#reference-card dd{margin:0;overflow-wrap:anywhere}
+@media(max-width:480px){#reference-card dl{grid-template-columns:minmax(0,1fr)}}
+#ab-controls{display:flex;flex-wrap:wrap;align-items:center;gap:.6rem}
+#ab-result{display:block;margin:.6rem 0}
 #catalog > summary{cursor:pointer}
 .catalog-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,17rem),1fr));gap:.65rem}
 .catalog-item{padding:.65rem;border:1px solid var(--line);border-radius:12px}
@@ -114,7 +125,7 @@ i{color:var(--dim);font-style:normal}b.v{color:var(--c);font-weight:600}
 <section id="reference-result" class="card" hidden>
 <h2 id="reference-title"></h2>
 <p id="reference-designer"></p>
-<ul>
+<ul class="reference-links">
   <li><a id="reference-site">Original project</a></li>
   <li><a id="reference-readme">Module README and validation</a></li>
   <li><a id="reference-photo">Module photo</a></li>
@@ -123,6 +134,11 @@ i{color:var(--dim);font-style:normal}b.v{color:var(--c);font-weight:600}
 <details id="reference-demos-section" hidden><summary>Original audio demos</summary><ul id="reference-demos"></ul></details>
 <p id="reference-status" role="status"></p>
 <p id="reference-stimulus"></p>
+<section id="reference-card" aria-labelledby="reference-card-heading" hidden>
+<h3 id="reference-card-heading">Circuit record</h3>
+<dl id="reference-card-details"></dl>
+<button id="reference-download-card" type="button">Download record JSON</button>
+</section>
 <audio controls preload="metadata" aria-label="Generated circuit audio"></audio>
 <button id="reference-download-audio" type="button">Download WAV</button>
 <button id="reference-download-netlist" type="button">Download SPICE netlist</button>
@@ -130,6 +146,17 @@ i{color:var(--dim);font-style:normal}b.v{color:var(--c);font-weight:600}
 <details><summary>SPICE netlist</summary><pre id="reference-netlist"></pre></details>
 <details><summary>Vult source</summary><pre id="reference-source"></pre></details>
 </section>
+<details id="audio-comparison" class="card">
+<summary>Compare audio · synthetic reference</summary>
+<p>A is the original synthetic signal. B has a known delay and lower level. Align and level-match them before comparing. This example uses generated tones.</p>
+<div id="ab-controls">
+  <button id="ab-prepare" type="button">Align and level-match</button>
+  <button id="ab-play" type="button" disabled>Play comparison</button>
+  <button id="ab-a" type="button" aria-pressed="true">Listen to A</button>
+  <button id="ab-b" type="button" aria-pressed="false">Listen to B</button>
+</div>
+<output id="ab-result" role="status"></output>
+</details>
 <main id="circuit-workspace" tabindex="-1">
 <section class="card"><div id="stage"><svg id="svg" viewBox="0 0 1000 520" role="group" aria-label="Live circuit visualization" aria-describedby="circuit-summary"></svg><p id="circuit-summary" class="sr"></p><canvas id="scope" width="300" height="70" role="img" aria-label="Input and listening probe waveforms"></canvas></div>
 <div class="bar"><label>Input <select id="wave"><option>saw</option><option>square</option><option>sine</option><option>noise</option></select></label>
@@ -951,6 +978,37 @@ function clearReferenceResult(){
   $('main').hidden=false;
   $('#play').hidden=false;
 }
+function showReferenceCard(card){
+  $('#reference-card').hidden=!card;
+  if(!card)return;
+  const evidence=(path,label)=>{
+    const link=document.createElement('a');
+    link.href=repoDocument(path);
+    link.textContent=label;
+    return link;
+  };
+  const row=(label,...content)=>{
+    const term=document.createElement('dt'),value=document.createElement('dd');
+    term.textContent=label;
+    value.append(...content);
+    return [term,value];
+  };
+  const scan=card.extraction.nominal_color_scan;
+  $('#reference-card-details').replaceChildren(
+    ...row('Source', card.documentation_revision+' · SHA-256 '+card.documentation_sha256),
+    ...row('Extraction', card.extraction.pin_audit.status==='passed'?'Pin audit passed. ':'Pin audit pending. ',
+      evidence(card.extraction.pin_audit.evidence,'Pin evidence'),
+      scan.status==='passed'?' · '+scan.cases+' nominal color-scan cases passed.':'',
+      card.extraction.automatic_topology==='passed'?'':' General automatic extraction pending.'),
+    ...row('Model',card.model.status==='passed'?'Simulation comparison passed for the documented cases. ':'Simulation comparison pending. ',
+      evidence(card.model.evidence,'Simulation check')),
+    ...row('Hardware',card.hardware.status==='passed'?'Paired physical audio compared.':'Paired physical audio pending.'),
+    ...row('Netlist SHA-256',card.netlist_sha256),
+    ...row('Vult SHA-256',card.vult_sha256)
+  );
+  $('#reference-download-card').onclick=()=>downloadBlob(
+    new Blob([JSON.stringify(card,null,2)+'\n'],{type:'application/json'}),card.id+'-record.json');
+}
 function showReferenceResult(model, uploaded=false){
   if(playing)$('#play').click();
   $('#audit-panel').hidden=true;
@@ -973,6 +1031,7 @@ function showReferenceResult(model, uploaded=false){
   $('#reference-status').textContent=(model.scan_topology?'Matched visible connections to the nominal BMC011. ':uploaded?'Matched the audited PDF revision. ':'')+status;
   const stimulus=model.stimulus;
   $('#reference-stimulus').textContent=`Generated Vult audio · ${stimulus.duration_s} s · ${stimulus.input_frequency_hz} Hz ${stimulus.input_waveform} input · ${stimulus.input_peak_v} V peak`;
+  showReferenceCard(model.card);
   $('#reference-netlist').textContent=model.netlist;
   $('#reference-source').textContent=model.source;
   const bytes=Uint8Array.from(atob(model.wav), character=>character.charCodeAt(0));
@@ -986,6 +1045,94 @@ function showReferenceResult(model, uploaded=false){
   $('#play').hidden=true;
   referenceResult.hidden=false;
 }
+const abRate=48000, abFrames=abRate*2, abTestDelay=24;
+let abSignals, abContext, abPlayback, abSelected=0;
+function syntheticComparison(){
+  const original=Float32Array.from({length:abFrames},(_,i)=>{
+    const t=i/abRate, envelope=Math.sin(Math.PI*i/abFrames)**2;
+    return .35*envelope*(Math.sin(2*Math.PI*(150*t+240*t*t))+.25*Math.sin(2*Math.PI*913*t));
+  });
+  const delayed=Float32Array.from({length:abFrames+abTestDelay},(_,i)=>
+    i>=abTestDelay?.5*original[i-abTestDelay]:0);
+  let bestDelay=0,bestScore=-Infinity;
+  for(let offset=0;offset<=96;offset++){
+    let product=0, aEnergy=0,bEnergy=0;
+    for(let i=0;i<original.length;i+=4){
+      const a=original[i],b=delayed[i+offset]??0;
+      product+=a*b;
+      aEnergy+=a*a;
+      bEnergy+=b*b;
+    }
+    const score=product/Math.sqrt(aEnergy*bEnergy);
+    if(score>bestScore){bestScore=score;bestDelay=offset}
+  }
+  const aligned=Float32Array.from(original,(_,i)=>delayed[i+bestDelay]??0);
+  const energy=signal=>signal.reduce((sum,x)=>sum+x*x,0);
+  const gain=Math.sqrt(energy(original)/energy(aligned));
+  const matched=aligned.map(x=>x*gain);
+  const residual=Math.sqrt(energy(original.map((x,i)=>x-matched[i]))/energy(original));
+  return {signals:[original,matched],delay:bestDelay,gain,residual};
+}
+function stopComparison(){
+  const playback=abPlayback;
+  if(!playback)return;
+  abPlayback=undefined;
+  for(const source of playback.sources)source.stop();
+  $('#ab-play').textContent='Play comparison';
+}
+function selectComparison(index){
+  abSelected=index;
+  $('#ab-a').setAttribute('aria-pressed',String(index===0));
+  $('#ab-b').setAttribute('aria-pressed',String(index===1));
+  abPlayback?.gains.forEach((gain,i)=>gain.gain.setTargetAtTime(i===index?.45:0,abContext.currentTime,.005));
+}
+$('#ab-a').onclick=()=>selectComparison(0);
+$('#ab-b').onclick=()=>selectComparison(1);
+$('#audio-comparison').addEventListener('toggle',event=>{if(!event.target.open)stopComparison()});
+$('#ab-prepare').onclick=()=>{
+  stopComparison();
+  const {signals,delay,gain,residual}=syntheticComparison();
+  abSignals=signals;
+  $('#ab-result').textContent='B aligned by '+delay+' samples ('+(1000*delay/abRate).toFixed(2)+
+    ' ms). B gain: '+(20*Math.log10(gain)).toFixed(2)+' dB. Aligned RMS residual: '+(residual*100).toFixed(4)+'%.';
+  $('#ab-play').disabled=false;
+};
+$('#ab-play').onclick=async()=>{
+  if(abPlayback){stopComparison();return}
+  const button=$('#ab-play');
+  button.disabled=true;
+  try{
+    abContext??=new AudioContext();
+    await abContext.resume();
+    if(!$('#audio-comparison').open)return;
+    const start=abContext.currentTime+.025;
+    const gains=[];
+    const sources=abSignals.map((samples,i)=>{
+      const source=abContext.createBufferSource();
+      source.buffer=abContext.createBuffer(1,samples.length,abRate);
+      source.buffer.copyToChannel(samples,0);
+      const gain=abContext.createGain();
+      gain.gain.value=i===abSelected?.45:0;
+      source.connect(gain).connect(abContext.destination);
+      gains.push(gain);
+      return source;
+    });
+    const playback={sources,gains};
+    abPlayback=playback;
+    sources[0].onended=()=>{
+      if(abPlayback!==playback)return;
+      abPlayback=undefined;
+      button.textContent='Play comparison';
+    };
+    for(const source of sources)source.start(start);
+    button.textContent='Stop comparison';
+  }catch(error){
+    $('#ab-result').textContent='Could not play the comparison. '+error.message;
+  }finally{
+    button.disabled=false;
+  }
+};
+
 let uploadVersion=0, pendingUpload, activeFile;
 const importTitles={
   analyzing:'Analyzing file',

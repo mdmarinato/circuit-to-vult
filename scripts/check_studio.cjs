@@ -41,11 +41,46 @@ async function studioResponse(page, netlist, kernel) {
   }, { netlist, kernel, rate });
 }
 
+async function auditMobileAccessibility(browser) {
+  const page = await browser.newPage({
+    viewport: {width: 320, height: 800}, hasTouch: true, isMobile: true,
+    reducedMotion: "reduce",
+  });
+  try {
+    await page.goto(url + "/");
+    await page.addScriptTag({path: process.env.AXE_CORE});
+    async function check(state) {
+      const findings = await page.evaluate(async () => ({
+        overflow: document.documentElement.scrollWidth > innerWidth,
+        violations: (await axe.run({
+          runOnly: {type:"tag", values:["wcag2a","wcag2aa","wcag21aa","wcag22aa"]},
+        })).violations.map(({id, nodes}) => ({id, targets:nodes.map(node=>node.target)})),
+      }));
+      assert.deepEqual(findings, {overflow:false,violations:[]}, state);
+      console.log("axe at 320px:", state);
+    }
+    await check("initial Studio");
+    await page.locator("#audio-comparison summary").press("Enter");
+    await page.locator("#ab-prepare").press("Enter");
+    await check("synthetic comparison");
+    await page.locator("#audio-comparison summary").press("Enter");
+    await page.locator("#file").setInputFiles("fixtures/raster/high_pass_open_scan.pdf");
+    await page.getByRole("button",{name:"Open Manual review"}).press("Enter");
+    await check("manual review");
+    await page.locator("#pre").selectOption("catalog:bmc011");
+    await page.getByRole("heading",{name:"Circuit record"}).waitFor();
+    await check("BMC011 record");
+  } finally {
+    await page.close();
+  }
+}
+
 async function main() {
   const browser = await chromium.launch({
     executablePath: process.env.CHROMIUM_PATH || "/usr/bin/chromium",
   });
   try {
+    if(process.env.AXE_CORE)await auditMobileAccessibility(browser);
     const page = await browser.newPage();
     await page.route("**/*", route => {
       const requestUrl = new URL(route.request().url());
@@ -128,6 +163,42 @@ async function main() {
       "https://www.bartonmusicalcircuits.com/saw/pic.jpg");
     assert.equal(await page.locator("#reference-demos a").count(), 3);
     await page.waitForFunction(() => document.querySelector("#reference-result audio").duration === 4);
+    const card = page.locator("#reference-card");
+    await card.getByText(/18 nominal color-scan cases passed/).waitFor();
+    await card.getByText("Paired physical audio pending.", {exact:true}).waitFor();
+    const cardDownload = page.waitForEvent("download");
+    await card.getByRole("button", {name:"Download record JSON"}).click();
+    const cardData = JSON.parse(fs.readFileSync(await (await cardDownload).path(), "utf8"));
+    assert.equal(cardData.id, "bmc011");
+    assert.equal(cardData.hardware.status, "pending");
+    const { createHash } = require("node:crypto");
+    for (const [field, element] of [["netlist_sha256", "#reference-netlist"], ["vult_sha256", "#reference-source"]]) {
+      const content = await page.locator(element).textContent();
+      assert.equal(cardData[field], createHash("sha256").update(content).digest("hex"));
+    }
+
+    const comparison = page.locator("#audio-comparison");
+    await comparison.locator("summary").press("Enter");
+    await comparison.getByRole("button", {name:"Align and level-match"}).press("Enter");
+    await comparison.getByText(/24 samples \(0\.50 ms\).*6\.02 dB.*0\.0000%/).waitFor();
+    await page.evaluate(() => {
+      const start = AudioBufferSourceNode.prototype.start;
+      window.comparisonStarts = [];
+      AudioBufferSourceNode.prototype.start = function(when) {
+        window.comparisonStarts.push(when);
+        return start.call(this, when);
+      };
+    });
+    await comparison.getByRole("button", {name:"Play comparison"}).click();
+    await comparison.getByRole("button", {name:"Stop comparison"}).waitFor();
+    await comparison.getByRole("button", {name:"Listen to B"}).press("Enter");
+    await comparison.getByRole("button", {name:"Listen to B",pressed:true}).waitFor();
+    const starts = await page.evaluate(() => window.comparisonStarts);
+    assert.equal(starts.length,2);
+    assert.equal(starts[0],starts[1]);
+    await comparison.getByRole("button", {name:"Stop comparison"}).click();
+    await comparison.locator("summary").press("Enter");
+
     await page.locator("#pre").selectOption("RC low-pass");
     await page.locator("#reference-result").waitFor({ state: "hidden" });
     for (const bmcPdf of [process.env.BMC011_PDF, process.env.BMC011_SCAN_PDF].filter(Boolean)) {
@@ -135,6 +206,11 @@ async function main() {
       await page.locator("#file").setInputFiles(bmcPdf);
       await page.locator("#reference-result").waitFor({ state: "visible" });
       assert.match(await page.locator("#reference-title").textContent(), /BMC011/);
+      const recordRequest = page.waitForEvent("download");
+      await page.locator("#reference-download-card").click();
+      const uploadedCard = JSON.parse(fs.readFileSync(await (await recordRequest).path(), "utf8"));
+      assert.equal(uploadedCard.netlist_sha256,
+        createHash("sha256").update(await page.locator("#reference-netlist").textContent()).digest("hex"));
       if (bmcPdf === process.env.BMC011_SCAN_PDF) {
         assert.match(await page.locator("#reference-status").textContent(), /Matched visible connections/);
       }

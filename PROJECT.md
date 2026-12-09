@@ -85,6 +85,10 @@ The Hidden Data Centre LPG/VCA is a separate field-reading benchmark. Its publis
 
 Download the pinned PNG from that source and run `python scripts/check_external_rc_fields.py /path/to/LPG_VCA.png`. The script checks its SHA-256 before running. Its baseline matches 4/4 fields at 144 DPI, 2/4 at 96 DPI and 1/4 at 72 DPI. The upstream file is fetched separately and is not bundled.
 
+### Independent-layout recognition baseline
+
+Run `make recognition-report` to generate `build/independent-scans.json`. The first suite digitizes KiCad and authored RC layouts with alternate values, rotated labels, a detour, a sideways capacitor, an open connection and a crossing conflict. It uses operator-provided anchors at 144, 96 and 72 DPI. With Tesseract alone, **0/12 intact cases exported**, and **6/6 negative controls were blocked** without a false acceptance. Across the 48 label fields of intact cases, 6 were correct, 1 incorrect and 41 unresolved. Low-DPI runs include correlated variants of these same layouts. The results describe the fixture suite, with field OCR and wiring still open on these alternative layouts. Scans from physical devices remain a separate measurement.
+
 ## Reviewed RC netlist
 
 Select the symbol region and IN, OUT and ground anchors. Expand a reference or value under the proposal evidence and select **Inspect crop** to see the label enlarged. Inspect the component values and wire paths. Export requires confirmation and the server checks the reviewed paths against the scanned image.
@@ -108,6 +112,12 @@ The frequency difference is 0.33%. The phase-aligned RMS differences are 0.074 V
 POC 00 is one entry in the Studio reference tests.
 
 The instrument is a behavioral player. The electrical audit covers the R71/C21/R73 branch and its open-wire control. Prepare the official PDF with the command below. Full schematic recovery and electrical validation of the complete instrument remain open.
+
+## Circuit record and synthetic audio comparison
+
+The BMC011 view renders the existing catalog record as three independent evidence axes and downloads a JSON projection. The record includes the original schematic revision and fingerprint, hashes for the returned netlist and Vult, and the same stimulus shown next to the generated audio. Scan import hashes the matched netlist returned by the service.
+
+The synthetic A/B example measures a 24-sample offset at 48 kHz and a 6.02 dB gain correction, then schedules both aligned sources at the same Web Audio start time. It demonstrates the comparison method with known signals. [Physical capture and assistive testing](docs/physical-validation.md)
 
 ## Hosting
 

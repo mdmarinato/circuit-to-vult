@@ -2,9 +2,10 @@ PYTHON ?= python3
 NODE ?= node
 SCAN_REPORT ?= build/degraded-scans.json
 RC_REPORT ?= build/rc-fidelity.json
+INDEPENDENT_SCAN_REPORT ?= build/independent-scans.json
 
-.PHONY: verify fidelity-report
-verify: fidelity-report
+.PHONY: verify fidelity-report recognition-report
+verify: fidelity-report recognition-report
 	$(PYTHON) scripts/prepare_reference.py
 	$(NODE) scripts/check_falstad_oscillator.cjs
 	$(PYTHON) scripts/check_bmc011.py
@@ -17,3 +18,6 @@ verify: fidelity-report
 
 fidelity-report:
 	$(PYTHON) scripts/report_rc_fidelity.py --out "$(RC_REPORT)"
+
+recognition-report:
+	$(PYTHON) scripts/report_independent_scans.py --out "$(INDEPENDENT_SCAN_REPORT)"

@@ -6,7 +6,7 @@ Inspect schematics, audition circuits and export Vult DSP with **Circuit2DSP**.
 
 ## Quick start
 
-1. Open Circuit2DSP and pick an example or choose **Convert PDF / image / netlist**. A successful conversion opens **Vult source**. The Barton catalog opens playable examples. The BMC011 manual or a compatible color scan produces a SPICE download, Vult and an audio preview.
+1. Open Circuit2DSP and pick an example or choose **Convert PDF / image / netlist**. A successful conversion opens **Vult source**. The Barton catalog opens playable examples. The BMC011 manual or a compatible color scan opens a circuit record, SPICE and Vult downloads, and an audio preview.
 2. Change a component value and click **Listen**. Click a node to move the listening probe.
 3. Open **Vult source** to generate code for the circuit output. If automatic conversion needs help with a scan, open **Manual review**, mark the region and anchors, review the values and paths, then choose **Load circuit and export Vult**. [Scan review guide](PROJECT.md#reviewed-rc-netlist)
 
@@ -38,6 +38,8 @@ Open **http://127.0.0.1:3000/**. For scan proposals, also install Tesseract and 
 The release includes the source archive, `poc-00.html` and `SHA256SUMS.txt`. Verify downloads with `sha256sum -c SHA256SUMS.txt`. POC 00 is a standalone behavioral player and one of the Studio reference tests. [Releases](https://github.com/mdmarinato/circuit-to-vult/releases) · [POC 00 audit scope](PROJECT.md#korg-monotron-delay)
 
 **Reference tests** also includes the Falstad relaxation oscillator with both simulated output traces and a downloadable Vult model. [Oscillator comparison](PROJECT.md#falstad-relaxation-oscillator)
+
+**Compare audio · synthetic reference** demonstrates synchronized A/B playback with an intentional sample delay and gain change. The readout gives the measured delay, level correction and RMS residual.
 
 ## Verify and contribute
 

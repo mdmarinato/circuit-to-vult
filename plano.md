@@ -76,6 +76,8 @@ A primeira ficha de interface deve consumir o registro Barton já existente. Se 
 
 A base local já passou no `make verify` em cópia limpa. Use esse comando e faça o ensaio do Studio também com `CIRCUIT_PREFIX=1` ao tocar nos fluxos públicos. Registre o resultado do GitHub Actions quando houver PR. A auditoria local e o relatório de RC podem avançar antes disso.
 
+O Studio já exibe a ficha do BMC011 e uma comparação A/B sintética. O benchmark de layouts independentes tem uma primeira linha de base com 18 casos. A expansão do reconhecimento parte dos valores e rotas ainda pendentes nesse conjunto. A ficha e o exemplo A/B reservam a validação de hardware para quando houver uma captura pareada. [Resultados locais](PROJECT.md#independent-layout-recognition-baseline) · [Protocolo físico e assistivo](docs/physical-validation.md)
+
 ### Primeira entrega de interface
 
 Auditar a sequência **escolher arquivo → entender o resultado → revisar quando necessário → ouvir e baixar**. Exercitar 320 px para reflow, um viewport de celular, um de tablet e desktop, além de teclado, foco, zoom, contraste e movimento reduzido. Verificar mensagens com a árvore de acessibilidade e automatizar o que couber no Playwright atual. Emulação, axe e teste em aparelho ou leitor de tela real geram evidências diferentes. Registrar explicitamente quais foram executados. Usar WCAG 2.2 AA como referência para os casos relevantes, incluindo alvo de toque, alternativa ao arraste e foco visível.

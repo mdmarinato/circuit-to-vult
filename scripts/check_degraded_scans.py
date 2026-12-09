@@ -47,7 +47,7 @@ def prepare_scan(path, image, selection, dpi, contrast, angle):
     if dpi != 144:
         image = image.resize(tuple(round(size * dpi / 144) for size in image.size),
                              Image.Resampling.LANCZOS)
-    image.save(path, resolution=dpi)
+    image.save(path, resolution=dpi, creationDate=None, modDate=None)
     annotation = {**selection, "pdf_sha256": hashlib.sha256(path.read_bytes()).hexdigest()}
     if angle:
         # Use the same rotation as the image, with coordinates increasing downward.
@@ -61,7 +61,7 @@ def prepare_scan(path, image, selection, dpi, contrast, angle):
     return annotation
 
 
-def measure(path, annotation, expected_pins, expected_vult):
+def measure(path, annotation, expected_pins, expected_vult, expected_values=VALUES):
     report = propose_scan(path, annotation)
     components = report.get("components", [])
     observations = {}
@@ -82,7 +82,7 @@ def measure(path, annotation, expected_pins, expected_vult):
     pin_matches = 0
     for reference in expected_pins:
         observation = observations.get(reference, {})
-        for field, expected in (("id", reference), ("value", VALUES[reference])):
+        for field, expected in (("id", reference), ("value", expected_values[reference])):
             candidate = observation.get("fields", {}).get(field, {}).get("candidate")
             outcome = "unresolved" if candidate is None else "correct" if candidate == expected else "incorrect"
             field_results[outcome] += 1
@@ -102,7 +102,7 @@ def measure(path, annotation, expected_pins, expected_vult):
     }
     if draft is not None:
         parts = draft["components"]
-        result["values_match"] = {part["id"]: part["value"] for part in parts} == VALUES
+        result["values_match"] = {part["id"]: part["value"] for part in parts} == expected_values
         result["pins_match"] = {
             part["id"][0] + "1": [pin["net"] for pin in part["pins"]] for part in parts
         } == expected_pins

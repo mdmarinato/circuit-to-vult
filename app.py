@@ -116,6 +116,7 @@ class ConverterHandler(BaseHTTPRequestHandler):
             result = build_example(include_audio=True)
             if netlist is not None:
                 result.update(netlist=netlist, scan_topology="matched_nominal_signal_diagram")
+                result["card"]["netlist_sha256"] = hashlib.sha256(netlist.encode()).hexdigest()
         except FileNotFoundError:
             self.reply(503, "text/plain", b"Install Node.js and the locked Vult compiler with npm ci.")
         except subprocess.SubprocessError:

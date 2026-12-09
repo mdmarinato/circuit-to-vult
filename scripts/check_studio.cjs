@@ -55,6 +55,16 @@ async function main() {
     const errors = [];
     page.on("pageerror", error => errors.push(error.message));
     await page.goto(url + "/");
+    const oscillatorUrl = await page.locator("#falstad-reference").evaluate(link => link.href);
+    assert.equal(oscillatorUrl, url + "/references/falstad-oscillator.html");
+    await page.goto(oscillatorUrl);
+    await page.waitForFunction(() => document.querySelector("#summary").textContent.includes("frequency difference"));
+    assert.match(await page.locator("#square-error").textContent(), /RMS error/);
+    assert.match(await page.locator("#buffered-error").textContent(), /RMS error/);
+    const vultSource = await page.request.get(url + "/references/falstad_oscillator.vult");
+    assert.equal(vultSource.status(), 200);
+    assert.match(await vultSource.text(), /fun process/);
+    await page.goto(url + "/");
     let maxError = 0;
     const cases = [
       [fixture, 10000, 100e-9, "10k", "100n"],

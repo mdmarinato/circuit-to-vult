@@ -51,6 +51,7 @@ i{color:var(--dim);font-style:normal}b.v{color:var(--c);font-weight:600}
 <details><summary>Reference tests</summary>
 <button id="audit" hidden>POC 00 · Korg branch audit</button>
 <a id="reference-player" href="/references/poc-00">POC 00 · Behavioral player</a>
+<a id="falstad-reference" href="references/falstad-oscillator.html">Falstad relaxation oscillator</a>
 </details></header>
 <section id="audit-panel" class="card" hidden>
 <h2>Korg Monotron Delay · R71 / C21</h2>
@@ -774,6 +775,7 @@ async function openFile(file){
   }
 }
 $('#reference-player').href=hostedStudio?mount+'/references/poc-00':'../monotron.html';
+if(hostedStudio)$('#falstad-reference').href=mount+'/references/falstad-oscillator.html';
 $('#file').onchange=e=>openFile(e.target.files[0]);
 addEventListener('dragover',e=>{e.preventDefault();document.body.id='drop'});addEventListener('dragleave',()=>document.body.id='');addEventListener('drop',e=>{e.preventDefault();document.body.id='';openFile(e.dataTransfer.files[0])});
 $('#pre').innerHTML=Object.keys(PRE).map(k=>`<option>${k}</option>`).join('');$('#pre').onchange=()=>load(PRE[$('#pre').value]);

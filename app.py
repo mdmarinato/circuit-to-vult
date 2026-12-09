@@ -24,6 +24,12 @@ class ConverterHandler(BaseHTTPRequestHandler):
         "/examples/high_pass_open_scan.pdf": ROOT / "fixtures/raster/high_pass_open_scan.pdf",
     }
 
+    oscillator_reference = {
+        "/references/falstad-oscillator.html": "text/html; charset=utf-8",
+        "/references/falstad-oscillator.json": "application/json",
+        "/references/falstad_oscillator.vult": "text/plain; charset=utf-8",
+    }
+
     @property
     def route(self):
         return self.path.removeprefix("/circuit2vult") if self.path.startswith("/circuit2vult/") else self.path
@@ -63,6 +69,10 @@ class ConverterHandler(BaseHTTPRequestHandler):
             return
         if self.route == "/references/poc-00":
             self.reply(200, "text/html; charset=utf-8", (ROOT / "monotron.html").read_bytes())
+            return
+        if self.route in self.oscillator_reference:
+            asset = ROOT / "web" / self.route.lstrip("/")
+            self.reply(200, self.oscillator_reference[self.route], asset.read_bytes())
             return
         self.send_error(404)
 

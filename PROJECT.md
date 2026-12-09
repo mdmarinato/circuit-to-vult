@@ -89,6 +89,20 @@ Download the pinned PNG from that source and run `python scripts/check_external_
 
 Select the symbol region and IN, OUT and ground anchors. Expand a reference or value under the proposal evidence and select **Inspect crop** to see the label enlarged. Inspect the component values and wire paths. Export requires confirmation and the server checks the reviewed paths against the scanned image.
 
+## Falstad relaxation oscillator
+
+Select **Falstad relaxation oscillator** under **Reference tests** in Studio. The reference overlays CircuitJS and compiled Vult traces, reports their frequency difference and links the Vult source and original CircuitJS circuit. [Falstad circuit data](fixtures/falstad/relaxation-oscillator.ctz) · [Vult model](web/references/falstad_oscillator.vult) · [Measurements](web/references/falstad-oscillator.json)
+
+The circuit is a 5 V Schmitt trigger with a 100 kΩ / 10 kΩ positive-feedback divider. A 1 kΩ series resistor and the 99.5 kΩ active side of the potentiometer drive the 39 nF timing capacitor. The capacitor returns to the loaded midpoint of the 10 kΩ / 10 kΩ divider. The second op-amp buffers the timing node. The Vult model solves the charge and discharge of that loaded RC network in closed form and starts in steady state. Use `process(0.0)` for Audio Out and `process(1.0)` for Audio 2 with separate, synchronized instance states. Both outputs are in volts. Compile with `vultc -jscode -samplerate 48000 web/references/falstad_oscillator.vult`.
+
+| Measurement | CircuitJS | Vult |
+| --- | ---: | ---: |
+| Frequency | 40.455 Hz | 40.587 Hz |
+| Voltage range, Audio Out | −0.001 to 5.001 V | 0 to 5 V |
+| Voltage range, Audio 2 | 0.215 to 4.785 V | 0.216 to 4.784 V |
+
+The frequency difference is 0.33%. The phase-aligned RMS differences are 0.074 V on Audio Out and 0.008 V on Audio 2. CircuitJS was sampled through its timestep API at both audio output nodes, using the supplied circuit and its 15.625 µs maximum timestep. Both traces exclude startup and average cycles aligned at rising edges. The checked measurement file supports offline regression tests. For a fresh CircuitJS capture, run `node scripts/check_falstad_oscillator.cjs --capture` with Chromium and network access. Then run `node scripts/check_falstad_oscillator.cjs` to verify the checked report using the locked Vult compiler. [CircuitJS upstream](https://github.com/sharpie7/circuitjs1)
+
 ## Korg Monotron Delay
 
 POC 00 is one entry in the Studio reference tests.

@@ -62,6 +62,13 @@ async function main() {
     await probePicker.press("Home");
     assert.equal(await page.locator("#pn").textContent(), await probePicker.locator("option:checked").textContent());
     assert.equal(await page.evaluate(() => document.activeElement.id), "probe-node");
+    const diagram = page.getByRole("group", {name: "Live circuit visualization"});
+    await diagram.getByRole("button", {pressed: true}).press("ArrowRight");
+    const focusedNode = diagram.locator('[role="button"]:focus');
+    const nodeLabel = await focusedNode.getAttribute("aria-label");
+    await focusedNode.press("Space");
+    assert.equal(await focusedNode.getAttribute("aria-pressed"), "true");
+    assert.equal(nodeLabel, "Listen at node " + await probePicker.locator("option:checked").textContent());
     await page.setViewportSize({ width: 1280, height: 720 });
     const equationsTab = page.getByRole("tab", { name: "Model equations" });
     await equationsTab.press("ArrowRight");
@@ -84,6 +91,9 @@ async function main() {
     try {
       await page.locator("#file").setInputFiles("examples/vector_rc.pdf");
       await requested;
+      await page.getByRole("heading", {name: "Analyzing file"}).waitFor();
+      await page.getByRole("progressbar", {name: "Analyzing circuit"}).waitFor();
+      assert.match(await page.locator("#import-file").textContent(), /vector_rc\.pdf/);
       await page.getByRole("button", { name: "Cancel upload" }).press("Enter");
       await page.getByRole("status").filter({ hasText: "Upload canceled." }).waitFor();
       assert.equal(await page.locator("#net").inputValue(), originalNetlist);
@@ -98,6 +108,14 @@ async function main() {
       buffer: Buffer.alloc(10 * 1024 * 1024 + 1),
     });
     await page.getByRole("status").filter({ hasText: "Choose a file of up to 10 MB" }).waitFor();
+    assert.equal(await page.locator("#net").inputValue(), originalNetlist);
+    await page.locator("#file").setInputFiles({
+      name: "archive.zip",
+      mimeType: "application/zip",
+      buffer: Buffer.from("not a circuit"),
+    });
+    await page.getByRole("status").filter({hasText: "Choose a PDF, PNG, JPEG, or text netlist."}).waitFor();
+    await page.getByRole("button", {name: "Choose another file"}).waitFor();
     assert.equal(await page.locator("#net").inputValue(), originalNetlist);
     await page.locator("#catalog summary").click();
     await page.locator("#catalog").getByRole("heading", { name: "Analog" }).waitFor();
@@ -287,6 +305,7 @@ async function main() {
     await page.locator("#file").setInputFiles("fixtures/raster/high_pass_open_scan.pdf");
     await page.locator("#pdf-pages").getByText("Page 1 · Raster image", { exact: true }).waitFor({ state: "attached" });
     assert.ok(await page.getByRole("button", { name: "Check a straight span" }).isHidden());
+    await page.getByRole("heading", {name: "Needs your review"}).waitFor();
     const openReview = page.getByRole("button", { name: "Open Manual review" });
     await openReview.press("Enter");
     assert.equal(await page.evaluate(() => document.activeElement.id), "pdf-details-label");

@@ -3,11 +3,11 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Circuit2DSP · live circuit to sound</title>
 <style>
-:root{--bg:#eef2f7;--panel:rgba(255,255,255,.82);--ink:#0f1b2a;--dim:#4a5a6e;--a:#00718f;--b:#b3127f;--c:#8a5200;--line:rgba(40,70,110,.24);--focus:#1f5fd6;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);color-scheme:light}
-@media(prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#070b12;--panel:rgba(15,22,33,.74);--ink:#e8eef6;--dim:#9aa8ba;--a:#35d6f2;--b:#ff5fc8;--c:#ffb547;--line:rgba(130,160,200,.24);--focus:#8ab4ff;color-scheme:dark}}
-:root[data-theme="dark"]{--bg:#070b12;--panel:rgba(15,22,33,.74);--ink:#e8eef6;--dim:#9aa8ba;--a:#35d6f2;--b:#ff5fc8;--c:#ffb547;--line:rgba(130,160,200,.24);--focus:#8ab4ff;color-scheme:dark}
+:root{--bg:#eef2f7;--panel:rgba(255,255,255,.82);--ink:#0f1b2a;--dim:#4a5a6e;--a:#00718f;--b:#b3127f;--c:#8a5200;--line:rgba(40,70,110,.24);--focus:#1f5fd6;--grid:color-mix(in srgb,var(--a) 7%,transparent);--good:#187447;--warning:#8a5200;--bad:#af2420;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);color-scheme:light}
+@media(prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#070b12;--panel:rgba(15,22,33,.74);--ink:#e8eef6;--dim:#9aa8ba;--a:#35d6f2;--b:#ff5fc8;--c:#ffb547;--line:rgba(130,160,200,.24);--focus:#8ab4ff;--good:#4ade80;--warning:#ffb547;--bad:#ff7a7a;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#070b12;--panel:rgba(15,22,33,.74);--ink:#e8eef6;--dim:#9aa8ba;--a:#35d6f2;--b:#ff5fc8;--c:#ffb547;--line:rgba(130,160,200,.24);--focus:#8ab4ff;--good:#4ade80;--warning:#ffb547;--bad:#ff7a7a;color-scheme:dark}
 html{scroll-padding-top:env(safe-area-inset-top,0px)}
-*{box-sizing:border-box}body{margin:0;min-height:100vh;color:var(--ink);font:14px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif;background:radial-gradient(60% 50% at 15% 0,color-mix(in srgb,var(--b) 22%,transparent),transparent),radial-gradient(50% 50% at 90% 10%,color-mix(in srgb,var(--a) 22%,transparent),transparent),var(--bg)}
+*{box-sizing:border-box}body{margin:0;min-height:100vh;color:var(--ink);font:14px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif;background:linear-gradient(var(--grid) 1px,transparent 1px) 0 0/32px 32px,linear-gradient(90deg,var(--grid) 1px,transparent 1px) 0 0/32px 32px,radial-gradient(60% 50% at 15% 0,color-mix(in srgb,var(--b) 22%,transparent),transparent),radial-gradient(50% 50% at 90% 10%,color-mix(in srgb,var(--a) 22%,transparent),transparent),var(--bg)}
 header{display:flex;flex-wrap:wrap;gap:.6rem;align-items:center;padding:.8rem 1rem}
 #pre,#proposal-file{max-width:100%;min-width:0}
 h1{font-size:1.05rem;margin:0 .6rem 0 0;letter-spacing:.14em;text-transform:uppercase;background:linear-gradient(90deg,var(--a),var(--b));-webkit-background-clip:text;background-clip:text;color:transparent}
@@ -17,7 +17,7 @@ button.on{background:color-mix(in srgb,var(--a) 16%,var(--bg));color:var(--ink);
 .skip{position:absolute;left:1rem;top:.5rem;z-index:1;background:var(--bg);padding:.5rem;transform:translateY(-200%)}
 .skip:focus{transform:none}
 .sr{position:absolute;width:1px;height:1px;margin:-1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
-@media(pointer:coarse){button,select{min-height:44px}}
+@media(pointer:coarse){button,select,summary{min-height:44px}.bar input[type=range]{height:32px}}
 input[type=range]{accent-color:var(--a);width:100%}
 main[hidden]{display:none}
 #catalog,#reference-result{margin:0 1rem 1rem}
@@ -32,9 +32,20 @@ main{display:grid;grid-template-columns:minmax(0,1fr) minmax(280px,400px);gap:.8
 .card{background:var(--panel);border:1px solid var(--line);border-radius:18px;backdrop-filter:blur(12px);padding:.7rem;min-width:0}
 #stage svg{max-height:min(55vh,520px)}svg{width:100%;height:auto;display:block}
 #scope{display:block;width:min(100%,360px);height:auto;margin:.5rem 0;border:1px solid var(--line);border-radius:10px;background:color-mix(in srgb,var(--bg) 70%,transparent)}
-#import-status{display:flex;align-items:center;flex-wrap:wrap;gap:.5rem;margin:0 1rem .7rem}
-#import-status:not(:has(button:not([hidden]))):has(#msg:empty){margin:0}
-#msg{margin:0;color:var(--ink);overflow-wrap:anywhere}
+#import-status{margin:0 1rem .7rem;padding:.7rem .9rem;border:1px solid var(--line);border-radius:10px;background:var(--panel)}
+#import-status:has(#msg:empty){display:none}
+#import-status[data-state="recognized"],#import-status[data-state="module"]{border-color:var(--good)}
+#import-status[data-state="review"],#import-status[data-state="unsupported"]{border-color:var(--warning)}
+#import-status[data-state="failed"]{border-color:var(--bad)}
+#import-title{margin:0;font-size:1rem}
+#import-file,#msg{margin:.2rem 0;overflow-wrap:anywhere}
+#import-file{color:var(--dim);font-size:.85rem}
+.import-actions{display:flex;align-items:center;flex-wrap:wrap;gap:.5rem}
+.import-actions:has(button:not([hidden])){margin-top:.5rem}
+#import-progress{display:block;width:min(100%,14rem);accent-color:var(--a)}
+#import-progress[hidden]{display:none}
+@media(prefers-reduced-motion:reduce){#import-progress{visibility:hidden;height:0}}
+.nd:focus-visible{outline:none;stroke:var(--focus);stroke-width:4}
 .tabs{flex-wrap:wrap}
 .tabs{display:flex;gap:.4rem;margin-bottom:.5rem}
 pre,textarea{margin:0;font:12px/1.65 ui-monospace,Menlo,Consolas,monospace;white-space:pre-wrap;word-break:break-word;max-height:430px;overflow:auto}
@@ -72,11 +83,17 @@ i{color:var(--dim);font-style:normal}b.v{color:var(--c);font-weight:600}
 <a id="reference-player" href="/references/poc-00">POC 00 · Behavioral player</a>
 <a id="falstad-reference" href="references/falstad-oscillator.html">Falstad relaxation oscillator</a>
 </details></header>
-<div id="import-status">
+<section id="import-status" aria-label="Import status">
+  <h2 id="import-title" tabindex="-1" hidden></h2>
+  <p id="import-file" hidden></p>
+  <progress id="import-progress" aria-label="Analyzing circuit" hidden></progress>
   <p id="msg" role="status"></p>
-  <button id="cancel-upload" type="button" hidden>Cancel upload</button>
-  <button id="open-manual-review" type="button" aria-controls="pdf-intake" hidden>Open Manual review</button>
-</div>
+  <div class="import-actions">
+    <button id="cancel-upload" type="button" hidden>Cancel upload</button>
+    <button id="open-manual-review" type="button" aria-controls="pdf-intake" hidden>Open Manual review</button>
+    <button id="pick-another-file" type="button" hidden>Choose another file</button>
+  </div>
+</section>
 <details id="catalog" class="card" hidden>
   <summary>Barton module catalog</summary>
   <p><a href="https://www.bartonmusicalcircuits.com/synthstuff.html#master">Barton master project list</a></p>
@@ -114,7 +131,7 @@ i{color:var(--dim);font-style:normal}b.v{color:var(--c);font-weight:600}
 <details><summary>Vult source</summary><pre id="reference-source"></pre></details>
 </section>
 <main id="circuit-workspace" tabindex="-1">
-<section class="card"><div id="stage"><svg id="svg" viewBox="0 0 1000 520" role="img" aria-label="Live circuit visualization" aria-describedby="circuit-summary"></svg><p id="circuit-summary" class="sr"></p><canvas id="scope" width="300" height="70" role="img" aria-label="Input and listening probe waveforms"></canvas></div>
+<section class="card"><div id="stage"><svg id="svg" viewBox="0 0 1000 520" role="group" aria-label="Live circuit visualization" aria-describedby="circuit-summary"></svg><p id="circuit-summary" class="sr"></p><canvas id="scope" width="300" height="70" role="img" aria-label="Input and listening probe waveforms"></canvas></div>
 <div class="bar"><label>Input <select id="wave"><option>saw</option><option>square</option><option>sine</option><option>noise</option></select></label>
 <label>Pitch <input id="freq" type="range" min="0" max="1" step=".005" value=".45"><output id="fo"></output></label>
 <label>Volume <input id="vol" type="range" min="0" max="1" step=".01" value=".4"></label>
@@ -266,13 +283,26 @@ function draw(){layout();let s='<defs><filter id="g" x="-50%" y="-50%" width="20
   s+=`<g class="comp" data-c="${c.n}" id="e${k}"><path class="base" d="${d}"/><path class="w" id="w${k}" d="${d}" stroke="var(${col})"/><text x="${(mx+cx)/2}" y="${(my+cy)/2-8}">${c.n} · <tspan id="l${k}">${fmt(c.v)}</tspan></text></g>`});
  nodes.forEach((n,i)=>{if(!i)return;const p=pos[i];s+=`<g data-c="N:${n}"><circle class="nd" id="n${i}" cx="${p.x}" cy="${p.y}" r="9" fill="var(--a)" data-i="${i}"/><text class="nt" x="${p.x}" y="${p.y-22}">${nm(i)}</text></g>`});
  $('#svg').innerHTML=s;
+ for(const point of $('#svg').querySelectorAll('.nd')){
+   point.setAttribute('role','button');
+   point.setAttribute('aria-label','Listen at node '+nm(Number(point.dataset.i)));
+ }
+ syncProbeNodes(probe);
  const choices=nodes.slice(1).map((_,i)=>new Option(nm(i+1),i+1));
  $('#probe-node').replaceChildren(...choices);
  $('#probe-node').value=probe;
  $('#pn').textContent=nm(probe);
 }
+function syncProbeNodes(tabNode){
+  for(const point of $('#svg').querySelectorAll('.nd')){
+    const node=Number(point.dataset.i);
+    point.setAttribute('tabindex',node===tabNode?'0':'-1');
+    point.setAttribute('aria-pressed',String(node===probe));
+  }
+}
 function moveProbe(node){
   probe=node;
+  syncProbeNodes(node);
   $('#probe-node').value=node;
   $('#pn').textContent=nm(node);
   gen();
@@ -392,10 +422,26 @@ $('#svg').addEventListener('click',e=>{
   const i=e.target.dataset?.i;
   if(i)moveProbe(Number(i))
 });
+$('#svg').addEventListener('keydown',event=>{
+  const point=event.target.closest('.nd');
+  if(!point)return;
+  const node=Number(point.dataset.i);
+  if(event.key==='Enter'||event.key===' '){
+    event.preventDefault();
+    moveProbe(node);
+    return;
+  }
+  const direction={ArrowLeft:-1,ArrowUp:-1,ArrowRight:1,ArrowDown:1}[event.key];
+  if(!direction)return;
+  event.preventDefault();
+  const next=(node-1+direction+N)%N+1;
+  syncProbeNodes(next);
+  $('#n'+next).focus();
+});
 const hl=n=>{document.querySelectorAll('.hl').forEach(e=>e.classList.remove('hl'));n.forEach(a=>a&&document.querySelectorAll(`[data-c~="${a}"]`).forEach(e=>e.classList.add('hl')))};
 document.addEventListener('mouseover',e=>{const t=e.target.closest&&e.target.closest('[data-c]');hl(t?t.dataset.c.split(' '):[])});
 $('#ctl').addEventListener('input',e=>{const c=C.find(c=>c.n==e.target.dataset.n);if(c){c.v=c.v0*Math.pow(10,+e.target.value);e.target.parentNode.querySelector('output').textContent=fmt(c.v)+' · '+(c.v/c.v0).toFixed(2)+'×';dirty=1;invalidateVult()}});
-$('#net').addEventListener('input',()=>{cancelPendingUpload();uploadVersion++;load($('#net').value)});
+$('#net').addEventListener('input',()=>{cancelPendingUpload();clearImportState();uploadVersion++;load($('#net').value)});
 $('#freq').oninput=()=>$('#fo').textContent=Math.round(40*Math.pow(100,+$('#freq').value))+' Hz';$('#freq').oninput();
 let vultRevision=0, vultTimer, downloadableVult='';
 function setVultDownload(source=''){
@@ -517,6 +563,7 @@ if(hostedStudio){
   $('#audit').hidden=false;
   const showAudit=async()=>{
     cancelPendingUpload();
+    clearImportState();
     const version=++uploadVersion;
     try{
       await openAudit(undefined,()=>version===uploadVersion);
@@ -840,6 +887,8 @@ proposalExport.onclick=async()=>{
     $('#vult').textContent=source;
     setVultDownload(source);
     downloadVult(source,'reviewed_rc.vult');
+    $('#open-manual-review').hidden=true;
+    setImportState('recognized','Reviewed circuit loaded and Vult downloaded.');
     $('#proposal-message').textContent='Reviewed circuit loaded and Vult downloaded.';
   }catch(error){
     if(version===proposalVersion)$('#proposal-message').textContent=error.message;
@@ -937,30 +986,77 @@ function showReferenceResult(model, uploaded=false){
   $('#play').hidden=true;
   referenceResult.hidden=false;
 }
-let uploadVersion=0, pendingUpload;
+let uploadVersion=0, pendingUpload, activeFile;
+const importTitles={
+  analyzing:'Analyzing file',
+  recognized:'Circuit recognized',
+  module:'Reference opened',
+  review:'Needs your review',
+  unsupported:'Circuit could not be converted',
+  failed:'Could not open this file',
+  canceled:'Upload canceled'
+};
+function clearImportState(){
+  activeFile=undefined;
+  $('#import-status').removeAttribute('data-state');
+  $('#import-title').hidden=true;
+  $('#import-file').hidden=true;
+  $('#pick-another-file').hidden=true;
+}
+function setImportState(state,message){
+  const title=$('#import-title');
+  const focus=document.activeElement;
+  const busy=state==='analyzing';
+  $('#import-status').dataset.state=state;
+  title.textContent=importTitles[state];
+  title.hidden=false;
+  const metadata=$('#import-file');
+  metadata.hidden=!activeFile;
+  if(activeFile){
+    const bytes=activeFile.size;
+    const size=bytes<1024?bytes+' B':bytes<1024*1024
+      ?(bytes/1024).toFixed(1)+' KB':(bytes/(1024*1024)).toFixed(1)+' MB';
+    metadata.textContent=activeFile.name+' · '+size;
+  }
+  $('#msg').textContent=message;
+  $('#pick-another-file').hidden=busy||state==='canceled';
+  if(!busy && state!=='canceled' &&
+     (focus===document.body || focus===$('#convert-file') || $('#import-status').contains(focus))){
+    title.focus();
+  }
+}
+$('#pick-another-file').onclick=()=>$('#file').click();
 function cancelPendingUpload(){
   pendingUpload?.abort();
   pendingUpload=undefined;
   $('#cancel-upload').hidden=true;
+  $('#import-progress').hidden=true;
 }
 $('#cancel-upload').onclick=()=>{
   cancelPendingUpload();
-  $('#msg').textContent='Upload canceled.';
+  setImportState('canceled','Upload canceled.');
   $('#convert-file').focus();
 };
 async function openFile(file){
   if(!file)return;
   cancelPendingUpload();
   const version=++uploadVersion;
+  activeFile={name:file.name,size:file.size};
+  showPdfIntake();
   if(file.size>10*1024*1024){
-    $('#msg').textContent='File too large. Choose a file of up to 10 MB.';
+    setImportState('failed','File too large. Choose a file of up to 10 MB.');
     return;
   }
-  showPdfIntake();
+  if(file.type && !file.type.startsWith('text/') &&
+     !/\.(pdf|txt|cir|net|sp|spice|netlist|md|markdown|png|jpe?g)$/i.test(file.name)){
+    setImportState('failed','Choose a PDF, PNG, JPEG, or text netlist.');
+    return;
+  }
   const request=new AbortController();
   pendingUpload=request;
   $('#cancel-upload').hidden=false;
-  $('#msg').textContent='Analyzing '+file.name+'…';
+  $('#import-progress').hidden=false;
+  setImportState('analyzing','Analyzing '+file.name+'…');
   try{
     const model=hostedStudio?await hostedGraph(file,request.signal)
       :{netlist:/\.pdf$/i.test(file.name)?await pdfNetlist(file):await file.text()};
@@ -969,30 +1065,30 @@ async function openFile(file){
     if(model===null){
       await openAudit(request.signal);
       showPdfIntake();
-      $('#msg').textContent='Opened the Monotron branch audit.';
+      setImportState('module','Opened the Monotron branch audit.');
       return;
     }
     clearReferenceResult();
     showPdfIntake(model.pages,model.review,file);
     if(model.kind==='verified_reference'){
       showReferenceResult(model,true);
-      $('#msg').textContent='Opened '+$('#reference-title').textContent+'.';
+      setImportState('module','Opened '+$('#reference-title').textContent+'.');
       return;
     }
     if(model.message){
-      $('#msg').textContent=model.message;
+      setImportState(model.review?.image_size?'review':'unsupported',model.message);
       return;
     }
     selectTab('t1');
     if(load(model.netlist,model.graph,model.preview)){
-      $('#msg').textContent='Circuit converted.';
+      setImportState('recognized','Circuit converted.');
       if(hostedStudio)$('#t3').click();
-    }
+    }else setImportState('unsupported',$('#msg').textContent);
   }catch(error){
     if(version===uploadVersion && !request.signal.aborted){
-      $('#msg').textContent=error instanceof TypeError
+      setImportState('failed',error instanceof TypeError
         ? 'Could not reach the circuit service. Try again or choose a built-in example.'
-        : error.message;
+        : error.message);
     }
   }finally{
     if(pendingUpload===request)cancelPendingUpload();
@@ -1055,6 +1151,7 @@ async function addCatalogExamples(){
 }
 examplePicker.onchange=async()=>{
   cancelPendingUpload();
+  clearImportState();
   const version=++uploadVersion;
   const value=examplePicker.value;
   clearReferenceResult();

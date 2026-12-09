@@ -36,7 +36,11 @@ Open **http://127.0.0.1:3000/**. For scan proposals, also install Tesseract and 
 
 The release includes the source archive, `poc-00.html` and `SHA256SUMS.txt`. Verify downloads with `sha256sum -c SHA256SUMS.txt`. POC 00 is a standalone behavioral player and one of the Studio reference tests. [Releases](https://github.com/mdmarinato/circuit-to-vult/releases) · [POC 00 audit scope](PROJECT.md#korg-monotron-delay)
 
-## Hosting and attribution
+## Verify and contribute
+
+[Current deployment and benchmark](PROJECT.md) · [Rebuild and test](PROJECT.md#verify-and-rebuild)
+
+## Attribution and use
 
 The online Studio runs on the Oracle VPS used by **freeforge**. The freeforge Cloudflare Worker forwards Studio requests through a Cloudflare Tunnel to that VPS. [freeforge](https://github.com/mdmarinato/freeforge) · [VPS setup and troubleshooting](https://github.com/mdmarinato/freeforge/blob/main/guides/stack.md) · [Studio deployment record](PROJECT.md#current-deployment)
 

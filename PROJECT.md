@@ -6,7 +6,7 @@ Studio extracts RC symbol labels, values and pin connections from a selected reg
 
 ## Current deployment
 
-The [live Circuit2DSP Studio](https://freeforge.mdmarinato.workers.dev/circuit2vult/) runs on the Oracle VPS behind a Cloudflare Tunnel. The freeforge Worker forwards this path to a dedicated tunnel origin. The public path was checked with fixture PDF uploads, OCR of C1 (100 nF) and R1 (10 kΩ), and matching Vult exports at −1° and +1°. Both tilted open-pin controls withheld the draft. The Studio includes the browser solver, value controls, a listening probe, model equations and generated Vult. POC 00 is available from **Reference tests**.
+The [live Circuit2DSP Studio](https://circuit2dsp.mdmarinato.dpdns.org/) runs on the Oracle VPS behind a Cloudflare Tunnel. The [Freeforge Worker](https://github.com/mdmarinato/freeforge) routes Studio and API requests to the tunnel. Existing bookmarks and API clients can continue to use the [legacy address](https://freeforge.mdmarinato.workers.dev/circuit2vult/). The public path was checked with fixture PDF uploads, OCR of C1 (100 nF) and R1 (10 kΩ), and matching Vult exports at −1° and +1°. Both tilted open-pin controls withheld the draft. The Studio includes the browser solver, value controls, a listening probe, model equations and generated Vult. POC 00 is available from **Reference tests**.
 
 The VPS uses a separate loopback systemd service on port 3010. The verified production deployment uses revision `b605517`, the application revision packaged in v0.3.1. New recognition changes require a deployment and a repeat of the public PDF check. The origin hostname currently also accepts public requests. Routing it exclusively through the Worker would require an Access policy and service credentials.
 
@@ -66,7 +66,7 @@ The Studio page can run from a static host for the built-in examples and text ne
 3. Extend verified graphs to multi-sheet designs and bounded Pultec and LA-2A stages with reference measurements.
 4. Verify clean offline installation, review, export and audition before the 1.0 release.
 
-The original experiments, source provenance and detailed measurements are preserved in the [0.1.0 engineering record](https://github.com/mdmarinato/circuit-to-vult/blob/v0.1.0/PROJECT.md).
+The original experiments, source provenance and detailed measurements are preserved in the [0.1.0 engineering record](https://github.com/mdmarinato/circuit2dsp/blob/v0.1.0/PROJECT.md).
 
 ## Verify and rebuild
 
@@ -83,7 +83,7 @@ python scripts/check_degraded_scans.py /tmp/circuit-degraded-scans.json
 python scripts/build_lab.py --compiler node_modules/.bin/vultc
 ```
 
-The Circuit2DSP check requires Playwright for Node, Chromium and the ngspice shared library. Playwright is pinned in package-lock.json. Chromium defaults to `/usr/bin/chromium` and can be set with `CHROMIUM_PATH`. It compares 48 kHz impulse responses from the browser solver and compiled Vult, and checks gain and phase against ngspice for the loaded RC ladder, the two second-order examples, and the isolated Korg branch. See the [48 kHz verification record](https://github.com/mdmarinato/circuit-to-vult/blob/v0.1.0/PROJECT.md#circuit2dsp-verification-at-48-khz).
+The Circuit2DSP check requires Playwright for Node, Chromium and the ngspice shared library. Playwright is pinned in package-lock.json. Chromium defaults to `/usr/bin/chromium` and can be set with `CHROMIUM_PATH`. It compares 48 kHz impulse responses from the browser solver and compiled Vult, and checks gain and phase against ngspice for the loaded RC ladder, the two second-order examples, and the isolated Korg branch. See the [48 kHz verification record](https://github.com/mdmarinato/circuit2dsp/blob/v0.1.0/PROJECT.md#circuit2dsp-verification-at-48-khz).
 
 The lab build regenerates the tracked `monotron.html` using the locked Vult compiler. It links to the official reference PDF and embeds the exact compiler input and generated JavaScript. Playback requires only the HTML and a browser.
 

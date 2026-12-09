@@ -1,0 +1,64 @@
+// Barton BMC011, page 3. Bipolar voltages, nominal ±12 V supply.
+// Assumed ±11 V op-amp swing and 0.47 V diode forward drop.
+fun clip(v:real) : real {
+  return if v > 11.0 then 11.0 else (if v < -11.0 then -11.0 else v);
+}
+
+fun lfo_rate(pot:real) : real {
+  val timingR = 47000.0 + pot;
+  val groundR = 220.0;
+  val driveR = 10000.0;
+  val feedbackR = 330000.0;
+  val senseR = 100000.0;
+  val capacitance = 100.0e-9;
+  // Integrator current includes the load on the 10 kΩ / 220 Ω divider.
+  return groundR * feedbackR /
+    (4.0 * senseR * capacitance * ((driveR + groundR) * timingR + driveR * groundR));
+}
+
+fun triangle(position:real) : real {
+  val phase = if position >= 1.0 then position - 1.0 else position;
+  return (11.0 * 100000.0 / 330000.0) * (1.0 - 4.0 * abs(phase - 0.5));
+}
+
+fun next_phase(phase:real, pot:real) : real {
+  val next = phase + lfo_rate(pot) / samplerate();
+  return if next >= 1.0 then next - 1.0 else next;
+}
+
+fun cell(input:real, inverted:real, lfo:real) : real {
+  val diodeCurrent = if input > lfo then (11.0 - 0.47) / 120000.0 else 0.0;
+  return clip(-100000.0 * (diodeCurrent - 12.0 / 330000.0 +
+                          (lfo + inverted) / 100000.0));
+}
+
+fun mix(input:real, lfoA:real, lfoB:real, lfoC:real) : real {
+  val inverted = clip(-0.47 * input);
+  val cells = cell(input, inverted, lfoA) + cell(input, inverted, lfoB) + cell(input, inverted, lfoC);
+  return clip(-(220000.0 / 330000.0) * cells);
+}
+
+// MIDI CC 20–22 control the three 1 MΩ pots, linearly in resistance.
+// The audio input and output are both volts. The module has no external rate CV.
+fun process(input:real) : real {
+  mem phaseA:real;
+  mem phaseB:real;
+  mem phaseC:real;
+  mem potA:real;
+  mem potB:real;
+  mem potC:real;
+  val output = mix(input, triangle(phaseA), triangle(phaseB + 0.23), triangle(phaseC + 0.51));
+  phaseA = next_phase(phaseA, potA + 50000.0);
+  phaseB = next_phase(phaseB, potB + 200000.0);
+  phaseC = next_phase(phaseC, potC + 600000.0);
+  return output;
+}
+and controlChange(control:int, value:int, channel:int) {
+  val position = if value < 0 then 0 else (if value > 127 then 127 else value);
+  val resistance = real(position) * (1000000.0 / 127.0);
+  if (control == 20) { potA = resistance - 50000.0; }
+  if (control == 21) { potB = resistance - 200000.0; }
+  if (control == 22) { potC = resistance - 600000.0; }
+}
+fun noteOn(note:int, velocity:int, channel:int) {}
+fun noteOff(note:int, channel:int) {}

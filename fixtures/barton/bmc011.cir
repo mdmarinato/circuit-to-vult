@@ -1,0 +1,45 @@
+Barton BMC011 Waveform Animator - page 3 signal path and LFO
+* Nominal +/-12 V supply, assumed +/-11 V op-amp output swing.
+* Input and LFO injection nodes support independent electrical tests.
+.subckt cell in negin lfo cellout
+Bcmp comp 0 V={11*tanh(1e5*(v(in)-v(lfo)))}
+Ratten comp diode_in 120k
+Drect diode_in sum D4148
+Voffset offset 0 -12
+Roffset offset sum 330k
+Rtriangle lfo sum 100k
+Rdry negin sum 100k
+Rfeedback cellout sum 100k
+Bmix cellout 0 V={max(-11,min(11,-1e6*v(sum)))}
+.model D4148 D(Is=2.52n N=1.752 Rs=0.568 Cjo=4p)
+.ends cell
+
+.subckt animator in a b c out
+Rinput in invert 100k
+Rdrylevel negin invert 47k
+Binvert negin 0 V={max(-11,min(11,-1e6*v(invert)))}
+XA in negin a oa cell
+XB in negin b ob cell
+XC in negin c oc cell
+RoutA oa sum 330k
+RoutB ob sum 330k
+RoutC oc sum 330k
+Rlevel level sum 220k
+Boutput level 0 V={max(-11,min(11,-1e6*v(sum)))}
+Rprotect level out 1k
+Rprobe out 0 1G
+.ends animator
+
+.subckt integrator_schmitt triangle PARAMS: Rpot=50k
+Rclock triangle threshold 100k
+Rhyst schmitt threshold 330k
+Bschmitt target 0 V={11*tanh(1e4*v(threshold))}
+Rsettle target slew 1k
+Csettle slew 0 1n
+Edrive schmitt 0 slew 0 1
+Rdrive schmitt divider 10k
+Rground divider 0 220
+Rtiming divider integrator {47000+Rpot}
+Ctiming integrator triangle 100n IC=-1
+Bintegrate triangle 0 V={max(-11,min(11,-1e6*v(integrator)))}
+.ends integrator_schmitt

@@ -614,6 +614,8 @@ def propose_scan(pdf, annotation):
     metadata = {"pdf_sha256": annotation["pdf_sha256"], "image_size": list(image.size)}
     region = (left, top, right, bottom)
     report = propose_with_alignment(image, region, anchors, metadata)
+    if report.get("anchor_conflicts"):
+        return report
     source_dpi = image.info.get("source_dpi", 144)
     if 60 <= source_dpi < 80 and "draft_review" not in report:
         def routed_pins(proposal):
@@ -626,6 +628,8 @@ def propose_scan(pdf, annotation):
             geometry = native.convert("L").resize(image.size, Image.Resampling.NEAREST)
             retry = propose_aligned(image, region, anchors, {**metadata, "ink_mode": LOW_DPI_INK_MODE},
                                     symbol_image=geometry)
+            if retry.get("anchor_conflicts"):
+                return retry
             if routed_pins(retry) == 4:
                 report = retry
     if 80 <= source_dpi <= 105 and "draft_review" not in report and report.get("components"):
@@ -640,7 +644,7 @@ def propose_scan(pdf, annotation):
 def propose_with_alignment(image, region, anchors, metadata):
     left, top, right, bottom = region
     original = propose_aligned(image, region, anchors, metadata)
-    if "draft_review" in original:
+    if "draft_review" in original or original.get("anchor_conflicts"):
         return original
 
     angle = scan_angle(image.crop((left, top, right, bottom)))
@@ -688,6 +692,7 @@ def scan_angle(region):
 
 def propose_aligned(image, region, anchors, metadata, *, ocr_image=None, symbol_image=None):
     from scripts.raster_rc_geometry import locate_symbols
+    from scripts.raster_wire_paths import joined_anchors
 
     left, top, right, bottom = region
     symbols = (symbol_image if symbol_image is not None else image).crop(region)
@@ -712,6 +717,10 @@ def propose_aligned(image, region, anchors, metadata, *, ocr_image=None, symbol_
                 pin["point"] = routes[0]["path"][0]
     trace_unresolved_pins(ink, region, components, anchors)
     report = {**metadata, "status": "needs_review", "components": components}
+    if all(len(pin["candidate_paths"]) == 1 for part in components for pin in part["pins"]):
+        conflicts = joined_anchors(ink, bodies, anchors)
+        if conflicts:
+            return {**report, "status": "conflicting_anchors", "anchor_conflicts": conflicts}
     draft = draft_components(components)
     if (draft is None and all(len(pin["candidate_paths"]) == 1 for part in components for pin in part["pins"])):
         # Retry incomplete text only when the geometry supports a unique route at every pin.

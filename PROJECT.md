@@ -87,7 +87,9 @@ Download the pinned PNG from that source and run `python scripts/check_external_
 
 ### Independent-layout recognition baseline
 
-Run `make recognition-report` to generate `build/independent-scans.json`. The first suite digitizes KiCad and authored RC layouts with alternate values, rotated labels, a detour, a sideways capacitor, an open connection and a crossing conflict. It uses operator-provided anchors at 144, 96 and 72 DPI. With Tesseract 5.5.0 alone, **2/12 intact cases exported**, up from 1/12. All **6/6 negative controls were blocked** with zero false acceptances. Among the 48 label fields of intact cases, 11 were correct, 1 incorrect and 36 unresolved. The two exportable cases use the KiCad fixture at 144 and 96 DPI. Its horizontal resistor has two side-by-side vertical labels. Once the existing OCR passes have failed and every pin has a unique route, the fallback reads each label in a separate crop and requires agreement across two scales in the same orientation. The Vult produced after confirmation matches the vector reference byte for byte. Low-DPI runs include correlated variants of these same layouts. The results describe the fixture suite, with field OCR and wiring still open on these alternative layouts. Scans from physical devices remain a separate measurement.
+Run `make recognition-report` to generate `build/independent-scans.json`. The suite digitizes KiCad and authored RC layouts with alternate values, rotated labels, a detour, a sideways capacitor, an open connection and a crossing conflict. It uses operator-provided anchors at 144, 96 and 72 DPI. With Tesseract 5.5.0 alone, **2/12 intact cases exported using OCR labels**. Among the 48 label fields of intact cases, 11 were correct, 1 incorrect and 36 unresolved. The two cases use the KiCad fixture at 144 and 96 DPI. With optional RapidOCR, **3/12 exported using OCR labels**. Low-DPI runs include correlated variants of the same layouts. Scans from physical devices remain a separate measurement.
+
+With reference labels supplied to simulate manual entry, **12/12 intact cases exported** with Vult identical to the vector reference. This pass uses the proposed wire paths and rechecks them through the reviewed exporter. The report records the anchor coordinates and both export outcomes for each case. Ground anchors now sit on the wire, just inside the drawn endpoint, across the authored layouts and negative controls. Both export paths blocked **6/6 negative controls** in both OCR configurations. The crossed layout reports an OUT-to-ground conflict even when the four individual pin routes are available.
 
 #### Automatic labels at 96 DPI and reviewed export at 72 DPI
 
@@ -105,7 +107,7 @@ At 144 DPI, the optional RapidOCR configuration (`CIRCUIT_RAPIDOCR=1`) corrobora
 
 ## Reviewed RC netlist
 
-Select the symbol region and IN, OUT and ground anchors. Expand a reference or value under the proposal evidence and select **Inspect crop** to see the label enlarged. Inspect the component values and wire paths. Export requires confirmation and the server checks the reviewed paths against the scanned image.
+Select the symbol region, then place the IN, OUT and ground anchors on their wires. When visible ink joins anchors for different nets outside the detected symbol bodies, Studio shows a conflict and withholds the export controls. Check the anchor placement and inspect the crossing. Expand a reference or value under the proposal evidence and select **Inspect crop** to see the label enlarged. Inspect the component values and wire paths. Export requires confirmation and the server checks the reviewed paths against the scanned image.
 
 ## Falstad relaxation oscillator
 

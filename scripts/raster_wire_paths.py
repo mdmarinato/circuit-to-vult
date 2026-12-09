@@ -1,9 +1,26 @@
 """Trace orthogonal wire detours on a bounded raster region."""
 
 from collections import deque
+from itertools import combinations
 
 import cv2
 import numpy as np
+
+
+def joined_anchors(ink, bodies, anchors):
+    """Flag different nets connected by visible ink outside the component bodies."""
+    wire_ink = ink.astype(np.uint8)
+    for body in bodies:
+        left, top, right, bottom = body["box"]
+        wire_ink[top:bottom + 1, left:right + 1] = 0
+    _, labels = cv2.connectedComponents(wire_ink, connectivity=4)
+    islands = {}
+    for name, (x, y) in anchors.items():
+        # Span validation allows one pixel across the trace axis.
+        samples = (labels[y, max(0, x - 1):x + 2], labels[max(0, y - 1):y + 2, x])
+        islands[name] = set(np.concatenate(samples)) - {0}
+    return [[first, second] for first, second in combinations(sorted(anchors), 2)
+            if islands[first] & islands[second]]
 
 
 class OrthogonalTrace:

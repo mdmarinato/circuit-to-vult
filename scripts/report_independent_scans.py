@@ -46,12 +46,11 @@ def run(directory):
             if name == "open-ground":
                 vector = vector.replace(b"190 91 m 190 52 l", b"190 81 m 190 52 l")
             ground_x = 239 if options.get("sideways_capacitor") else 190
-            # Keep the detour's ground anchor inside the painted endpoint after rasterization.
-            ground_y = 312 if name == "ground-detour" else 316
+            # Sample the ground wire just above its endpoint at every DPI, including the controls.
             selection = {"symbol_region": [round(point * scale) for point in (100, 71, 488, 265)],
                          "net_anchors": {key: [round(point * scale) for point in pair] for key, pair in
                                          {"in": [100, 142], "out": [468, 142],
-                                          "0": [ground_x * 2, ground_y]}.items()}}
+                                          "0": [ground_x * 2, 312]}.items()}}
         with pdfplumber.open(BytesIO(vector)) as document:
             image = document.pages[0].to_image(resolution=144, antialias=True).original.convert("L")
         pins = {"R1": ["in", "out"], "C1": ["out", None if name == "open-ground" else "0"]}
@@ -61,21 +60,26 @@ def run(directory):
             scan = directory / f"{name}-{dpi}.pdf"
             annotation = prepare_scan(scan, image, selection, dpi, 1, 0)
             try:
-                measured = measure(scan, annotation, pins, expected, values)
+                measured = measure(scan, annotation, pins, expected, values, verify_reviewed=True)
             except ValueError as error:
                 measured = {"status": "rejected", "reason": str(error),
                             "field_results": {"correct": 0, "incorrect": 0, "unresolved": 4}}
             exported = "vult_matches" in measured
             exact = all(measured.get(key) is True for key in ("values_match", "pins_match", "vult_matches"))
+            reviewed_exported = measured.get("reviewed_accepted", False)
+            reviewed_exact = measured.get("reviewed_correct_export", False)
             results.append({
                 "case": name, "dpi": dpi, "negative_control": blocked,
                 "source": provenance,
                 "source_sha256": sha256(vector).hexdigest(),
                 "raster_pdf_sha256": annotation["pdf_sha256"],
                 "expected_values": values, "expected_pins": pins,
+                "selection": selection,
                 "accepted": exported, "correct_export": not blocked and exact,
                 "false_acceptance": exported and (blocked or not exact),
                 "negative_control_blocked": (not exported) if blocked else None,
+                "reviewed_false_acceptance": reviewed_exported and (blocked or not reviewed_exact),
+                "reviewed_negative_control_blocked": (not reviewed_exported) if blocked else None,
                 **measured,
             })
     return results
@@ -96,6 +100,10 @@ if __name__ == "__main__":
             "negative_cases": sum(case["negative_control"] for case in cases),
             "negative_controls_blocked": sum(case["negative_control_blocked"] is True for case in cases),
             "false_acceptances": sum(case["false_acceptance"] for case in cases),
+            "reviewed_correct_exports": sum(case.get("reviewed_correct_export", False) for case in cases),
+            "reviewed_negative_controls_blocked": sum(
+                case["reviewed_negative_control_blocked"] is True for case in cases),
+            "reviewed_false_acceptances": sum(case["reviewed_false_acceptance"] for case in cases),
             "positive_fields": {
                 outcome: sum(case["field_results"][outcome] for case in cases
                              if not case["negative_control"])
@@ -108,4 +116,5 @@ if __name__ == "__main__":
     args.out.parent.mkdir(parents=True, exist_ok=True)
     args.out.write_text(json.dumps(report, indent=2)+"\n")
     print(json.dumps(report["summary"]))
-    raise SystemExit(int(report["summary"]["false_acceptances"] != 0))
+    raise SystemExit(int(bool(report["summary"]["false_acceptances"]
+                              or report["summary"]["reviewed_false_acceptances"])))

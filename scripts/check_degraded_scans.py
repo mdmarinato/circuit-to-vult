@@ -61,7 +61,7 @@ def prepare_scan(path, image, selection, dpi, contrast, angle):
     return annotation
 
 
-def measure(path, annotation, expected_pins, expected_vult, expected_values=VALUES):
+def measure(path, annotation, expected_pins, expected_vult, expected_values=VALUES, *, verify_reviewed=False):
     report = propose_scan(path, annotation)
     components = report.get("components", [])
     observations = {}
@@ -112,7 +112,34 @@ def measure(path, annotation, expected_pins, expected_vult, expected_values=VALU
             result["review_error"] = str(error)
         else:
             result["vult_matches"] = source == expected_vult
+    if verify_reviewed:
+        result.update(measure_reviewed(path, report, expected_pins, expected_vult, expected_values))
     return result
+
+
+def measure_reviewed(path, report, expected_pins, expected_vult, expected_values):
+    """Simulate entering the known labels in Studio and confirming the proposed routes."""
+    conflicts = report.get("anchor_conflicts", [])
+    result = {"reviewed_accepted": False, "reviewed_correct_export": False, "anchor_conflicts": conflicts}
+    components = report.get("components", [])
+    if conflicts or sorted(part["kind"] for part in components) != ["C", "R"]:
+        return result
+    parts = []
+    for part in components:
+        pins = part["pins"]
+        if len(pins) != 2 or any(pin["gap_samples"] or len(pin["candidate_paths"]) != 1 for pin in pins):
+            return result
+        reference = part["kind"] + "1"
+        parts.append({"id": reference, "value": expected_values[reference],
+                      "pins": [pin["candidate_paths"][0] for pin in pins]})
+    packet = {key: report[key] for key in ("pdf_sha256", "deskew", "ink_mode") if key in report}
+    try:
+        _, source = review(path, {**packet, "confirmed": True, "components": parts})
+    except ValueError as error:
+        return {**result, "reviewed_error": str(error)}
+    pins_match = {part["id"]: [pin["net"] for pin in part["pins"]] for part in parts} == expected_pins
+    return {**result, "reviewed_accepted": True,
+            "reviewed_correct_export": pins_match and source == expected_vult}
 
 
 def run_benchmark():

@@ -688,8 +688,8 @@ let proposalSource, proposalDraft, proposalVersion=0, proposalPick=-1;
 const proposalSetup=$('#proposal-setup'), proposalGenerate=$('#proposal-generate');
 const setupFields=['start','end','in','out','ground'].map(name=>$('#proposal-'+name));
 const setupPrompts=['Select the first corner of the symbol region.',
-  'Select the opposite corner of the symbol region.', 'Select the IN anchor.',
-  'Select the OUT anchor.', 'Select the ground anchor.'];
+  'Select the opposite corner of the symbol region.', 'Select a point on the IN wire.',
+  'Select a point on the OUT wire.', 'Select a point on the ground wire.'];
 const proposalInput=$('#proposal-file'), proposalOverlay=$('#proposal-overlay');
 const proposalConfirm=$('#proposal-confirm'), proposalExport=$('#proposal-export');
 function clearProposal(){
@@ -816,7 +816,7 @@ function renderProposal(report){
     if(report.draft_review && (report.draft_review.pdf_sha256!==report.pdf_sha256
           ||JSON.stringify(report.draft_review.components)!==JSON.stringify(reviewed)))
       throw Error('The draft does not match the displayed proposals.');
-    if(components.map(part=>part.kind).sort().join('')==='CR'
+    if(!report.anchor_conflicts?.length && components.map(part=>part.kind).sort().join('')==='CR'
         && reviewed.every(part=>part.pins.length===2 && part.pins.every(Boolean))){
       proposalDraft={pdf_sha256:report.pdf_sha256,components:reviewed,
         ...(deskew?{deskew}:{}),...(inkMode?{ink_mode:inkMode}:{})};
@@ -842,7 +842,9 @@ function renderProposal(report){
     $('#proposal-confirm-label').hidden=!proposalDraft;
     proposalExport.hidden=!proposalDraft;
     const hasMissingLabels=reviewed.some(part=>!part.id||!part.value);
-    $('#proposal-message').textContent=proposalDraft
+    $('#proposal-message').textContent=report.anchor_conflicts?.length
+      ? 'Different net anchors share continuous ink. Check their placement and inspect any crossed wires.'
+      : proposalDraft
       ? hasMissingLabels
         ? 'Review the highlighted routes and fill in the missing labels before exporting.'
         : 'Review the highlighted routes before exporting.'

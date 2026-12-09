@@ -259,6 +259,42 @@ class RasterReviewTests(TestCase):
         self.assertEqual(trace.paths([7, 20], True, {"across": [39, 20], "down": [22, 39]}),
                          {"across": [[7, 20], [39, 20]]})
 
+    @skipUnless(find_spec("cv2"), "OpenCV is optional")
+    def test_distinct_net_anchors_flag_ink_joined_outside_the_symbol(self):
+        from scripts.raster_wire_paths import joined_anchors
+
+        ink = np.zeros((45, 45), dtype=bool)
+        ink[10, 2:40] = True
+        ink[11:23, 20] = True
+        ink[22, 20:31] = True
+        ink[22:42, 30] = True
+        anchors = {"in": [3, 10], "out": [39, 11], "0": [30, 40]}
+        bodies = [{"kind": "R", "box": [7, 8, 14, 12]}]
+        self.assertEqual(joined_anchors(ink, bodies, anchors), [["0", "out"]])
+        ink[19, 20] = False
+        self.assertEqual(joined_anchors(ink, bodies, anchors), [])
+
+    @skipUnless(find_spec("cv2"), "OpenCV is optional")
+    def test_crossed_raster_proposal_blocks_a_draft_even_with_complete_labels(self):
+        vector = vector_fixture(scale=0.45, crossing=True, dot=True)
+        selection = {"symbol_region": [45, 32, 220, 119],
+                     "net_anchors": {"in": [45, 64], "out": [211, 64], "0": [171, 140]}}
+        fields = [
+            {"id": {"candidate": name}, "value": {"candidate": value}}
+            for name, value in (("C1", "100n"), ("R1", "10k"))
+        ]
+        with TemporaryDirectory() as directory, pdfplumber.open(BytesIO(vector)) as document:
+            scan = Path(directory) / "crossing.pdf"
+            image = document.pages[0].to_image(resolution=144, antialias=True).original.convert("L")
+            annotation = prepare_scan(scan, image, selection, 96, 1, 0)
+            with patch("scripts.review_raster_rc.read_fields", return_value=fields):
+                report = propose_scan(scan, annotation)
+            self.assertEqual(report["status"], "conflicting_anchors")
+            self.assertEqual(report["anchor_conflicts"], [["0", "out"]])
+            self.assertNotIn("draft_review", report)
+            self.assertTrue(all(len(pin["candidate_paths"]) == 1
+                                for part in report["components"] for pin in part["pins"]))
+
     @skipUnless(find_spec("cv2") and shutil.which("tesseract"), "proposal tools are optional")
     def test_raster_rc_detour_exports_after_review_and_rejects_an_open_leg(self):
         vector = vector_fixture(scale=0.45, routed_wire="bent").replace(b"(10k)", b"(33k)")

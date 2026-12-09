@@ -476,6 +476,10 @@ def suggest_pins(pdf, annotation):
     return probe_pins(np.asarray(review_image(pdf, annotation)) < 190, annotation["symbol_boxes"])
 
 
+def is_standard_rc_body(width, height):
+    return max(width, height) >= 1.4 * min(width, height) and max(width, height) <= 40
+
+
 def probe_pins(ink, bodies):
     height, width = ink.shape
     suggestions = []
@@ -486,7 +490,7 @@ def probe_pins(ink, bodies):
                 or not (0 <= left < right < width and 0 <= top < bottom < height)):
             raise ValueError("Specify an R or C body within the preview.")
         w, h = right - left, bottom - top
-        if max(w, h) < 1.4 * min(w, h) or max(w, h) > 40:
+        if not is_standard_rc_body(w, h):
             raise ValueError("Expected an orthogonal, standard-size KiCad RC body.")
         horizontal = (w > h) == (kind == "R")
         x, y = (left + right) // 2, (top + bottom) // 2
@@ -688,7 +692,8 @@ def propose_aligned(image, region, anchors, metadata, *, ocr_image=None, symbol_
     left, top, right, bottom = region
     symbols = (symbol_image if symbol_image is not None else image).crop(region)
     bodies = [{"kind": kind, "box": [left + x, top + y, left + x + w, top + y + h]}
-              for kind, (x, y, w, h) in locate_symbols(np.asarray(symbols), 144)]
+              for kind, (x, y, w, h) in locate_symbols(np.asarray(symbols), 144)
+              if is_standard_rc_body(w, h)]
     if sorted(body["kind"] for body in bodies) != ["C", "R"]:
         return {**metadata, "status": "unresolved_symbols", "symbols": bodies}
     ink = review_ink(image, metadata.get("ink_mode"))

@@ -9,6 +9,8 @@ import subprocess
 import tempfile
 from pypdfium2 import PdfiumError
 
+import bmc011
+from circuit_catalog import listed_examples
 from circuit_graph import parse_netlist, to_netlist
 from converter import MONOTRON, ROOT, PdfImportError, analyze, analyze_netlist, pdf_preview, read_pdf_circuit, studio_netlist
 from monotron_audit import FIXTURE as MONOTRON_FIXTURE, audit_monotron
@@ -30,6 +32,8 @@ class ConverterHandler(BaseHTTPRequestHandler):
         "/references/falstad_oscillator.vult": "text/plain; charset=utf-8",
     }
 
+    circuit_examples = {"bmc011": bmc011.conversion}
+
     @property
     def route(self):
         return self.path.removeprefix("/circuit2vult") if self.path.startswith("/circuit2vult/") else self.path
@@ -42,6 +46,16 @@ class ConverterHandler(BaseHTTPRequestHandler):
             return
         if self.route in ("/", "/studio"):
             self.reply(200, "text/html; charset=utf-8", (ROOT / "web/circuit-studio.html").read_bytes())
+            return
+        if self.route == "/studio/circuits":
+            self.reply_json(200, [item for item in listed_examples() if item["id"] in self.circuit_examples])
+            return
+        if self.route.startswith("/studio/circuits/"):
+            build_example = self.circuit_examples.get(self.route.removeprefix("/studio/circuits/"))
+            if build_example is None:
+                self.send_error(404)
+            else:
+                self.reply_circuit_example(build_example)
             return
         if self.route in ("/studio/monotron-audit", "/studio/monotron-audit?case=open"):
             try:
@@ -92,6 +106,16 @@ class ConverterHandler(BaseHTTPRequestHandler):
         bounds, png = pdf_preview(pdf, page)
         return {"bounds": bounds, "page": page, "png": base64.b64encode(png).decode("ascii")}
 
+    def reply_circuit_example(self, build_example):
+        try:
+            result = build_example(include_audio=True)
+        except FileNotFoundError:
+            self.reply(503, "text/plain", b"Install Node.js and the locked Vult compiler with npm ci.")
+        except subprocess.SubprocessError:
+            self.reply(500, "text/plain", b"Model generation failed.")
+        else:
+            self.reply_json(200, result)
+
     def reply_graph(self, graph, pdf=None, pages=None):
         payload = {"graph": graph, "netlist": to_netlist(graph), "pages": pages or []}
         origin = graph["components"][0]["origin"]
@@ -134,6 +158,15 @@ class ConverterHandler(BaseHTTPRequestHandler):
             text_input = self.headers.get_content_type() == "text/plain" and not data.startswith(b"%PDF")
             if self.route == "/circuit-graph" and text_input:
                 self.reply_graph(parse_netlist(data.decode("utf-8-sig")))
+                return
+            if self.route in ("/convert", "/analyze", "/netlist", "/circuit-graph") and hashlib.sha256(data).hexdigest() == bmc011.PDF_SHA256:
+                if self.route in ("/analyze", "/circuit-graph"):
+                    self.reply_circuit_example(bmc011.conversion)
+                else:
+                    result = bmc011.conversion()
+                    key = "source" if self.route == "/convert" else "netlist"
+                    name = result["filename"] if key == "source" else result["netlist_filename"]
+                    self.reply(200, "text/plain; charset=utf-8", result[key].encode(), name)
                 return
             with tempfile.TemporaryDirectory() as work:
                 pdf = Path(work) / "entrada.pdf"

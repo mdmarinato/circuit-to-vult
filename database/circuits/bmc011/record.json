@@ -1,0 +1,48 @@
+{
+  "schema_version": 1,
+  "id": "bmc011",
+  "name": "BMC011 Waveform Animator",
+  "designer": "Barton Musical Circuits",
+  "type": "analog",
+  "source_id": "barton",
+  "site": "https://www.bartonmusicalcircuits.com/saw/index.html",
+  "photo": {
+    "url": "https://www.bartonmusicalcircuits.com/saw/pic.jpg",
+    "local_path": "local/panel.jpg",
+    "sha256": "6581a5dc43ed92c8e0567bd4754d5d59b51108d28693a6441bedeee1f4060f60",
+    "reuse": "unreviewed"
+  },
+  "documentation": {
+    "url": "https://www.bartonmusicalcircuits.com/saw/documentation.pdf",
+    "local_path": "local/documentation.pdf",
+    "revision": "2013-04-08",
+    "sha256": "b28df70e9a4a30c0a59aa4bf2ac4c25da1956ca74bc7d3fda2439e84a0226060",
+    "reuse": "unreviewed"
+  },
+  "reference_audio": [
+    {"input": "saw", "url": "https://www.bartonmusicalcircuits.com/mp3s/waveansaw.wav", "local_path": "local/waveansaw.wav", "sha256": "955e93d849062e854a0cad80e34f89814d61a5afff7d5b7d9bae8a45e29f7319", "reuse": "unreviewed"},
+    {"input": "triangle", "url": "https://www.bartonmusicalcircuits.com/mp3s/waveantri.mp3", "local_path": "local/waveantri.mp3", "sha256": "005ed073f7e8bf10ed9db498e73563ab4e54afc45e848a1a54273a2ff7054e5e", "reuse": "unreviewed"},
+    {"input": "sine", "url": "https://www.bartonmusicalcircuits.com/mp3s/waveansin.mp3", "local_path": "local/waveansin.mp3", "sha256": "f63ecbe1ff9a8bd918fafa6dacac1ba824df663e70709a7c1b53fe5e06740dab", "reuse": "unreviewed"}
+  ],
+  "conversion": {
+    "method": "exact_pdf_sha256",
+    "netlist": "fixtures/barton/bmc011-pins.cir",
+    "vult": "web/references/bmc011_wave_animator.vult",
+    "audio_preview": {
+      "local_path": "local/bmc011-vult.wav",
+      "sample_rate_hz": 48000,
+      "duration_s": 4,
+      "input_waveform": "sine",
+      "input_frequency_hz": 110,
+      "input_peak_v": 3
+    }
+  },
+  "example": {"listed": true, "status": "reference"},
+  "validation": {
+    "pin_audit": {"status": "passed", "evidence": "plano.md#upload-da-revisão-verificada"},
+    "simulation": {"status": "passed", "evidence": "scripts/check_bmc011.py"},
+    "studio": {"status": "passed", "evidence": "scripts/check_studio.cjs"},
+    "automatic_topology": {"status": "pending"},
+    "paired_physical_audio": {"status": "pending"}
+  }
+}

@@ -12,3 +12,9 @@ A auditoria usou Chromium 156.0.8078.79, no serviço Python, com viewports de 32
 O estudo incluiu [o fluxo atual no código](../../web/circuit-studio.html) e a proposta experimental de UI enviada com `studio-instrument-a11y.patch`. A versão incorporada usa um seletor nativo para o probe e a mensagem de revisão existente com uma ação direta. A trilha de upload depende de dados confiáveis do serviço. O formulário já oferece coordenadas por texto para região e âncoras; a conclusão integral da revisão com teclado ainda precisa de um roteiro dedicado.
 
 A matriz inicial cobre dimensões emuladas e interação em Chromium. Leitores de tela reais, axe, captura por câmera, toque em aparelho físico, zoom de 400% e critérios restantes da WCAG precisam de verificação própria.
+
+## Evolução incorporada do protótipo
+
+A paleta grafite, os estados de foco e o contraste do botão selecionado foram integrados ao HTML atual. As abas usam setas, Home e End, e o esquema oferece uma descrição textual das conexões. O importador mostra o andamento junto ao botão de arquivo, permite cancelar a espera e verifica o limite de 10 MB antes do envio. Uma resposta antiga é descartada quando a pessoa cancela ou escolhe outro arquivo. O navegador aborta a própria requisição; o processamento já iniciado no servidor pode continuar. O Studio usa um estado indeterminado enquanto aguarda a API.
+
+O teste Chromium cobre o cancelamento com a requisição pendente, a recusa de arquivo acima do limite, a troca de abas por teclado, a revisão direta e o reflow a 320 px. A navegação com tecnologias assistivas em aparelhos reais permanece pendente.

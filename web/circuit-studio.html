@@ -3,16 +3,21 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Circuit2DSP · live circuit to sound</title>
 <style>
-:root{--bg:#f3f1ff;--panel:rgba(255,255,255,.72);--ink:#1b1740;--dim:#6b6790;--a:#0a8fb5;--b:#c2188a;--c:#b87000;--line:rgba(80,60,160,.22);box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);color-scheme:light}
-@media(prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#070616;--panel:rgba(20,18,48,.62);--ink:#e9e6ff;--dim:#8f8ab8;--a:#38e8ff;--b:#ff4fd8;--c:#ffc247;--line:rgba(140,120,255,.24);color-scheme:dark}}
-:root[data-theme="dark"]{--bg:#070616;--panel:rgba(20,18,48,.62);--ink:#e9e6ff;--dim:#8f8ab8;--a:#38e8ff;--b:#ff4fd8;--c:#ffc247;--line:rgba(140,120,255,.24);color-scheme:dark}
+:root{--bg:#eef2f7;--panel:rgba(255,255,255,.82);--ink:#0f1b2a;--dim:#4a5a6e;--a:#00718f;--b:#b3127f;--c:#8a5200;--line:rgba(40,70,110,.24);--focus:#1f5fd6;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);color-scheme:light}
+@media(prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#070b12;--panel:rgba(15,22,33,.74);--ink:#e8eef6;--dim:#9aa8ba;--a:#35d6f2;--b:#ff5fc8;--c:#ffb547;--line:rgba(130,160,200,.24);--focus:#8ab4ff;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#070b12;--panel:rgba(15,22,33,.74);--ink:#e8eef6;--dim:#9aa8ba;--a:#35d6f2;--b:#ff5fc8;--c:#ffb547;--line:rgba(130,160,200,.24);--focus:#8ab4ff;color-scheme:dark}
 html{scroll-padding-top:env(safe-area-inset-top,0px)}
 *{box-sizing:border-box}body{margin:0;min-height:100vh;color:var(--ink);font:14px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif;background:radial-gradient(60% 50% at 15% 0,color-mix(in srgb,var(--b) 22%,transparent),transparent),radial-gradient(50% 50% at 90% 10%,color-mix(in srgb,var(--a) 22%,transparent),transparent),var(--bg)}
 header{display:flex;flex-wrap:wrap;gap:.6rem;align-items:center;padding:.8rem 1rem}
 #pre,#proposal-file{max-width:100%;min-width:0}
 h1{font-size:1.05rem;margin:0 .6rem 0 0;letter-spacing:.14em;text-transform:uppercase;background:linear-gradient(90deg,var(--a),var(--b));-webkit-background-clip:text;background-clip:text;color:transparent}
-button,select,.btn{font:inherit;color:var(--ink);background:var(--panel);border:1px solid var(--line);border-radius:999px;padding:.35rem .9rem;cursor:pointer;backdrop-filter:blur(8px)}
-button.on{background:linear-gradient(90deg,var(--a),var(--b));color:#fff;border-color:transparent}
+button,select,.btn{font:inherit;color:var(--ink);background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:.35rem .9rem;cursor:pointer;backdrop-filter:blur(8px)}
+button.on{background:color-mix(in srgb,var(--a) 16%,var(--bg));color:var(--ink);border-color:var(--a);box-shadow:inset 0 -2px 0 var(--a)}
+:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
+.skip{position:absolute;left:1rem;top:.5rem;z-index:1;background:var(--bg);padding:.5rem;transform:translateY(-200%)}
+.skip:focus{transform:none}
+.sr{position:absolute;width:1px;height:1px;margin:-1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+@media(pointer:coarse){button,select{min-height:44px}}
 input[type=range]{accent-color:var(--a);width:100%}
 main[hidden]{display:none}
 #catalog,#reference-result{margin:0 1rem 1rem}
@@ -27,7 +32,10 @@ main{display:grid;grid-template-columns:minmax(0,1fr) minmax(280px,400px);gap:.8
 .card{background:var(--panel);border:1px solid var(--line);border-radius:18px;backdrop-filter:blur(12px);padding:.7rem;min-width:0}
 #stage svg{max-height:min(55vh,520px)}svg{width:100%;height:auto;display:block}
 #scope{display:block;width:min(100%,360px);height:auto;margin:.5rem 0;border:1px solid var(--line);border-radius:10px;background:color-mix(in srgb,var(--bg) 70%,transparent)}
-#msg{color:var(--b);min-height:1.3em;margin:.2rem .3rem}
+#import-status{display:flex;align-items:center;flex-wrap:wrap;gap:.5rem;margin:0 1rem .7rem}
+#import-status:not(:has(button:not([hidden]))):has(#msg:empty){margin:0}
+#msg{margin:0;color:var(--ink);overflow-wrap:anywhere}
+.tabs{flex-wrap:wrap}
 .tabs{display:flex;gap:.4rem;margin-bottom:.5rem}
 pre,textarea{margin:0;font:12px/1.65 ui-monospace,Menlo,Consolas,monospace;white-space:pre-wrap;word-break:break-word;max-height:430px;overflow:auto}
 textarea{width:100%;height:300px;color:var(--ink);background:transparent;border:1px solid var(--line);border-radius:10px;padding:.5rem}
@@ -53,16 +61,22 @@ i{color:var(--dim);font-style:normal}b.v{color:var(--c);font-weight:600}
 #source-markers circle{fill:#c2188a;stroke:#fff;stroke-width:1.2;vector-effect:non-scaling-stroke}
 #drop{outline:2px dashed var(--a);outline-offset:-6px}
 </style></head><body>
+<a class="skip" href="#circuit-workspace">Skip to circuit</a>
 <header><h1>Circuit2DSP</h1>
 <select id="pre" aria-label="Example circuit"></select>
 <button id="convert-file" type="button">Convert PDF / image / netlist</button>
 <input id="file" type="file" accept=".pdf,.txt,.cir,.net,.png,.jpg,.jpeg" hidden>
-<button id="play">▶ Listen</button>
+<button id="play" aria-pressed="false">▶ Listen</button>
 <details><summary>Reference tests</summary>
 <button id="audit" hidden>POC 00 · Korg branch audit</button>
 <a id="reference-player" href="/references/poc-00">POC 00 · Behavioral player</a>
 <a id="falstad-reference" href="references/falstad-oscillator.html">Falstad relaxation oscillator</a>
 </details></header>
+<div id="import-status">
+  <p id="msg" role="status"></p>
+  <button id="cancel-upload" type="button" hidden>Cancel upload</button>
+  <button id="open-manual-review" type="button" aria-controls="pdf-intake" hidden>Open Manual review</button>
+</div>
 <details id="catalog" class="card" hidden>
   <summary>Barton module catalog</summary>
   <p><a href="https://www.bartonmusicalcircuits.com/synthstuff.html#master">Barton master project list</a></p>
@@ -99,10 +113,8 @@ i{color:var(--dim);font-style:normal}b.v{color:var(--c);font-weight:600}
 <details><summary>SPICE netlist</summary><pre id="reference-netlist"></pre></details>
 <details><summary>Vult source</summary><pre id="reference-source"></pre></details>
 </section>
-<main>
-<section class="card"><div id="stage"><svg id="svg" viewBox="0 0 1000 520" role="img" aria-label="Live circuit visualization"></svg><canvas id="scope" width="300" height="70" role="img" aria-label="Input and listening probe waveforms"></canvas></div>
-<div id="msg" role="status"></div>
-<button id="open-manual-review" type="button" aria-controls="pdf-intake" hidden>Open Manual review</button>
+<main id="circuit-workspace" tabindex="-1">
+<section class="card"><div id="stage"><svg id="svg" viewBox="0 0 1000 520" role="img" aria-label="Live circuit visualization" aria-describedby="circuit-summary"></svg><p id="circuit-summary" class="sr"></p><canvas id="scope" width="300" height="70" role="img" aria-label="Input and listening probe waveforms"></canvas></div>
 <div class="bar"><label>Input <select id="wave"><option>saw</option><option>square</option><option>sine</option><option>noise</option></select></label>
 <label>Pitch <input id="freq" type="range" min="0" max="1" step=".005" value=".45"><output id="fo"></output></label>
 <label>Volume <input id="vol" type="range" min="0" max="1" step=".01" value=".4"></label>
@@ -148,15 +160,22 @@ i{color:var(--dim);font-style:normal}b.v{color:var(--c);font-weight:600}
     <svg id="source-markers" preserveAspectRatio="none" aria-hidden="true"></svg>
   </div>
 </figure>
-<div class="tabs"><button id="t1" class="on">Model equations</button><button id="t2">Netlist</button><button id="t3" hidden>Vult source</button></div>
+<div class="tabs" role="tablist" aria-label="Circuit views">
+<button type="button" role="tab" id="t1" class="on" aria-selected="true" aria-controls="equations-panel">Model equations</button>
+<button type="button" role="tab" id="t2" aria-selected="false" aria-controls="netlist-panel" tabindex="-1">Netlist</button>
+<button type="button" role="tab" id="t3" aria-selected="false" aria-controls="vult-panel" tabindex="-1" hidden>Vult source</button>
+</div>
+<div id="equations-panel" role="tabpanel" aria-labelledby="t1" tabindex="0"><pre id="code"></pre></div>
+<div id="netlist-panel" role="tabpanel" aria-labelledby="t2" hidden><textarea id="net" spellcheck="false" hidden aria-label="Netlist"></textarea></div>
+<div id="vult-panel" role="tabpanel" aria-labelledby="t3" tabindex="0" hidden>
 <button id="download-vult" type="button" hidden disabled>Download Vult</button>
-<pre id="vult" hidden></pre>
-<pre id="code"></pre><textarea id="net" spellcheck="false" hidden aria-label="Netlist"></textarea>
+<pre id="vult" hidden></pre></div>
 <p style="color:var(--dim);margin:.6rem 0 0;font-size:12px">Hover a line or a part to link them. Upload a PDF with a text netlist block (<code>.netlist … .end</code>), a supported vector drawing or a single-page RC scan. Vult source targets the output node. The listening probe uses the live browser solver.</p></aside>
 </main>
 <script>
 const mount=location.pathname.startsWith('/circuit2vult/')?'/circuit2vult':'';
 const hostedStudio=['/', '/studio'].includes(location.pathname.slice(mount.length)) && location.protocol !== 'file:';
+const reducedMotion=matchMedia('(prefers-reduced-motion: reduce)');
 const $=s=>document.querySelector(s),SI={g:1e9,meg:1e6,k:1e3,m:1e-3,u:1e-6,n:1e-9,p:1e-12};
 if(hostedStudio)$('#falstad-reference').href=mount+'/references/falstad-oscillator.html';
 const PRE={"RC low-pass":".netlist\nR1 in out 10k\nC1 out 0 100n\n.end","Two RC + pot (loaded)":".netlist\nVR1 in a 22k\nC1 a 0 10n\nR2 a out 10k\nC2 out 0 4.7n\n.end","Sallen-Key low-pass (op-amp)":".netlist\nR1 in a 10k\nR2 a b 10k\nC1 a out 20n\nC2 b 0 5n\nO1 out out b\n.end","RLC resonant":".netlist\nR1 in a 300\nL1 a out 100m\nC1 out 0 100n\n.end"};
@@ -259,7 +278,11 @@ function moveProbe(node){
   gen();
 }
 $('#probe-node').addEventListener('change',e=>moveProbe(Number(e.target.value)));
-function gen(){const L=(c,t)=>`<span class="ln" data-c="${c}">${t}</span>`;let h=L('',`<i>// Circuit2DSP · generated live from the netlist\n// fs = ${fs} Hz · trapezoidal companion models</i>`),v=[];
+function gen(){
+ $('#circuit-summary').textContent=C.map(c=>c.k==='O'
+   ? `${c.n}: output ${nm(c.o)}, negative input ${nm(c.a)}, positive input ${nm(c.b)}`
+   : `${c.n} ${fmt(c.v)} between ${nm(c.a)} and ${nm(c.b)}`).join('; ')+`. Listening at ${nm(probe)}.`;
+ const L=(c,t)=>`<span class="ln" data-c="${c}">${t}</span>`;let h=L('',`<i>// Circuit2DSP · generated live from the netlist\n// fs = ${fs} Hz · trapezoidal companion models</i>`),v=[];
  C.forEach(c=>{const e=nm(c.a);if(c.k=='O')h+=L(c.n,`<i>// ${c.n} ideal op-amp: v(${nm(c.b)}) − v(${nm(c.a)}) = 0 → drives ${nm(c.o)}</i>`);
   else if(c.k=='R')h+=L(c.n,`val g_${c.n} = 1/${fmt(c.v)};   <i>// ${nm(c.a)} ↔ ${nm(c.b)}</i>`);
   else h+=L(c.n,`val geq_${c.n} = ${fmt(c.g)}; mem ih_${c.n};   <i>// ${c.k=='C'?'2·C·fs':'T/2L'}, ${nm(c.a)} ↔ ${nm(c.b)}</i>`)});
@@ -357,7 +380,7 @@ function load(t,graph,preview){
   return true;
 }
 function frame(){if(!playing)run(800);if(dirty){dirty=0;try{build();gen()}catch(e){$('#msg').textContent=e.message}}
- C.forEach((c,k)=>{if(c.k=='O')return;const w=$('#w'+k);if(!w)return;const o=+w.dataset.o||0;w.dataset.o=o-c.vd*40;w.style.strokeDashoffset=w.dataset.o;w.style.opacity=.3+Math.min(.7,Math.abs(c.vd||0)*1.4);const l=$('#l'+k);if(l)l.textContent=fmt(c.v)});
+ C.forEach((c,k)=>{if(c.k=='O')return;const w=$('#w'+k);if(!w)return;const o=+w.dataset.o||0;w.dataset.o=o-c.vd*40;w.style.strokeDashoffset=reducedMotion.matches?'0':w.dataset.o;w.style.opacity=.3+Math.min(.7,Math.abs(c.vd||0)*1.4);const l=$('#l'+k);if(l)l.textContent=fmt(c.v)});
  for(let i=1;i<=N;i++){const e=$('#n'+i),v=x[i-1]||0;if(e){e.setAttribute('r',8+Math.min(18,Math.abs(v)*12+(i==probe?4:0)));e.setAttribute('fill',v>=0?'var(--a)':'var(--b)');e.style.opacity=.55+Math.min(.45,Math.abs(v))}}
  document.querySelectorAll('[data-v]').forEach(e=>e.textContent=(x[e.dataset.v-1]||0).toFixed(3)+' V');
  const sc=$('#scope'),g=sc.getContext('2d'),st=getComputedStyle(document.documentElement);g.clearRect(0,0,300,70);
@@ -372,7 +395,7 @@ $('#svg').addEventListener('click',e=>{
 const hl=n=>{document.querySelectorAll('.hl').forEach(e=>e.classList.remove('hl'));n.forEach(a=>a&&document.querySelectorAll(`[data-c~="${a}"]`).forEach(e=>e.classList.add('hl')))};
 document.addEventListener('mouseover',e=>{const t=e.target.closest&&e.target.closest('[data-c]');hl(t?t.dataset.c.split(' '):[])});
 $('#ctl').addEventListener('input',e=>{const c=C.find(c=>c.n==e.target.dataset.n);if(c){c.v=c.v0*Math.pow(10,+e.target.value);e.target.parentNode.querySelector('output').textContent=fmt(c.v)+' · '+(c.v/c.v0).toFixed(2)+'×';dirty=1;invalidateVult()}});
-$('#net').addEventListener('input',()=>{uploadVersion++;load($('#net').value)});
+$('#net').addEventListener('input',()=>{cancelPendingUpload();uploadVersion++;load($('#net').value)});
 $('#freq').oninput=()=>$('#fo').textContent=Math.round(40*Math.pow(100,+$('#freq').value))+' Hz';$('#freq').oninput();
 let vultRevision=0, vultTimer, downloadableVult='';
 function setVultDownload(source=''){
@@ -406,10 +429,26 @@ function selectTab(active){
   clearTimeout(vultTimer);
   $('#download-vult').hidden=active!=='t3';
   for(const [button,panel] of [['t1','code'],['t2','net'],['t3','vult']]){
-    $('#'+button).classList.toggle('on',button===active);
-    $('#'+panel).hidden=button!==active;
+    const selected=button===active;
+    const tab=$('#'+button);
+    tab.classList.toggle('on',selected);
+    tab.setAttribute('aria-selected',String(selected));
+    tab.tabIndex=selected?0:-1;
+    $('#'+tab.getAttribute('aria-controls')).hidden=!selected;
+    $('#'+panel).hidden=!selected;
   }
 }
+$('.tabs').addEventListener('keydown',event=>{
+  const tabs=[...$('.tabs').querySelectorAll('[role="tab"]:not([hidden])')];
+  const index=tabs.indexOf(event.target);
+  const direction={ArrowLeft:-1,ArrowRight:1};
+  if(index<0 || !['ArrowLeft','ArrowRight','Home','End'].includes(event.key))return;
+  event.preventDefault();
+  const next=event.key==='Home'?0:event.key==='End'?tabs.length-1:
+    (index+direction[event.key]+tabs.length)%tabs.length;
+  tabs[next].focus();
+  tabs[next].click();
+});
 $('#t1').onclick=()=>selectTab('t1');
 $('#t2').onclick=()=>selectTab('t2');
 if(hostedStudio){
@@ -435,16 +474,18 @@ if(hostedStudio){
     }
   };
 }
-$('#play').onclick=async()=>{if(playing){proc.disconnect();playing=0;$('#play').className='';$('#play').textContent='▶ Listen';return}
- ctx=ctx||new AudioContext();await ctx.resume();if(ctx.sampleRate!=fs){fs=ctx.sampleRate;build();gen()}proc=ctx.createScriptProcessor(1024,0,1);proc.onaudioprocess=e=>run(1024,e.outputBuffer.getChannelData(0));proc.connect(ctx.destination);playing=1;$('#play').className='on';$('#play').textContent='■ Stop'};
+$('#play').onclick=async()=>{if(playing){proc.disconnect();playing=0;$('#play').setAttribute('aria-pressed','false');$('#play').className='';$('#play').textContent='▶ Listen';return}
+ ctx=ctx||new AudioContext();await ctx.resume();if(ctx.sampleRate!=fs){fs=ctx.sampleRate;build();gen()}proc=ctx.createScriptProcessor(1024,0,1);proc.onaudioprocess=e=>run(1024,e.outputBuffer.getChannelData(0));proc.connect(ctx.destination);playing=1;$('#play').setAttribute('aria-pressed','true');$('#play').className='on';$('#play').textContent='■ Stop'};
 async function pdfText(f){if(!window.pdfjsLib){await new Promise((ok,no)=>{const s=document.createElement('script');s.src='https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js';s.onload=ok;s.onerror=()=>no(Error('PDF reader could not load (offline?). Paste the netlist instead.'));document.head.appendChild(s)});pdfjsLib.GlobalWorkerOptions.workerSrc='https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js'}
  const d=await pdfjsLib.getDocument({data:await f.arrayBuffer(),isEvalSupported:false}).promise;let t='';for(let i=1;i<=Math.min(d.numPages,20);i++){const c=await(await d.getPage(i)).getTextContent();let y=null;for(const it of c.items){const q=Math.round(it.transform[5]);t+=(y!==null&&q!==y?'\n':' ')+it.str;y=q}t+='\n'}return t}
-async function openAudit(){
-  clearReferenceResult();
+async function openAudit(signal,isCurrent=()=>true){
   const open=$('#audit-open').checked;
-  const response=await fetch(mount+'/studio/monotron-audit'+(open?'?case=open':''));
+  const response=await fetch(mount+'/studio/monotron-audit'+(open?'?case=open':''),{signal});
   if(!response.ok)throw Error(await response.text());
   const audit=await response.json();
+  signal?.throwIfAborted();
+  if(!isCurrent())return;
+  clearReferenceResult();
   $('#audit-source').textContent=audit.source+' · page '+audit.page+' · coordinates measured from the top left';
   const crop=$('#audit-crop');
   crop.src=mount+'/studio/monotron-crop';
@@ -474,15 +515,23 @@ async function openAudit(){
 }
 if(hostedStudio){
   $('#audit').hidden=false;
-  const showAudit=()=>openAudit().catch(error=>{$('#msg').textContent=error.message});
+  const showAudit=async()=>{
+    cancelPendingUpload();
+    const version=++uploadVersion;
+    try{
+      await openAudit(undefined,()=>version===uploadVersion);
+    }catch(error){
+      if(version===uploadVersion)$('#msg').textContent=error.message;
+    }
+  };
   $('#audit').onclick=showAudit;
   $('#audit-open').onchange=showAudit;
 }
-async function hostedGraph(file){
+async function hostedGraph(file,signal){
   const type=/\.pdf$/i.test(file.name)?'application/pdf'
     :/\.png$/i.test(file.name)?'image/png'
     :/\.jpe?g$/i.test(file.name)?'image/jpeg':'text/plain';
-  const response=await fetch(mount+'/circuit-graph',{method:'POST',body:file,
+  const response=await fetch(mount+'/circuit-graph',{method:'POST',body:file,signal,
     headers:{'Content-Type':type,'X-Circuit-Preview':'1','X-PDF-Intake':'1'}});
   if(response.ok)return response.json();
   if(response.status===409)return null;
@@ -888,31 +937,65 @@ function showReferenceResult(model, uploaded=false){
   $('#play').hidden=true;
   referenceResult.hidden=false;
 }
-let uploadVersion=0;
+let uploadVersion=0, pendingUpload;
+function cancelPendingUpload(){
+  pendingUpload?.abort();
+  pendingUpload=undefined;
+  $('#cancel-upload').hidden=true;
+}
+$('#cancel-upload').onclick=()=>{
+  cancelPendingUpload();
+  $('#msg').textContent='Upload canceled.';
+  $('#convert-file').focus();
+};
 async function openFile(file){
   if(!file)return;
+  cancelPendingUpload();
   const version=++uploadVersion;
-  $('#pre').selectedIndex=-1;
-  clearReferenceResult();
+  if(file.size>10*1024*1024){
+    $('#msg').textContent='File too large. Choose a file of up to 10 MB.';
+    return;
+  }
   showPdfIntake();
-  selectTab('t1');
-  $('#msg').textContent='Converting '+file.name+'…';
+  const request=new AbortController();
+  pendingUpload=request;
+  $('#cancel-upload').hidden=false;
+  $('#msg').textContent='Analyzing '+file.name+'…';
   try{
-    const model=hostedStudio?await hostedGraph(file)
+    const model=hostedStudio?await hostedGraph(file,request.signal)
       :{netlist:/\.pdf$/i.test(file.name)?await pdfNetlist(file):await file.text()};
-    if(version!==uploadVersion)return;
-    if(model===null){await openAudit();return;}
-    if(model.kind==='verified_reference'){showReferenceResult(model,true);return;}
-    showPdfIntake(model.pages,model.review,file);
-    if(model.message){
-      throw Error(model.message);
+    if(version!==uploadVersion || request.signal.aborted)return;
+    $('#pre').selectedIndex=-1;
+    if(model===null){
+      await openAudit(request.signal);
+      showPdfIntake();
+      $('#msg').textContent='Opened the Monotron branch audit.';
+      return;
     }
-    if(load(model.netlist,model.graph,model.preview)&&hostedStudio){
+    clearReferenceResult();
+    showPdfIntake(model.pages,model.review,file);
+    if(model.kind==='verified_reference'){
+      showReferenceResult(model,true);
+      $('#msg').textContent='Opened '+$('#reference-title').textContent+'.';
+      return;
+    }
+    if(model.message){
+      $('#msg').textContent=model.message;
+      return;
+    }
+    selectTab('t1');
+    if(load(model.netlist,model.graph,model.preview)){
       $('#msg').textContent='Circuit converted.';
-      $('#t3').click();
+      if(hostedStudio)$('#t3').click();
     }
   }catch(error){
-    if(version===uploadVersion)$('#msg').textContent=error.message;
+    if(version===uploadVersion && !request.signal.aborted){
+      $('#msg').textContent=error instanceof TypeError
+        ? 'Could not reach the circuit service. Try again or choose a built-in example.'
+        : error.message;
+    }
+  }finally{
+    if(pendingUpload===request)cancelPendingUpload();
   }
 }
 $('#reference-player').href=hostedStudio?mount+'/references/poc-00':'../monotron.html';
@@ -971,6 +1054,7 @@ async function addCatalogExamples(){
   catalog.hidden=false;
 }
 examplePicker.onchange=async()=>{
+  cancelPendingUpload();
   const version=++uploadVersion;
   const value=examplePicker.value;
   clearReferenceResult();
@@ -985,7 +1069,10 @@ examplePicker.onchange=async()=>{
     const response=await fetch(mount+'/studio/circuits/'+encodeURIComponent(id));
     if(!response.ok)throw Error('Could not load this circuit example.');
     const model=await response.json();
-    if(version===uploadVersion)showReferenceResult(model);
+    if(version===uploadVersion){
+      showReferenceResult(model);
+      $('#msg').textContent='';
+    }
   }catch(error){
     if(version===uploadVersion)$('#msg').textContent=error.message;
   }

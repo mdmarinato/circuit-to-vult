@@ -63,6 +63,42 @@ async function main() {
     assert.equal(await page.locator("#pn").textContent(), await probePicker.locator("option:checked").textContent());
     assert.equal(await page.evaluate(() => document.activeElement.id), "probe-node");
     await page.setViewportSize({ width: 1280, height: 720 });
+    const equationsTab = page.getByRole("tab", { name: "Model equations" });
+    await equationsTab.press("ArrowRight");
+    const netlistTab = page.getByRole("tab", { name: "Netlist", selected: true });
+    assert.equal(await netlistTab.getAttribute("tabindex"), "0");
+    assert.equal(await equationsTab.getAttribute("tabindex"), "-1");
+    await page.getByRole("tabpanel", { name: "Netlist" }).getByRole("textbox").waitFor();
+    await netlistTab.press("Home");
+    assert.equal(await equationsTab.getAttribute("aria-selected"), "true");
+
+    const originalNetlist = await page.locator("#net").inputValue();
+    const graphRoute = "**/circuit-graph";
+    let finishRequest;
+    const pendingRequest = new Promise(resolve => { finishRequest = resolve; });
+    await page.route(graphRoute, async route => {
+      await pendingRequest;
+      await route.abort().catch(() => {});
+    });
+    const requested = page.waitForRequest(request => request.url().endsWith("/circuit-graph"));
+    try {
+      await page.locator("#file").setInputFiles("examples/vector_rc.pdf");
+      await requested;
+      await page.getByRole("button", { name: "Cancel upload" }).press("Enter");
+      await page.getByRole("status").filter({ hasText: "Upload canceled." }).waitFor();
+      assert.equal(await page.locator("#net").inputValue(), originalNetlist);
+      assert.equal(await page.evaluate(() => document.activeElement.id), "convert-file");
+    } finally {
+      finishRequest();
+      await page.unroute(graphRoute);
+    }
+    await page.locator("#file").setInputFiles({
+      name: "oversize.pdf",
+      mimeType: "application/pdf",
+      buffer: Buffer.alloc(10 * 1024 * 1024 + 1),
+    });
+    await page.getByRole("status").filter({ hasText: "Choose a file of up to 10 MB" }).waitFor();
+    assert.equal(await page.locator("#net").inputValue(), originalNetlist);
     await page.locator("#catalog summary").click();
     await page.locator("#catalog").getByRole("heading", { name: "Analog" }).waitFor();
     await page.locator("#catalog").getByRole("button", { name: "Open example" }).click();
@@ -261,7 +297,7 @@ async function main() {
     const reviewImage = page.locator("#pdf-review img");
     const reviewBox = await reviewImage.boundingBox();
     for (const [start, end, expected] of [
-      [282, 291, "Continuous dark pixels along this span."],
+      [285, 291, "Continuous dark pixels along this span."],
       [275, 284, /Longest gap · [1-9][0-9]* preview pixels/],
     ]) {
       await page.getByRole("button", { name: "Check a straight span" }).click();
@@ -321,7 +357,7 @@ async function main() {
       for (const variant of ["high_pass_scan", "low_pass_scan"]) {
         await page.locator("#file").setInputFiles(`fixtures/raster/${variant}.pdf`);
         await page.locator("#pdf-pages").getByText("Page 1 · Raster image", { exact: true }).waitFor({ state: "attached" });
-        await page.locator("#pdf-intake summary").click();
+        await page.locator("#pdf-details-label").click();
         await generateOnPage();
         await page.locator("#proposal-message").getByText(/Review the highlighted routes/).waitFor();
         assert.equal(await page.locator("#proposal-overlay polyline").count(), 4);

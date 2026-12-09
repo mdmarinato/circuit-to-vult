@@ -1,20 +1,20 @@
-# Guia de trabalho do Circuit2DSP
+# Circuit2DSP contributor guide
 
-Use [plano.md](plano.md) para prioridades de produto, [PROJECT.md](PROJECT.md) para resultados e operação, e [database/README.md](database/README.md) para o contrato do catálogo. A Barton continua como fonte principal. O BMC011 é o caso ativo. Monotron e Falstad são referências com escopos próprios.
+Use [the roadmap](plano.md) for product priorities, [the project record](PROJECT.md) for results and operations, and [the catalog guide](database/README.md) for the record contract. Barton is the primary source, with the BMC011 as the active module. Monotron and Falstad have their own scopes.
 
-## Conversão e evidência
+## Conversion and evidence
 
-- Use o grafo de componentes, pinos, nós e valores como fronteira entre extração e DSP. Preserve a origem da evidência e a possibilidade de validar o mesmo circuito a partir de uma netlist revisada.
-- Registre três resultados independentes por circuito e revisão. **Extração** compara topologia e valores com o esquema. **Modelo** compara o Vult compilado com uma referência independente. **Hardware** compara com uma captura pareada do aparelho. Uma demo sonora é opcional para cadastro e conversão.
-- Explicite valores ilegíveis, pinos ambíguos e topologias sem suporte. Preserve o que foi reconhecido e bloqueie a exportação quando a informação faltante afetar o comportamento. Identifique modelos comportamentais e parâmetros estimados.
-- Compare uma saída por vez com estímulo, controles, carga, estado inicial e taxa de amostragem documentados. Use referência analítica quando houver e ngspice para medições elétricas. Para circuitos digitais ou híbridos, verifique também níveis, estados, transições e temporização conforme o bloco.
-- Trabalhe com circuitos pequenos que acrescentem uma capacidade verificável. Use os bloqueios observados nos módulos do catálogo para escolher o próximo caso. Antes de ampliar um solver, cubra o comportamento atual com uma referência executável.
-- Registre resultados com procedência, condições, versões e hashes quando necessários para repetir o ensaio. Para renders determinísticos, compare os hashes de duas execuções com as mesmas condições. Limite afirmações de fidelidade ao ramo, saída e condições testados. Guarde URL e hash de materiais externos. Redistribuição e treinamento dependem dos direitos de cada item.
+- Use the graph of components, pins, nodes, and values as the boundary between extraction and DSP. Preserve provenance and validate the same circuit from a reviewed netlist when possible.
+- Record three independent results for each revision. **Extraction** compares topology and values with the schematic. **Model** compares compiled Vult with an independent reference. **Hardware** compares against a paired capture. Audio demos are optional for cataloging and conversion.
+- Identify unreadable values, ambiguous pins, unsupported topologies, behavioral models, and estimates. Preserve recognized information and block export when essential evidence is missing.
+- Compare outputs individually with documented stimulus, controls, load, initial state, and sample rate. Use analytical references when available and ngspice for electrical measurements. Verify relevant digital levels, states, transitions, and timing for digital and hybrid circuits.
+- Choose small circuits that establish a capability and use catalog blockers to guide selection. Cover existing solver behavior with executable references before extending it.
+- Record provenance, conditions, versions, and hashes needed for reproduction. Compare deterministic render hashes under the same conditions. Limit fidelity claims to measured branches, outputs, and conditions. Record source URLs and hashes and check item-level reuse rights.
 
-## Verificação e documentação
+## Verification and documentation
 
-Execute `make verify` com as dependências de [PROJECT.md](PROJECT.md#verify-and-rebuild). Use os testes focados enquanto modifica uma capacidade e mantenha os controles negativos. Atualize a fonte de `monotron.html` e regenere o HTML pelo script quando necessário. Registre decisões que alterem os contratos e seus critérios de aceitação junto à documentação existente.
+Run `make verify` with the dependencies in [PROJECT.md](PROJECT.md#verify-and-rebuild). Use focused checks during development and retain negative controls. Regenerate `monotron.html` from its source when needed. Document contract and acceptance changes alongside the current guidance.
 
-A [linha de base de engenharia](PROJECT.md#linha-de-base-de-engenharia) relaciona o código atual às etapas de extração, modelagem, verificação e catálogo. Ela também registra o próximo passo de medição.
+Follow the [integrated Studio direction](plano.md#integrated-studio-direction) and preserve manual review, static mode, export, and the published prefix. The [engineering baseline](PROJECT.md#engineering-baseline) maps the code to extraction, modeling, verification, and the catalog.
 
-Para mudanças de Studio ou verificação, siga a [direção integrada](plano.md#direção-integrada-do-studio). Use o catálogo existente e associe cada alegação ao seu escopo de evidência. Preserve os fluxos de revisão, exportação, modo estático e acesso pelo prefixo publicado.
+Write repository documentation, UI copy, and commit messages in English. Use `mdmarinato` as the Git author for this project.

@@ -14,7 +14,7 @@ from dataclasses import dataclass, asdict
 try:
     import pdfplumber
 except ImportError:
-    print("ERRO: pdfplumber não instalado. Rode: pip install pdfplumber", file=sys.stderr)
+    print("ERROR: Install pdfplumber with pip install pdfplumber.", file=sys.stderr)
     sys.exit(1)
 
 
@@ -205,14 +205,14 @@ def extract_pdf(pdf_path: Path) -> Dict[str, Any]:
 
 def main():
     if len(sys.argv) < 3:
-        print("Uso: python extract.py <arquivo.pdf> <saida.json>")
+        print("Usage: python extract.py <schematic.pdf> <output.json>")
         sys.exit(1)
 
     pdf_path = Path(sys.argv[1])
     out_path = Path(sys.argv[2])
 
     if not pdf_path.exists():
-        print(f"ERRO: Arquivo não encontrado: {pdf_path}", file=sys.stderr)
+        print(f"ERROR: File not found: {pdf_path}", file=sys.stderr)
         sys.exit(1)
 
     # Cria diretório de saída se não existir
@@ -227,7 +227,7 @@ def main():
     total_rects = sum(len(p["rects"]) for p in data["paginas"])
     total_words = sum(len(p["texts_words"]) for p in data["paginas"])
 
-    print(f"  Páginas: {data['num_paginas']}")
+    print(f"  Pages: {data['num_paginas']}")
     print(f"  Linhas: {total_lines}")
     print(f"  Curvas: {total_curves}")
     print(f"  Retângulos: {total_rects}")
@@ -236,7 +236,7 @@ def main():
     with open(out_path, 'w', encoding='utf-8') as f:
         json.dump(data, f, indent=2, ensure_ascii=False)
 
-    print(f"Salvo em: {out_path}")
+    print(f"Saved to: {out_path}")
 
 
 if __name__ == "__main__":

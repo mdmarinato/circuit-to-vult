@@ -70,6 +70,20 @@ def review_image(pdf, annotation):
         return image
 
 
+LOW_DPI_INK_MODE = "low_dpi"
+LOW_DPI_INK_CUTOFF = 215
+
+
+def review_ink(image, mode=None):
+    if mode is None:
+        return np.asarray(image) < 190
+    if mode != LOW_DPI_INK_MODE or not 60 <= image.info.get("source_dpi", 144) < 80:
+        raise ValueError("Low-resolution tracing requires a matching low-resolution raster.")
+    # A thin line can land between source rows. Use its gray samples without
+    # closing gaps or generating pixels between adjacent source samples.
+    return np.asarray(image) < LOW_DPI_INK_CUTOFF
+
+
 def review(pdf, annotation):
     if "confirmed" in annotation and annotation["confirmed"] is not True:
         raise ValueError("Confirm the proposed components and paths before exporting.")
@@ -77,14 +91,17 @@ def review(pdf, annotation):
     if sorted(part["id"][:1] for part in parts) != ["C", "R"]:
         raise ValueError("The review requires one resistor and one capacitor.")
     image = review_image(pdf, annotation)
+    mode = annotation.get("ink_mode")
     deskew = annotation.get("deskew")
+    if mode is not None and deskew is not None:
+        raise ValueError("Use the original preview for low-resolution tracing.")
     if deskew is not None:
         angle, center = deskew["angle"], deskew["center"]
         if (type(angle) not in (int, float) or not 0.4 <= abs(angle) <= 2
                 or not image_point(center, image.width, image.height)):
             raise ValueError("Invalid scan alignment.")
         image = align_image(image, angle, center)
-    ink = np.asarray(image) < 190
+    ink = review_ink(image, mode)
 
     anchors = {}
     terminals = set()
@@ -501,7 +518,22 @@ def propose_scan(pdf, annotation):
             or len({tuple(point) for point in anchors.values()}) != 3):
         raise ValueError("Choose distinct IN, OUT and ground anchors within the preview.")
     metadata = {"pdf_sha256": annotation["pdf_sha256"], "image_size": list(image.size)}
-    report = propose_with_alignment(image, (left, top, right, bottom), anchors, metadata)
+    region = (left, top, right, bottom)
+    report = propose_with_alignment(image, region, anchors, metadata)
+    source_dpi = image.info.get("source_dpi", 144)
+    if 60 <= source_dpi < 80 and "draft_review" not in report:
+        def routed_pins(proposal):
+            return sum(len(pin["candidate_paths"]) == 1 for part in proposal.get("components", [])
+                       for pin in part["pins"])
+
+        if routed_pins(report) < 4:
+            with pdfplumber.open(pdf) as doc:
+                native = doc.pages[0].to_image(resolution=round(source_dpi), antialias=False).original
+            geometry = native.convert("L").resize(image.size, Image.Resampling.NEAREST)
+            retry = propose_aligned(image, region, anchors, {**metadata, "ink_mode": LOW_DPI_INK_MODE},
+                                    symbol_image=geometry)
+            if routed_pins(retry) == 4:
+                report = retry
     crosscheck_native_labels(pdf, image, report)
     return report
 
@@ -555,15 +587,16 @@ def scan_angle(region):
     return best if improved > 1.02 * baseline else None
 
 
-def propose_aligned(image, region, anchors, metadata, *, ocr_image=None):
+def propose_aligned(image, region, anchors, metadata, *, ocr_image=None, symbol_image=None):
     from scripts.raster_rc_geometry import locate_symbols
 
     left, top, right, bottom = region
+    symbols = (symbol_image if symbol_image is not None else image).crop(region)
     bodies = [{"kind": kind, "box": [left + x, top + y, left + x + w, top + y + h]}
-              for kind, (x, y, w, h) in locate_symbols(np.asarray(image.crop((left, top, right, bottom))), 144)]
+              for kind, (x, y, w, h) in locate_symbols(np.asarray(symbols), 144)]
     if sorted(body["kind"] for body in bodies) != ["C", "R"]:
         return {**metadata, "status": "unresolved_symbols", "symbols": bodies}
-    ink = np.asarray(image) < 190
+    ink = review_ink(image, metadata.get("ink_mode"))
     components = probe_pins(ink, bodies)
     field_annotation = {"components": [
         {"pins": [{"path": [pin["point"]]} for pin in part["pins"]]} for part in components

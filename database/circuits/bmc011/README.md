@@ -1,45 +1,45 @@
 # BMC011 · Wave Animator
 
-A lista mestre da Barton registra **BMC011 — WAVE ANIMATOR** em *Analog projects*. A página do módulo usa o título **BMC11 Waveform Animator**. Três LFOs modulam uma entrada de áudio, e o circuito soma as três células em uma saída. [Lista mestre](https://www.bartonmusicalcircuits.com/synthstuff.html#master) · [Categoria](https://www.bartonmusicalcircuits.com/synthstuff.html#analog) · [Projeto](https://www.bartonmusicalcircuits.com/saw/index.html)
+Barton's master list records **BMC011 — WAVE ANIMATOR** under *Analog projects*. The module page calls it **BMC11 Waveform Animator**. Three LFOs modulate the audio input, and the circuit sums the three cells to one output. [Master list](https://www.bartonmusicalcircuits.com/synthstuff.html#master) · [Category](https://www.bartonmusicalcircuits.com/synthstuff.html#analog) · [Project](https://www.bartonmusicalcircuits.com/saw/index.html)
 
-## Arquivos e referência
+## Files and references
 
-- Fonte para conferência da placa e do circuito. [Foto original](https://www.bartonmusicalcircuits.com/saw/pic.jpg) · [Manual e esquema](https://www.bartonmusicalcircuits.com/saw/documentation.pdf)
-- Gravações do fabricante com mudanças de controles e frequência durante a execução. [Dente de serra](https://www.bartonmusicalcircuits.com/mp3s/waveansaw.wav) · [Triangular](https://www.bartonmusicalcircuits.com/mp3s/waveantri.mp3) · [Senoidal](https://www.bartonmusicalcircuits.com/mp3s/waveansin.mp3)
-- Modelo nominal com três células e alimentação de ±12 V. [Netlist pino a pino](../../../fixtures/barton/bmc011-pins.cir) · [Vult](../../../web/references/bmc011_wave_animator.vult) · [Ficha e checksums](record.json)
+- Board and circuit references. [Original photo](https://www.bartonmusicalcircuits.com/saw/pic.jpg) · [Manual and schematic](https://www.bartonmusicalcircuits.com/saw/documentation.pdf)
+- Manufacturer recordings with control and frequency changes during playback. [Sawtooth](https://www.bartonmusicalcircuits.com/mp3s/waveansaw.wav) · [Triangle](https://www.bartonmusicalcircuits.com/mp3s/waveantri.mp3) · [Sine](https://www.bartonmusicalcircuits.com/mp3s/waveansin.mp3)
+- Nominal three-cell model with a ±12 V supply. [Pin-level netlist](../../../fixtures/barton/bmc011-pins.cir) · [Vult](../../../web/references/bmc011_wave_animator.vult) · [Circuit record and checksums](record.json)
 
-## Auditoria pino a pino
+## Pin audit
 
-O PDF anexado coincide byte a byte com o manual da Barton de 8 de abril de 2013. O Studio identifica essa revisão pelo SHA-256 e entrega a [netlist SPICE conferida](../../../fixtures/barton/bmc011-pins.cir), o Vult e um WAV de quatro segundos renderizado pelo código compilado. Esse caminho usa os pinos conferidos do PDF conhecido. Scans compatíveis seguem a conversão descrita abaixo.
+The audited PDF matches Barton's April 8, 2013 manual byte for byte. The Studio identifies that revision by SHA-256 and returns the checked SPICE netlist, Vult, and four seconds of WAV rendered from the compiled model. Compatible scans follow the process below. [Checked SPICE netlist](../../../fixtures/barton/bmc011-pins.cir)
 
-| Componente | Conferência no PDF |
+| Component | PDF verification |
 | --- | --- |
-| TL072, página 3 | Pinos 1–3: saída invertida `negin`, nó inversor com 100 kΩ de IN e 47 kΩ de realimentação, GND. Pinos 5–7: GND, soma das três células com realimentação de 220 kΩ, saída antes do resistor de 1 kΩ. |
-| TL074, página 3, uma instância por célula | 1–3: comparador, triângulo, IN. 5–7: GND, soma local, saída do misturador. 8–10: triângulo, nó integrador, GND. 12–14: limiar de Schmitt, GND, saída de Schmitt. |
-| Célula, páginas 3 e 5 | 120 kΩ e ânodo do 1N4148 recebem a saída do comparador. O cátodo, o triângulo, o sinal invertido, o offset de −12 V e a realimentação chegam ao somador local. Cada saída passa por 330 kΩ antes da soma final. Capacitor de 100 nF no integrador e pot de 1 MΩ com terminais 1 e 2 unidos no divisor de 10 kΩ/220 Ω. |
-| Alimentação, páginas 4 e 5 | TL072 pino 8 positivo e 4 negativo. TL074 pinos 4 positivo e 11 negativo. J1 pino 1 positivo, 2–3 GND, 4 negativo. X1 pinos 9–10 positivos, 3–8 GND e 1–2 negativos. R32/R33 de 10 Ω, dois capacitores de 10 µF e oito de 10 nF. |
+| TL072, page 3 | Pins 1–3 are inverted output `negin`, the inverting node with 100 kΩ from IN and 47 kΩ feedback, and GND. Pins 5–7 are GND, the sum of the three cells with 220 kΩ feedback, and output before the 1 kΩ resistor. |
+| TL074, page 3, one per cell | Pins 1–3 are comparator, triangle, and IN. Pins 5–7 are GND, local sum, and mixer output. Pins 8–10 are triangle, integrator node, and GND. Pins 12–14 are Schmitt threshold, GND, and Schmitt output. |
+| Cell, pages 3 and 5 | The comparator output feeds the 120 kΩ resistor and 1N4148 anode. The cathode, triangle, inverted signal, −12 V offset, and feedback reach the local summing point. Each output passes through 330 kΩ before the final sum. The integrator uses 100 nF. The 1 MΩ pot has terminals 1 and 2 joined in the 10 kΩ/220 Ω divider. |
+| Supply, pages 4 and 5 | TL072 pin 8 is positive and pin 4 negative. TL074 pin 4 is positive and pin 11 negative. J1 pin 1 is positive, pins 2–3 GND, and pin 4 negative. X1 pins 9–10 are positive, pins 3–8 GND, and pins 1–2 negative. R32/R33 are 10 Ω, with two 10 µF and eight 10 nF capacitors. |
 
-A netlist exportada inclui um estímulo e uma carga de teste. O WAV usa o modelo comportamental em Vult, com três posições nominais definidas por resistência. A validação com uma captura física pareada segue pendente.
+The exported netlist includes a test stimulus and load. The behavioral Vult render uses three nominal resistance settings. Paired physical audio validation is pending.
 
-Para repetir o upload automatizado em Chromium, rode:
+Repeat the Chromium upload check with:
 
 ```sh
-BMC011_PDF=/caminho/documentation.pdf python scripts/check_studio.py
+BMC011_PDF=/path/to/documentation.pdf python scripts/check_studio.py
 ```
 
-## Conversão a partir do scan
+## Scan conversion
 
-No Studio, envie a página 3 inteira em cores, como PDF de uma página, PNG ou JPEG. O leitor localiza os seis símbolos, distingue as entradas positivas e negativas e segue os segmentos e junções coloridos da folha. O perfil cadastrado verifica os rótulos nominais, compara as ligações medidas dos componentes com a netlist auditada e aceita o modelo Vult quando o grafo coincide. Os pinos de alimentação e as três cópias da célula vêm das páginas complementares do manual. O Vult compilado gera quatro segundos de WAV com uma senoide de 110 Hz e entrada de pico de 3 V.
+Upload all of page 3 in color as a one-page PDF, PNG, or JPEG. The reader locates six symbols, identifies input polarity, and follows the colored segments and junctions. The profile verifies nominal labels and compares observed connections with the audited netlist. The Vult model is accepted when the graphs agree. Supply pins and the three copies of the cell come from the supplementary pages. The compiled Vult renders four seconds of WAV using a 110 Hz sine at 3 V peak.
 
-| Validação | Resultado |
+| Verification | Result |
 | --- | --- |
-| Geometria dos seis amplificadores | 18/18 terminais nas 12 variantes de localização a 72 e 96 DPI |
-| Conversão nominal em cores | 18/18 casos de PNG, JPEG e PDF rasterizado a 72 e 96 DPI, com inclinação de −1°, 0° e +1° |
-| Controles de erro | Pino aberto, curto, marca de polaridade ausente e valor ausente retornam para revisão |
-| Comportamento simulado | Erro de 0,0044 V RMS no misturador e diferença inferior a 0,04% nas frequências dos três LFOs |
-| Áudio físico pareado | Pendente. As demos oficiais permitem comparação de timbre |
+| Six amplifier symbols | 18/18 terminals in 12 location variants at 72 and 96 DPI |
+| Nominal color scan | 18/18 PNG, JPEG, and raster PDF cases at 72 and 96 DPI, with −1°, 0°, and +1° rotations |
+| Negative controls | Open pin, short, missing polarity marker, and missing value return to review |
+| Simulated behavior | 0.0044 V RMS mixer error and less than 0.04% difference in the frequency of each LFO |
+| Paired hardware audio | Pending. Manufacturer demos provide listening context. |
 
-O catálogo marca o módulo como referência de teste. A geometria descrita neste perfil é a da revisão auditada. Fotos de placa, outros layouts e o reconhecimento completo em escala de cinza precisam de validação separada.
+The catalog lists the module as a test reference scoped to the audited revision. Board photos, other layouts, and full grayscale recognition need separate verification.
 
 ```sh
 python scripts/check_bmc011_scan_conversion.py documentation.pdf --studio-fixture /tmp/bmc011-scan.pdf

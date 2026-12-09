@@ -776,6 +776,9 @@ function renderProposal(report){
       throw Error('The report needs valid preview dimensions.');
     proposalOverlay.setAttribute('viewBox','0 0 '+size.join(' '));
     const deskew=report.deskew;
+    const inkMode=report.ink_mode;
+    if(inkMode!==undefined && (inkMode!=='low_dpi'||deskew))
+      throw Error('The report has an invalid low-resolution trace.');
     if(deskew){
       const {angle,center}=deskew;
       if(!Number.isFinite(angle)||Math.abs(angle)<0.4||Math.abs(angle)>2
@@ -815,7 +818,8 @@ function renderProposal(report){
       throw Error('The draft does not match the displayed proposals.');
     if(components.map(part=>part.kind).sort().join('')==='CR'
         && reviewed.every(part=>part.pins.length===2 && part.pins.every(Boolean))){
-      proposalDraft={pdf_sha256:report.pdf_sha256,components:reviewed,...(deskew?{deskew}:{})};
+      proposalDraft={pdf_sha256:report.pdf_sha256,components:reviewed,
+        ...(deskew?{deskew}:{}),...(inkMode?{ink_mode:inkMode}:{})};
       for(const [index,part] of reviewed.entries()){
         for(const [field,title,pattern] of [['id','Reference',components[index].kind+'[0-9]+'],
           ['value','Value','[0-9]+(?:[.][0-9]+)?(?:meg|[kmunp])?']]){
@@ -837,7 +841,12 @@ function renderProposal(report){
     }
     $('#proposal-confirm-label').hidden=!proposalDraft;
     proposalExport.hidden=!proposalDraft;
-    $('#proposal-message').textContent=proposalDraft?'Review the highlighted routes before exporting.':'The report has unresolved proposals.';
+    const hasMissingLabels=reviewed.some(part=>!part.id||!part.value);
+    $('#proposal-message').textContent=proposalDraft
+      ? hasMissingLabels
+        ? 'Review the highlighted routes and fill in the missing labels before exporting.'
+        : 'Review the highlighted routes before exporting.'
+      : 'The report has unresolved proposals.';
 }
 $('#proposal-pick').onclick=()=>{
   if(!reviewImage.naturalWidth)return;

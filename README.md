@@ -43,7 +43,7 @@ The release includes the source archive, `poc-00.html` and `SHA256SUMS.txt`. Ver
 
 ## Verify and contribute
 
-[Current deployment and benchmark](PROJECT.md) · [Rebuild and test](PROJECT.md#verify-and-rebuild) · [Schematic source catalog](database/README.md) · [Plano de conversão e validação](plano.md)
+[Current deployment and benchmark](PROJECT.md) · [Rebuild and test](PROJECT.md#verify-and-rebuild) · [Schematic source catalog](database/README.md) · [Conversion and validation roadmap](plano.md)
 
 ## Attribution and use
 

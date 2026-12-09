@@ -10,10 +10,11 @@ from unittest import TestCase, skipUnless
 from unittest.mock import patch
 
 import numpy as np
-from PIL import Image
+from PIL import Image, ImageDraw
 
 from circuit_graph import parse_netlist
 from converter import ROOT, analyze
+from scripts.check_degraded_scans import prepare_scan
 from scripts.review_raster_rc import (
     candidate_paths,
     crosscheck_native_field,
@@ -198,3 +199,41 @@ class RasterReviewTests(TestCase):
             netlist, vult = review(scan, {**draft, "confirmed": True})
             self.assertEqual(netlist, "C1 out 0 220n\nR1 in out 22k\n")
             self.assertEqual(vult, analyze(vector)["source"])
+
+    @skipUnless(find_spec("cv2") and shutil.which("tesseract"), "proposal tools are optional")
+    def test_low_resolution_rotated_rc_reviews_and_keeps_the_open_wire_blocked(self):
+        vector = ROOT / "fixtures/kicad/rc_rotated_fields.pdf"
+        with pdfplumber.open(vector) as document:
+            image = document.pages[0].to_image(resolution=144, antialias=True).original.convert("L")
+        selection = {key: self.annotation[key] for key in ("symbol_region", "net_anchors")}
+        reference = analyze(vector)["source"]
+        with TemporaryDirectory() as directory:
+            scan = Path(directory) / "scan.pdf"
+            for dpi in (96, 72):
+                with self.subTest(dpi=dpi):
+                    annotation = prepare_scan(scan, image, selection, dpi, 1, 0)
+                    report = propose_scan(scan, annotation)
+                    self.assertEqual(report.get("ink_mode"), "low_dpi" if dpi == 72 else None)
+                    parts = []
+                    for part in report["components"]:
+                        identifier, value = {"C": ("C1", "220n"), "R": ("R1", "22k")}[part["kind"]]
+                        self.assertIn(part["fields"]["id"]["candidate"], (None, identifier))
+                        self.assertIn(part["fields"]["value"]["candidate"], (None, value))
+                        pins = [pin["candidate_paths"] for pin in part["pins"]]
+                        self.assertEqual([len(routes) for routes in pins], [1, 1])
+                        parts.append({"id": identifier, "value": value, "pins": [routes[0] for routes in pins]})
+                    packet = {"components": parts, "confirmed": True, "pdf_sha256": report["pdf_sha256"]}
+                    if "ink_mode" in report:
+                        packet["ink_mode"] = report["ink_mode"]
+                    netlist, source = review(scan, packet)
+                    self.assertEqual(netlist, "C1 out 0 220n\nR1 in out 22k\n")
+                    self.assertEqual(source, reference)
+
+            opened = image.copy()
+            ImageDraw.Draw(opened).rectangle((813, 565, 828, 578), fill=255)
+            annotation = prepare_scan(scan, opened, selection, 72, 1, 0)
+            report = propose_scan(scan, annotation)
+            self.assertNotIn("draft_review", report)
+            self.assertNotIn("ink_mode", report)
+            with self.assertRaisesRegex(ValueError, r"C1\.2: [1-9][0-9]* preview pixels without ink"):
+                review(scan, {**packet, "pdf_sha256": annotation["pdf_sha256"]})

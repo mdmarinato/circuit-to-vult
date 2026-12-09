@@ -1,22 +1,20 @@
-# Validação física e assistiva do Circuit2DSP
+# Physical and assistive validation for Circuit2DSP
 
-## BMC011 · captura pareada
+## BMC011 paired capture
 
-**Estado atual:** pinagem, simulação, manual exato e scans compatíveis têm verificações reproduzíveis. A ficha mantém Hardware pendente até existir uma captura pareada, com estímulo, saída e ajustes documentados. As demos públicas permitem escuta contextual. [Ficha e evidência do BMC011](../database/circuits/bmc011/README.md)
+Pin wiring, simulation, the exact manual, and compatible scans have reproducible checks. The record keeps Hardware pending until a paired capture documents the stimulus, output, and settings. Public demos provide listening context. [BMC011 evidence](../database/circuits/bmc011/README.md)
 
-Para iniciar o primeiro ensaio, é preciso ter acesso a uma unidade física e a uma interface cuja faixa de entrada e saída seja compatível com as tensões medidas. Use a alimentação do módulo conforme a documentação da revisão.
+1. Use a physical unit and an interface rated for the measured input and output voltages. Follow the power requirements for the board revision. Record revision, supply, output, control positions, and load. Measure interface loopback level and noise.
+2. Capture input and output simultaneously. To reproduce the example, use a 110 Hz sine at 3 V peak **at the module**, nominal control settings, and at least 4 seconds of usable audio at 48 kHz. For other conditions, record them and render the model accordingly.
+3. Document calibration, gain, offset, and alignment. Compare calibrated output in volts. Use waveform, spectrum, and LFO metrics when supported by the signals. Keep listening gain separate. Save file hashes and the model version.
+4. Add the trial and its limits to the circuit record. The synthetic Studio comparison verifies the comparison method with a known pair.
 
-1. Anote revisão, alimentação, saída, posição dos controles e carga. Meça o nível de loopback e ruído de fundo da interface.
-2. Capture simultaneamente o sinal de entrada e a saída do módulo. Para reproduzir a condição do exemplo, use senoide de 110 Hz a 3 V de pico **no módulo**, controles nominais e pelo menos 4 s de trecho útil a 48 kHz. Se as condições físicas forem outras, registre os valores e renderize o modelo nessas condições.
-3. Registre a calibração, ganhos, offset e alinhamento. Compare a saída calibrada em volts, com métricas de forma de onda, espectro e frequência dos LFOs só quando os sinais permitirem. Use ganho de escuta separado. Guarde os hashes dos arquivos e a versão do modelo.
-4. Atualize a ficha com a referência ao ensaio e seus limites. A comparação sintética de dois sinais conhecidos no Studio verifica o método da bancada.
+## Monotron Delay complete circuit
 
-## Monotron Delay · circuito completo
+The Studio and Chromium/ngspice suite reproduce the R71/C21/R73 audit and open-wire control. Full validation starts with a reviewed netlist for each block. Record components, supplies, controls, interconnections, and initial conditions. Check oscillator, modulation, filter, delay, and output against suitable references before checking the complete chain. A physical trial needs a unit, captured input and output, and documented settings. POC 00 remains a behavioral player. [Monotron scope](../PROJECT.md#monotron-scope)
 
-A auditoria de R71/C21/R73 e o controle de fio aberto continuam reproduzíveis pelo Studio e pela suíte Chromium/ngspice. A verificação do instrumento completo começa com uma netlist conferida por bloco. Registre componentes, alimentação, controles, conexões entre blocos e condições iniciais. Valide oscilador, modulação, filtro, delay e saída separadamente contra referências adequadas antes de validar o encadeamento. O ensaio físico exige uma unidade, entrada e saída capturadas e estado de controles documentado. O POC 00 continua apresentado como player comportamental. [Escopo no registro do projeto](../PROJECT.md#escopo-do-monotron)
+## Device and screen reader checks
 
-## Verificação em aparelhos e leitores de tela
+The Chromium suite has an optional axe test for the Studio, A/B panel, scan review, and BMC011 record at 320 px. Run `AXE_CORE=/path/to/axe.min.js python scripts/check_studio.py` with axe-core 4.10.3 and the test dependencies. Automated coverage also includes keyboard interactions. [Studio audit](audit/studio-upload.md)
 
-A suíte Chromium tem um roteiro opcional de axe para o Studio, o painel A/B, a revisão de scan e a ficha do BMC011 a 320 px. Use `AXE_CORE=/caminho/axe.min.js python scripts/check_studio.py` com axe-core 4.10.3 e as dependências de teste instaladas. Os testes automatizados também percorrem estados com teclado. [Auditoria do Studio](audit/studio-upload.md)
-
-Ainda falta observar em aparelho físico a seleção de arquivo e a revisão por coordenadas, incluindo teclado virtual, toque, zoom e orientação. Percorra a mesma tarefa com VoiceOver ou TalkBack e anote foco, nomes de ações e anúncios de importação, revisão e exportação. Registre dispositivo, versão e passos para cada conclusão.
+On a physical device, test file selection and coordinate review with the on-screen keyboard, touch, zoom, and orientation changes. Repeat with VoiceOver or TalkBack and record focus, control names, and announcements during import, review, and export. Include the device, version, and reproduction steps.

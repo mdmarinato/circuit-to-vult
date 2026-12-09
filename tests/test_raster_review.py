@@ -1,5 +1,6 @@
 import hashlib
 from importlib.util import find_spec
+from io import BytesIO
 import json
 import shutil
 from pathlib import Path
@@ -15,6 +16,7 @@ from PIL import Image, ImageDraw
 from circuit_graph import parse_netlist
 from converter import ROOT, analyze
 from scripts.check_degraded_scans import prepare_scan
+from test_vector_topology import vector_fixture
 from scripts.review_raster_rc import (
     candidate_paths,
     crosscheck_native_field,
@@ -245,3 +247,55 @@ class RasterReviewTests(TestCase):
                     self.assertNotIn("ink_mode", report)
                     with self.assertRaisesRegex(ValueError, r"C1\.2: [1-9][0-9]* preview pixels without ink"):
                         review(scan, {**packet, "pdf_sha256": annotation["pdf_sha256"]})
+
+    @skipUnless(find_spec("cv2"), "OpenCV is optional")
+    def test_raster_detour_trace_does_not_turn_at_an_unmarked_crossing(self):
+        from scripts.raster_wire_paths import OrthogonalTrace
+
+        ink = np.zeros((45, 45), dtype=bool)
+        ink[20:22, 4:42] = True
+        ink[4:42, 22:24] = True
+        trace = OrthogonalTrace(ink, (0, 0, 45, 45), ())
+        self.assertEqual(trace.paths([7, 20], True, {"across": [39, 20], "down": [22, 39]}),
+                         {"across": [[7, 20], [39, 20]]})
+
+    @skipUnless(find_spec("cv2") and shutil.which("tesseract"), "proposal tools are optional")
+    def test_raster_rc_detour_exports_after_review_and_rejects_an_open_leg(self):
+        vector = vector_fixture(scale=0.45, routed_wire="bent").replace(b"(10k)", b"(33k)")
+        with pdfplumber.open(BytesIO(vector)) as document:
+            image = document.pages[0].to_image(resolution=144, antialias=True).original.convert("L")
+        selection = {"symbol_region": [45, 32, 220, 119],
+                     "net_anchors": {"in": [45, 64], "out": [211, 64], "0": [171, 140]}}
+        with TemporaryDirectory() as directory:
+            scan = Path(directory) / "detour.pdf"
+            reference = Path(directory) / "vector.pdf"
+            reference.write_bytes(vector)
+            annotation = prepare_scan(scan, image, selection, 144, 1, 0)
+            report = propose_scan(scan, annotation)
+            components = {part["kind"]: part for part in report["components"]}
+            connections = {}
+            for kind, expected in (("C", ["out", "0"]), ("R", ["in", "out"])):
+                routes = [pin["candidate_paths"] for pin in components[kind]["pins"]]
+                self.assertEqual([[route["net"] for route in choices] for choices in routes],
+                                 [[net] for net in expected])
+                connections[kind] = [choices[0] for choices in routes]
+            self.assertGreater(len(connections["C"][0]["path"]), 4)
+            packet = {
+                "confirmed": True,
+                "pdf_sha256": annotation["pdf_sha256"],
+                "components": [
+                    {"id": kind + "1", "value": value, "pins": connections[kind]}
+                    for kind, value in (("C", "100n"), ("R", "33k"))
+                ],
+            }
+            self.assertEqual(review(scan, packet), ("C1 out 0 100n\nR1 in out 33k\n", analyze(reference)["source"]))
+
+            opened = image.copy()
+            ImageDraw.Draw(opened).rectangle((151, 79, 159, 84), fill=255)
+            annotation = prepare_scan(scan, opened, selection, 144, 1, 0)
+            blocked = propose_scan(scan, annotation)
+            self.assertNotIn("draft_review", blocked)
+            capacitor = next(part for part in blocked["components"] if part["kind"] == "C")
+            self.assertEqual(capacitor["pins"][0]["candidate_paths"], [])
+            with self.assertRaisesRegex(ValueError, r"C1\.1: [1-9][0-9]* preview pixels without ink"):
+                review(scan, {**packet, "pdf_sha256": annotation["pdf_sha256"]})

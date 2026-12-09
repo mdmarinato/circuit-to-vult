@@ -2,7 +2,7 @@
 
 import argparse
 import csv
-from functools import lru_cache
+from functools import lru_cache, partial
 import hashlib
 from io import BytesIO, StringIO
 import json
@@ -548,6 +548,52 @@ def candidate_paths(ink, pin, anchors):
     return paths
 
 
+def trace_unresolved_pins(ink, region, components, anchors):
+    from scripts.raster_wire_paths import OrthogonalTrace
+
+    unresolved = [(part, index, pin) for part in components for index, pin in enumerate(part["pins"])
+                  if not pin["candidate_paths"]]
+    if not unresolved:
+        return
+    x0, y0, x1, y1 = region
+    points = [*anchors.values(), *(pin["point"] for _, _, pin in unresolved)]
+    bounds = (max(0, min(x0, *(p[0] for p in points)) - 4),
+              max(0, min(y0, *(p[1] for p in points)) - 4),
+              min(ink.shape[1], max(x1, *(p[0] for p in points)) + 5),
+              min(ink.shape[0], max(y1, *(p[1] for p in points)) + 5))
+    if max(bounds[2] - bounds[0], bounds[3] - bounds[1]) > 620:
+        return
+    tracer = OrthogonalTrace(ink, bounds, components)
+    for part, index, pin in unresolved:
+        left, top, right, bottom = part["box"]
+        other_pin = part["pins"][1 - index]
+        horizontal = abs(pin["point"][0] - other_pin["point"][0]) > abs(pin["point"][1] - other_pin["point"][1])
+        # Use a shorter terminal lead when an observed corner lies before the nominal pin.
+        edge = ([left, right] if horizontal else [top, bottom])[index]
+        direction = (-1, 1)[index]
+        start = pin["point"].copy()
+        along = 0 if horizontal else 1
+        start[along] = edge + direction * 3
+        terminal = start.copy()
+        terminal[along] = edge
+        if not image_point(start, ink.shape[1], ink.shape[0]):
+            continue
+        try:
+            check_span(ink, terminal, start, "lead")
+        except ValueError:
+            continue
+        routes = []
+        for net, path in tracer.paths(start, horizontal, anchors).items():
+            try:
+                for first, last in zip(path, path[1:]):
+                    check_span(ink, first, last, net)
+            except ValueError:
+                continue
+            routes.append({"net": net, "path": [terminal, *path]})
+        if routes:
+            pin.update(point=terminal, gap_samples=0, candidate_paths=routes)
+
+
 def propose_scan(pdf, annotation):
     """Build an evidence report from a selected region and named wire anchors."""
     image = review_image(pdf, annotation)
@@ -659,6 +705,7 @@ def propose_aligned(image, region, anchors, metadata, *, ocr_image=None, symbol_
             pin["candidate_paths"] = routes
             if len(routes) == 1:
                 pin["point"] = routes[0]["path"][0]
+    trace_unresolved_pins(ink, region, components, anchors)
     report = {**metadata, "status": "needs_review", "components": components}
     draft = draft_components(components)
     if (draft is None and all(len(pin["candidate_paths"]) == 1 for part in components for pin in part["pins"])):
@@ -678,6 +725,15 @@ def propose_aligned(image, region, anchors, metadata, *, ocr_image=None, symbol_
                     for name, evidence in fields.items():
                         evidence["readings"].extend(retry["fields"][name]["readings"])
                     recover_side_by_side_resistor_fields(text_image, annotation, fields)
+            if (os.environ.get("CIRCUIT_RAPIDOCR") == "1"
+                    and any(len(pin["candidate_paths"][0]["path"]) > 3
+                            for part in components for pin in part["pins"])
+                    and draft_components(components) is None):
+                reader = partial(read_field_with_rapidocr, width_ratio=1.25)
+                try:
+                    retry_unresolved_fields(text_image, components, "rapidocr_detour", reader)
+                except Exception:
+                    logging.getLogger(__name__).warning("Detour OCR fallback failed", exc_info=True)
             draft = draft_components(components)
     if draft is not None:
         report["draft_review"] = {**metadata, "confirmed": False, "components": draft}

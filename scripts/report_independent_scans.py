@@ -46,10 +46,12 @@ def run(directory):
             if name == "open-ground":
                 vector = vector.replace(b"190 91 m 190 52 l", b"190 81 m 190 52 l")
             ground_x = 239 if options.get("sideways_capacitor") else 190
+            # Keep the detour's ground anchor inside the painted endpoint after rasterization.
+            ground_y = 312 if name == "ground-detour" else 316
             selection = {"symbol_region": [round(point * scale) for point in (100, 71, 488, 265)],
                          "net_anchors": {key: [round(point * scale) for point in pair] for key, pair in
                                          {"in": [100, 142], "out": [468, 142],
-                                          "0": [ground_x * 2, 316]}.items()}}
+                                          "0": [ground_x * 2, ground_y]}.items()}}
         with pdfplumber.open(BytesIO(vector)) as document:
             image = document.pages[0].to_image(resolution=144, antialias=True).original.convert("L")
         pins = {"R1": ["in", "out"], "C1": ["out", None if name == "open-ground" else "0"]}

@@ -95,6 +95,12 @@ The rotated-label KiCad example now proposes all four labels at 96 DPI. Once eve
 
 At 72 DPI, the same reference exports after the reviewer enters unreadable labels. A nearest-neighbor view locates the symbols, and the exporter checks each span against the original preview with the low-resolution ink cutoff. The same layout with an opened wire stays blocked at both resolutions. The automatic benchmark counts only proposals with no typed corrections.
 
+#### Orthogonal wire detours
+
+The raster reviewer can follow multiple right-angle turns when direct routing leaves a pin unresolved. It can start on a shorter lead when a bend occurs before the nominal pin position. The trace uses separate horizontal and vertical runs, excludes component bodies, and forbids turns at a four-arm crossing. The exporter verifies every span against the scan, including the initial lead. Tests cover an unmarked crossing and an open gap on the detour itself.
+
+For the independent suite's `ground-detour` fixture, the bent wire is on the capacitor's OUT side. At 144 DPI the reviewer now recovers all four pin routes. The ground anchor is placed inside the painted endpoint. The optional RapidOCR configuration (`CIRCUIT_RAPIDOCR=1`) corroborates both missing references at two scales. The Studio then exports Vult identical to the vector reference after confirmation. With Tesseract alone, the reviewer can enter those references manually. The 18-case independent benchmark has 2/12 correct exports with Tesseract and 3/12 with RapidOCR. Both configurations block all six negative controls. The detour fixture has four matching pin routes at 144 and 72 DPI and remains unresolved at 96 DPI.
+
 ## Reviewed RC netlist
 
 Select the symbol region and IN, OUT and ground anchors. Expand a reference or value under the proposal evidence and select **Inspect crop** to see the label enlarged. Inspect the component values and wire paths. Export requires confirmation and the server checks the reviewed paths against the scanned image.

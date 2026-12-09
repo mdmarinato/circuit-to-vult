@@ -6,7 +6,7 @@ Studio extracts RC symbol labels, values and pin connections from a selected reg
 
 ## Current deployment
 
-The [live Circuit2DSP Studio](https://freeforge.mdmarinato.workers.dev/circuit2vult/) runs on the Oracle VPS behind a Cloudflare Tunnel. The freeforge Worker forwards this path to a dedicated tunnel origin. The public path was checked with fixture PDF uploads, OCR of C1 (100 nF) and R1 (10 kΩ), and matching Vult exports at −1° and +1°. Both tilted open-pin controls withheld the draft. The Studio includes the browser solver, value controls, a listening probe, model equations and generated Vult. POC 00 is available from **Reference tests**.
+The [live Circuit2DSP Studio](https://circuit2dsp.mdmarinato.dpdns.org/) runs on the Oracle VPS behind a Cloudflare Tunnel. The [Freeforge Worker](https://github.com/mdmarinato/freeforge) routes Studio and API requests to the tunnel. Existing bookmarks and API clients can continue to use the [legacy address](https://freeforge.mdmarinato.workers.dev/circuit2vult/). The public path was checked with fixture PDF uploads, OCR of C1 (100 nF) and R1 (10 kΩ), and matching Vult exports at −1° and +1°. Both tilted open-pin controls withheld the draft. The Studio includes the browser solver, value controls, a listening probe, model equations and generated Vult. POC 00 is available from **Reference tests**.
 
 The VPS uses a separate loopback systemd service on port 3010. The verified production deployment uses revision `b605517`, the application revision packaged in v0.3.1. New recognition changes require a deployment and a repeat of the public PDF check. The origin hostname currently also accepts public requests. Routing it exclusively through the Worker would require an Access policy and service credentials.
 

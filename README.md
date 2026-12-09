@@ -2,7 +2,7 @@
 
 Inspect schematics, audition circuits and export Vult DSP with **Circuit2DSP**.
 
-[Open Circuit2DSP](https://freeforge.mdmarinato.workers.dev/circuit2vult/) · [Download the latest release](https://github.com/mdmarinato/circuit-to-vult/releases/latest) · [Project status](PROJECT.md)
+[Open Circuit2DSP](https://circuit2dsp.mdmarinato.dpdns.org/) · [Download the latest release](https://github.com/mdmarinato/circuit-to-vult/releases/latest) · [Project status](PROJECT.md)
 
 ## Quick start
 

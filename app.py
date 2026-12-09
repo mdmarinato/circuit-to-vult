@@ -4,16 +4,20 @@ from http.server import BaseHTTPRequestHandler, HTTPServer
 from pathlib import Path
 import base64
 import hashlib
+from io import BytesIO
 import json
 import subprocess
 import tempfile
 from pypdfium2 import PdfiumError
+from pdfplumber.utils.exceptions import PdfminerException
+from PIL import Image, UnidentifiedImageError
 
 import bmc011
 from circuit_catalog import listed_examples
 from circuit_graph import parse_netlist, to_netlist
 from converter import MONOTRON, ROOT, PdfImportError, analyze, analyze_netlist, pdf_preview, read_pdf_circuit, studio_netlist
 from monotron_audit import FIXTURE as MONOTRON_FIXTURE, audit_monotron
+from scan_terminals import find_opamp_terminals
 from scripts.review_raster_rc import propose_scan, review_image, review as review_raster
 
 
@@ -145,8 +149,28 @@ class ConverterHandler(BaseHTTPRequestHandler):
                 pass
         self.reply_json(422, payload)
 
+    def reply_scan_terminals(self, data):
+        page = int(self.headers.get("X-Scan-Page", "1"))
+        if not 1 <= page <= 20:
+            raise ValueError("Select a scan page from 1 to 20.")
+        try:
+            if data.startswith(b"%PDF"):
+                _, data = pdf_preview(BytesIO(data), page)
+            elif page != 1:
+                raise ValueError("Images have only one page.")
+            with Image.open(BytesIO(data)) as image:
+                if image.width * image.height > 12_000_000:
+                    raise ValueError("Use a scan of up to 12 megapixels.")
+                symbols = find_opamp_terminals(image)
+        except ImportError:
+            self.reply(503, "text/plain", b"Install requirements-review.txt to find scan terminals.")
+            return
+        except (IndexError, UnidentifiedImageError, Image.DecompressionBombError, PdfiumError, PdfminerException, OSError) as exc:
+            raise ValueError("Unreadable scan or PDF page.") from exc
+        self.reply_json(200, {"status": "needs_review", "page": page, "symbols": symbols})
+
     def do_POST(self):
-        if self.route not in ("/convert", "/analyze", "/netlist", "/circuit-graph", "/raster-export", "/raster-proposal"):
+        if self.route not in ("/convert", "/analyze", "/netlist", "/circuit-graph", "/raster-export", "/raster-proposal", "/scan-terminals"):
             self.send_error(404)
             return
         try:
@@ -155,6 +179,9 @@ class ConverterHandler(BaseHTTPRequestHandler):
                 self.reply(413, "text/plain", "Upload a file of up to 10 MB.".encode())
                 return
             data = self.rfile.read(size)
+            if self.route == "/scan-terminals":
+                self.reply_scan_terminals(data)
+                return
             text_input = self.headers.get_content_type() == "text/plain" and not data.startswith(b"%PDF")
             if self.route == "/circuit-graph" and text_input:
                 self.reply_graph(parse_netlist(data.decode("utf-8-sig")))

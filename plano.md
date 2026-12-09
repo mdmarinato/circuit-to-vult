@@ -74,3 +74,17 @@ Para repetir o upload automatizado em Chromium, rode:
 ```sh
 BMC011_PDF=/caminho/documentation.pdf python scripts/check_studio.py
 ```
+
+### Terminais de amplificadores operacionais nos scans
+
+A extração experimental compara contornos triangulares apontados para a direita e procura traços junto aos dois contatos de entrada e à saída. O relatório contém coordenadas normalizadas e evidência geométrica. A posição vertical ainda não identifica `+` e `−`, e um traço no terminal não comprova continuidade até outro componente.
+
+O endpoint `POST /scan-terminals` recebe a imagem ou o PDF em bytes. Para PDFs, use `X-Scan-Page` com o número da página, começando em 1. O resultado é `needs_review` e não alimenta o exportador nem o OCR atual.
+
+```sh
+curl -fsS -H 'Content-Type: application/pdf' -H 'X-Scan-Page: 3' \
+  --data-binary @documentation.pdf http://127.0.0.1:3000/scan-terminals
+python scripts/check_bmc011_scan_terminals.py documentation.pdf
+```
+
+O benchmark parte da página 3 do manual e testa imagens em escala de cinza a 96 e 72 DPI, com inclinação de −1°, 0° e +1° e contraste integral ou reduzido a 70%. Os 18 contatos visíveis dos seis símbolos foram localizados em cada uma das 12 variantes, dentro de 5 pixels das marcações conferidas. O teste mede localização em rasters produzidos a partir de uma fonte. O próximo marco é resolver polaridade, componentes, junções e fios, obter o mesmo grafo elétrico da netlist conferida e compilar e renderizar o resultado a partir do scan antes do deploy.

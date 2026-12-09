@@ -42,7 +42,16 @@
     "pin_audit": {"status": "passed", "evidence": "plano.md#upload-da-revisão-verificada"},
     "simulation": {"status": "passed", "evidence": "scripts/check_bmc011.py"},
     "studio": {"status": "passed", "evidence": "scripts/check_studio.cjs"},
-    "automatic_topology": {"status": "pending"},
+    "automatic_topology": {
+      "status": "pending",
+      "terminal_locations": {
+        "evidence": "scripts/check_bmc011_scan_terminals.py",
+        "scan_cases": 12,
+        "dpi": [72, 96],
+        "matched_per_case": 18,
+        "tolerance_pixels": 5
+      }
+    },
     "paired_physical_audio": {"status": "pending"}
   }
 }

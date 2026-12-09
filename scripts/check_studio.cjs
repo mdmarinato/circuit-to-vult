@@ -63,11 +63,18 @@ async function main() {
     ];
     for (const [pdf, r, c, rText, cText] of cases) {
       const uploaded = page.waitForResponse(res => res.url() === url + "/circuit-graph");
-      await page.locator("#file").setInputFiles({ name: "rc.pdf", mimeType: "application/pdf", buffer: pdf });
+      const chooser = page.waitForEvent("filechooser");
+      await page.getByRole("button", { name: "Convert PDF / netlist" }).click();
+      await (await chooser).setFiles({ name: "rc.pdf", mimeType: "application/pdf", buffer: pdf });
       const result = await uploaded;
       assert.equal(result.status(), 200);
       const { netlist: fromPdf, graph: drawingGraph } = await result.json();
       await page.waitForFunction(text => document.querySelector("#net").value === text, fromPdf);
+      await page.locator("#vult").getByText(/fun filter_sample/).waitFor();
+      assert.equal(await page.locator("#pdf-intake").evaluate(details => details.open), false);
+      const download = page.waitForEvent("download");
+      await page.getByRole("button", { name: "Download Vult", exact: true }).click();
+      assert.match(fs.readFileSync(await (await download).path(), "utf8"), /fun filter_sample/);
       const compiled = await page.request.post(url + "/analyze", { data: pdf });
       assert.equal(compiled.status(), 200);
       const { kernel, graph: compilerGraph } = await compiled.json();
@@ -170,7 +177,10 @@ async function main() {
     assert.match(await page.locator("#pdf-review figcaption").textContent(), /^Page 1/);
 
     await page.locator("#file").setInputFiles("fixtures/raster/high_pass_open_scan.pdf");
-    await page.locator("#pdf-pages").getByText("Page 1 · Raster image", { exact: true }).waitFor();
+    await page.locator("#pdf-pages").getByText("Page 1 · Raster image", { exact: true }).waitFor({ state: "attached" });
+    assert.ok(await page.getByRole("button", { name: "Check a straight span" }).isHidden());
+    assert.match(await page.locator("#msg").textContent(), /Open Manual review/);
+    await page.locator("#pdf-intake summary").click();
     await page.waitForFunction(() => document.querySelector("#pdf-review img").naturalWidth > 0);
     const reviewImage = page.locator("#pdf-review img");
     const reviewBox = await reviewImage.boundingBox();
@@ -234,7 +244,8 @@ async function main() {
 
       for (const variant of ["high_pass_scan", "low_pass_scan"]) {
         await page.locator("#file").setInputFiles(`fixtures/raster/${variant}.pdf`);
-        await page.locator("#pdf-pages").getByText("Page 1 · Raster image", { exact: true }).waitFor();
+        await page.locator("#pdf-pages").getByText("Page 1 · Raster image", { exact: true }).waitFor({ state: "attached" });
+        await page.locator("#pdf-intake summary").click();
         await generateOnPage();
         await page.locator("#proposal-message").getByText(/Review the highlighted routes/).waitFor();
         assert.equal(await page.locator("#proposal-overlay polyline").count(), 4);

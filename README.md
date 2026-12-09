@@ -6,9 +6,9 @@ Inspect schematics, audition circuits and export Vult DSP with **Circuit2DSP**.
 
 ## Quick start
 
-1. Open Circuit2DSP and pick an example or upload a supported file.
+1. Open Circuit2DSP and pick an example or choose **Convert PDF / netlist**. A successful conversion opens **Vult source**.
 2. Change a component value and click **Listen**. Click a node to move the listening probe.
-3. Open **Vult source** to generate code for the circuit output. For a scan, mark the region and anchors, review the values and paths, then choose **Load circuit and export Vult**. [Scan review guide](PROJECT.md#reviewed-rc-netlist)
+3. Open **Vult source** to generate code for the circuit output. If automatic conversion needs help with a scan, open **Manual review**, mark the region and anchors, review the values and paths, then choose **Load circuit and export Vult**. [Scan review guide](PROJECT.md#reviewed-rc-netlist)
 
 | Supported input | Try it |
 | --- | --- |
@@ -38,7 +38,7 @@ The release includes the source archive, `poc-00.html` and `SHA256SUMS.txt`. Ver
 
 ## Verify and contribute
 
-[Current deployment and benchmark](PROJECT.md) · [Rebuild and test](PROJECT.md#verify-and-rebuild)
+[Current deployment and benchmark](PROJECT.md) · [Rebuild and test](PROJECT.md#verify-and-rebuild) · [Schematic source catalog](database/README.md)
 
 ## Attribution and use
 

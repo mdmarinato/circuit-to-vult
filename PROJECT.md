@@ -129,17 +129,14 @@ Install Tesseract, Chromium and the ngspice shared library (`libngspice0` on Deb
 ```sh
 python -m pip install -r requirements-review.txt
 npm ci
-python scripts/prepare_reference.py
-python -m unittest discover -s tests -v
-python scripts/check_examples.py
-python scripts/check_studio.py
-python scripts/check_degraded_scans.py /tmp/circuit-degraded-scans.json
-python scripts/build_lab.py --compiler node_modules/.bin/vultc
+make verify
 ```
 
 The Circuit2DSP check requires Playwright for Node, Chromium and the ngspice shared library. Playwright is pinned in package-lock.json. Chromium defaults to `/usr/bin/chromium` and can be set with `CHROMIUM_PATH`. It compares 48 kHz impulse responses from the browser solver and compiled Vult, and checks gain and phase against ngspice for the loaded RC ladder, the two second-order examples, and the isolated Korg branch. See the [48 kHz verification record](https://github.com/mdmarinato/circuit-to-vult/blob/v0.1.0/PROJECT.md#circuit2dsp-verification-at-48-khz).
 
-The lab build regenerates the tracked `monotron.html` using the locked Vult compiler. It links to the official reference PDF and embeds the exact compiler input and generated JavaScript. Playback requires only the HTML and a browser.
+The CI runs the same `make verify` command. It checks the tracked lab in memory and writes the scan report to `build/degraded-scans.json` by default. Set `SCAN_REPORT` to use a different path.
+
+To intentionally regenerate the lab, run `python scripts/build_lab.py --compiler node_modules/.bin/vultc`. The lab build regenerates the tracked `monotron.html` using the locked Vult compiler. It links to the official reference PDF and embeds the exact compiler input and generated JavaScript. Playback requires only the HTML and a browser.
 
 ## Project map
 
@@ -153,6 +150,27 @@ The lab build regenerates the tracked `monotron.html` using the locked Vult comp
 | `circuit2vult/` | General reference extraction, block classification and Vult generation |
 | `examples/`, `fixtures/` | End-user samples and ground-truth inputs for verification |
 | `scripts/`, `tests/` | Reproducible lab build, regression tests and browser verification |
+
+## Linha de base de engenharia
+
+| Etapa | Base atual | Cobertura e limite |
+| --- | --- | --- |
+| Entrada, extração e revisão | `app.py` e `converter.py` ligam upload e análise. `vector_rc.py`, `vector_kicad.py`, `scan_terminals.py` e `scripts/review_raster_rc.py` interpretam geometria, pinos e texto em fluxos suportados. | A suíte cobre cruzamentos, junções, rotação, pinos abertos, OCR e variantes de exportação KiCad. A prioridade de 72 DPI e de novos layouts em [plano.md](plano.md) amplia esse conjunto com valores e fontes independentes. |
+| Contrato elétrico e geração | `circuit_graph.py` lê e serializa o grafo comum. `rc_ladder.py`, `second_order.py` e `parallel_rc.py` implementam famílias delimitadas. A linha experimental em `circuit2vult/` extrai componentes e redes, classifica blocos e contém módulos de SPICE, MNA, templates e validação. | Netlist, PDF e grafo revisado têm casos de regressão. A integração de MNA genérico por bloco é parcial. Os próximos estágios Pultec e LA-2A dependem de topologia e referência específicas. |
+| Verificação e reprodução | `scripts/spice_decks.py` prepara decks de referência. `scripts/check_studio.py` e o teste Chromium comparam ganho, fase e respostas ao impulso em circuitos suportados. BMC011 e Falstad têm ensaios próprios. | A rotina cobre os casos e estímulos documentados. Os testes atuais ainda deixam em aberto um relatório AC comum por circuito e uma comparação pareada com hardware. `make verify` reúne a base para a verificação local e de CI. |
+| Catálogo e audição | `database/circuits/<id>/record.json` registra origem e verificações. `circuit_catalog.py` alimenta a lista do Studio. `web/circuit-studio.html` e `web/workbench.html` são as interfaces de uso e revisão. | O BMC011 ancora o fluxo atual. O catálogo já registra validações independentes e aceita estímulo gerado quando o áudio de referência não está disponível. |
+
+### Escopo do Monotron
+
+| Bloco ou caminho | Origem |
+| --- | --- |
+| VCO e LFO | Templates de geração e modulação em `circuit2vult/vultgen/templates.py`. |
+| VCF e amplificação | Templates de filtro e amplificação, com parâmetros e comportamentos definidos pelo modelo. |
+| Delay e alimentação | Template comportamental do PT2399 e referência de polarização. |
+| Encadeamento e controles | Função de instrumento do template e entrada do player em `web/player-entry.vult`. O SHA-256 seleciona o PDF de referência para o pipeline experimental. |
+| R71/C21/R73 | Auditoria elétrica independente em `monotron_audit.py`. O caminho de grafo e o de netlist emitem o mesmo Vult para o ramo intacto. O controle com fio aberto bloqueia a netlist. A comparação de Studio com ngspice cobre o ramo isolado. |
+
+A [direção integrada](plano.md#direção-integrada-do-studio) conecta a próxima auditoria de upload ao relatório elétrico de RC, ao benchmark de reconhecimento e à ficha do Studio.
 
 ## Dependency licenses
 

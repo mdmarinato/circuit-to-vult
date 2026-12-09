@@ -45,3 +45,65 @@ Publicar o exemplo no Studio com fonte, netlist, código, estímulo e resultado 
 ## Projetos em trabalho
 
 - **BMC011 · Wave Animator**, categoria analógica. Conversão funcional do scan colorido da página de sinal da revisão auditada e validação física pendente. [README do módulo](database/circuits/bmc011/README.md) · [Ficha](database/circuits/bmc011/record.json)
+
+## Direção integrada do Studio
+
+A entrega principal é uma conversão que a pessoa consegue **ouvir, inspecionar e baixar**, com a origem e o alcance da evidência ao lado do resultado. O Studio serve tanto quem quer experimentar um circuito quanto quem precisa verificar cada conexão. A experiência começa em um exemplo funcional e aprofunda a informação conforme a tarefa pede. Freeforge mantém o papel de hospedagem e roteamento já descrito no registro do projeto.
+
+A Barton orienta a escolha de módulos. O BMC011 continua sendo o caso de ponta a ponta, o RC isola o comportamento do conversor e do método de medição, Falstad oferece uma comparação independente para um oscilador e o Monotron preserva dois trabalhos com escopos diferentes: a auditoria de um ramo e o player comportamental.
+
+### Contrato entre conversão, verificação e interface
+
+| Objeto | Onde nasce | O que a interface pode afirmar |
+| --- | --- | --- |
+| Circuito | Grafo existente com componentes, valores, pinos, nós e evidência de origem. Uma netlist revisada pode entrar no mesmo caminho. | Qual circuito ou trecho foi recuperado, quais valores são incertos e onde a conversão parou. |
+| Resultado de conversão | O serviço classifica o arquivo e devolve circuito, módulo conhecido, material para revisão ou motivo de bloqueio. | Se pode ouvir, revisar ou exportar. O ponto do probe e o nó de saída ficam identificados individualmente. |
+| Evidência | Teste ou relatório com escopo, referência, condições, versões e hashes dos artefatos pertinentes. | **Extração**, **Modelo** e **Hardware** aparecem como resultados independentes. Uma auditoria de ramo vale para aquele ramo; uma simulação vale para o modelo e as condições medidos. |
+| Ficha | O `record.json` no catálogo existente registra a identidade, a revisão e os caminhos da evidência. | Origem, resultados, links e downloads. Um circuito avulso pode oferecer um rascunho baixável. A inclusão no catálogo é feita no repositório. |
+| Comparação | Par de sinais com condições registradas, origem, saída, taxa, ganho e alinhamento. | A compatibilidade dos sinais determina as métricas disponíveis e o significado dos resultados. |
+
+A primeira ficha de interface deve consumir o registro Barton já existente. Se Falstad e Monotron precisarem de um formato de leitura comum, derive uma vista a partir das fontes atuais. Adote schema quando houver um consumidor e exemplos reais que sustentem o contrato. Assim há um único registro editável por circuito e os relatórios permanecem reproduzíveis.
+
+### Sequência de trabalho
+
+| Ordem | Entrega | Como saber que está pronta |
+| --- | --- | --- |
+| 1 | **Auditar o upload e a revisão atuais** e **medir o RC de referência**, em paralelo. A auditoria lê o código e percorre a interface atual. O ensaio elétrico reutiliza o compilador e ngspice. | Auditoria com achados reproduzíveis e testes identificados por ambiente. Relatório RC com duas execuções equivalentes no mesmo ambiente e controle que detecta uma alteração no modelo. |
+| 2 | **Melhorar os estados do upload** e **montar a suíte independente de reconhecimento**. | RC válido, BMC011, revisão, pino aberto, formato sem suporte, limite, rede e cancelamento têm resultado e ação claros. A suíte independente tem verdade de referência, controles negativos e divisão por circuito ou família de layout. |
+| 3 | **Mostrar evidências e ficha no Studio**, começando pelo BMC011 e pelo relatório de RC. Reordenar o espaço visual a partir dos achados da auditoria. | A pessoa consegue voltar da afirmação ao ensaio ou à fonte. Os acessos atuais continuam disponíveis e os três eixos correspondem aos registros. |
+| 4 | **Adicionar comparação de áudio**, primeiro com um par sintético conhecido e depois com material compatível do catálogo. | Troca sincronizada, ganho e alinhamento testados com parâmetros conhecidos. As métricas aparecem conforme a classe do par. |
+| 5 | **Ampliar cobertura elétrica e de reconhecimento** conforme os bloqueios medidos. | O novo bloco tem um caso de referência, controles e relatório. Hardware BMC011, Monotron completo e novos estágios avançam com os insumos descritos abaixo. |
+
+A base local já passou no `make verify` em cópia limpa. Use esse comando e faça o ensaio do Studio também com `CIRCUIT_PREFIX=1` ao tocar nos fluxos públicos. Registre o resultado do GitHub Actions quando houver PR. A auditoria local e o relatório de RC podem avançar antes disso.
+
+### Primeira entrega de interface
+
+Auditar a sequência **escolher arquivo → entender o resultado → revisar quando necessário → ouvir e baixar**. Exercitar 320 px para reflow, um viewport de celular, um de tablet e desktop, além de teclado, foco, zoom, contraste e movimento reduzido. Verificar mensagens com a árvore de acessibilidade e automatizar o que couber no Playwright atual. Emulação, axe e teste em aparelho ou leitor de tela real geram evidências diferentes. Registrar explicitamente quais foram executados. Usar WCAG 2.2 AA como referência para os casos relevantes, incluindo alvo de toque, alternativa ao arraste e foco visível.
+
+A primeira mudança deve reaproveitar a página, os painéis e o solver. Um estado de upload precisa identificar o arquivo, o que ocorreu e a próxima ação. Distinguir reconhecimento, módulo conhecido, revisão necessária, topologia sem suporte e falha de serviço. Com a API atual, mostrar análise indeterminada. Só exibir percentuais ou etapas internas quando houver uma fonte real. Cancelar aborta a espera no navegador e descarta respostas antigas. Na revisão, oferecer campos e rotas navegáveis por teclado, alternativa ao arraste e indicação do motivo que impede exportar. Priorizar status e revisão antes de redesenhar o cabeçalho ou agrupar catálogos.
+
+A direção visual é de instrumento de bancada. Usar cor com significado, texto junto aos estados e brilho reservado ao sinal ou ao foco. Em tela estreita, preservar acesso ao arquivo, ao resultado e à próxima ação antes de escolher uma disposição fixa de painéis. Tokens, tema claro, gavetas, i18n completo e reorganização de catálogo entram conforme os problemas observados. Preservar o modo estático, o prefixo publicado e os fluxos de escuta, Workbench e exportação.
+
+### Primeiro relatório elétrico e benchmark independente
+
+Começar pelo RC passa-baixa e passa-alta de **10 kΩ e 100 nF a 48 kHz**. O exportador atual usa a transformada bilinear com `k = 2·fs·R·C`. O check do Studio consulta ngspice em cinco frequências analógicas mapeadas para comparar com o domínio digital. O relatório deve explicitar os dois eixos de frequência, em vez de tratar esse mapeamento como ajuste dos coeficientes do filtro. Comparar:
+
+1. **Analítico contínuo e ngspice na mesma frequência física**, para conferir a referência.
+2. **Resposta discreta analítica e Vult compilado**, para medir erro de implementação.
+3. **Modelo digital e referência contínua na mesma frequência nominal**, para expor o efeito do método de discretização. A comparação com o eixo mapeado ajuda a explicar a diferença.
+
+Calcular ganho e fase num grid declarado a partir da resposta ao impulso e checar a cauda antes de truncar. Guardar pontos e resumo em JSON com netlist, hashes, versões, taxa e método. Medir a linha de base antes de fechar limites. Um controle com R alterado apenas no modelo deve produzir o desvio esperado. Verificar determinismo no mesmo ambiente e usar tolerâncias numéricas para comparar ambientes diferentes. CSV, gráficos, valores alternativos e 96 kHz são extensões posteriores. A segunda taxa depende de verificar ou parametrizar o emissor hoje fixado em 48 kHz.
+
+Preservar o benchmark controlado de 33 casos como regressão. Construir a próxima suíte com layouts e valores independentes e netlists verificadas, registrando licença, origem e hash. Separar dev e teste por família de circuito antes de degradar imagens. Medir aceitação indevida, bloqueios corretos, conversões completas, campos corretos/incorretos/ilegíveis, rotas e correções humanas. Relatar denominadores e incerteza; zero aceitações indevidas nos controles é critério de regressão, não garantia geral. Medir scans físicos em uma rodada própria. Recomendações de captura na interface devem refletir essas medições.
+
+### Comparação de áudio e próximas extensões
+
+- **Ensaio pareado.** Usar o mesmo estímulo, controles e saída, com condições de captura e sincronização registradas. Habilitar métricas de forma de onda somente onde o alinhamento e a referência as sustentem. Apresentar o contraste elétrico com amplitudes calibradas; ganho para escuta é um ajuste separado e explícito.
+- **Condições documentadas, estímulos diferentes.** Usar escuta e descrições por sinal; métricas agregadas entram apenas com justificativa para a pergunta analisada. **Demos com condições desconhecidas** servem para escuta. A bancada precisa preservar navegação por Tab e manter arquivos locais no navegador.
+- **BMC011 físico.** Depende de uma unidade, interface calibrada e captura pareada. O catálogo pode oferecer suas demos e o render atual enquanto o eixo Hardware segue pendente.
+- **Monotron completo.** Depende de netlist revisada, modelos por bloco e validação da composição. A fase não herda o resultado do ramo R71/C21/R73.
+- **Outras extensões.** Multi-folha, Pultec, LA-2A, catálogo com filtros, espectro avançado e ABX entram quando houver uma tarefa ou hipótese que justifique cada uma. O Catálogo e o relatório devem orientar a escolha do próximo circuito.
+
+### Origem desta síntese
+
+As duas propostas iniciais de engenharia trouxeram o grafo como contrato, a progressão por circuitos e os três eixos de evidência. `AGENTS-UIUX.md` acrescentou a ficha e a comparação de áudio, `UIUX-AUDIT-UPLOAD(1).md` detalhou a auditoria e a retomada do upload, e `AGENTS-FIDELITY.md` propôs como medir o RC e ampliar o benchmark. O plano acima reúne as decisões aplicáveis. `PROJECT.md` registra os resultados observados e o estado de implantação; `AGENTS.md` resume como trabalhar nesse projeto.

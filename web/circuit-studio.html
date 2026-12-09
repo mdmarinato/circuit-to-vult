@@ -46,7 +46,8 @@ i{color:var(--dim);font-style:normal}b.v{color:var(--c);font-weight:600}
 </style></head><body>
 <header><h1>Circuit2DSP</h1>
 <select id="pre" aria-label="Example circuit"></select>
-<label class="btn">Upload PDF / netlist<input id="file" type="file" accept=".pdf,.txt,.cir,.net" hidden></label>
+<button id="convert-file" type="button">Convert PDF / netlist</button>
+<input id="file" type="file" accept=".pdf,.txt,.cir,.net" hidden>
 <button id="play">▶ Listen</button>
 <details><summary>Reference tests</summary>
 <button id="audit" hidden>POC 00 · Korg branch audit</button>
@@ -75,8 +76,8 @@ i{color:var(--dim);font-style:normal}b.v{color:var(--c);font-weight:600}
 <div id="ctl"></div>
 <details id="graph-evidence" hidden><summary>Component sources</summary><ul id="graph-sources"></ul></details></section>
 <aside class="card">
-<details id="pdf-intake" hidden open>
-  <summary>PDF pages</summary>
+<details id="pdf-intake" hidden>
+  <summary id="pdf-details-label">PDF details</summary>
   <ul id="pdf-pages"></ul>
   <figure id="pdf-review" hidden>
     <figcaption></figcaption>
@@ -113,6 +114,7 @@ i{color:var(--dim);font-style:normal}b.v{color:var(--c);font-weight:600}
   </div>
 </figure>
 <div class="tabs"><button id="t1" class="on">Model equations</button><button id="t2">Netlist</button><button id="t3" hidden>Vult source</button></div>
+<button id="download-vult" type="button" hidden disabled>Download Vult</button>
 <pre id="vult" hidden></pre>
 <pre id="code"></pre><textarea id="net" spellcheck="false" hidden aria-label="Netlist"></textarea>
 <p style="color:var(--dim);margin:.6rem 0 0;font-size:12px">Hover a line or a part to link them. Upload a PDF with a text netlist block (<code>.netlist … .end</code>), a supported vector drawing or a single-page RC scan. Vult source targets the output node. The listening probe uses the live browser solver.</p></aside>
@@ -299,12 +301,13 @@ function load(t,graph,preview){
   catch(error){
     [C,nodes,NI,N,M,Ainv,probe,x]=previous;
     $('#msg').textContent=error.message;
-    return;
+    return false;
   }
   draw();gen();controls();
   $('#msg').textContent='';
   $('#net').value=t.replace(/^\s+/,'');
   showGraphSources(graph,preview);
+  return true;
 }
 function frame(){if(!playing)run(800);if(dirty){dirty=0;try{build();gen()}catch(e){$('#msg').textContent=e.message}}
  C.forEach((c,k)=>{if(c.k=='O')return;const w=$('#w'+k);if(!w)return;const o=+w.dataset.o||0;w.dataset.o=o-c.vd*40;w.style.strokeDashoffset=w.dataset.o;w.style.opacity=.3+Math.min(.7,Math.abs(c.vd||0)*1.4);const l=$('#l'+k);if(l)l.textContent=fmt(c.v)});
@@ -324,9 +327,25 @@ document.addEventListener('mouseover',e=>{const t=e.target.closest&&e.target.clo
 $('#ctl').addEventListener('input',e=>{const c=C.find(c=>c.n==e.target.dataset.n);if(c){c.v=c.v0*Math.pow(10,+e.target.value);e.target.parentNode.querySelector('output').textContent=fmt(c.v)+' · '+(c.v/c.v0).toFixed(2)+'×';dirty=1;invalidateVult()}});
 $('#net').addEventListener('input',()=>{uploadVersion++;load($('#net').value)});
 $('#freq').oninput=()=>$('#fo').textContent=Math.round(40*Math.pow(100,+$('#freq').value))+' Hz';$('#freq').oninput();
-let vultRevision=0, vultTimer;
+let vultRevision=0, vultTimer, downloadableVult='';
+function setVultDownload(source=''){
+  downloadableVult=source;
+  $('#download-vult').disabled=!source;
+}
+function downloadVult(source,filename){
+  const url=URL.createObjectURL(new Blob([source],{type:'text/plain'}));
+  const link=document.createElement('a');
+  link.href=url;
+  link.download=filename;
+  link.click();
+  setTimeout(()=>URL.revokeObjectURL(url),1000);
+}
+$('#download-vult').onclick=()=>{
+  if(downloadableVult)downloadVult(downloadableVult,'circuit.vult');
+};
 function invalidateVult(){
   vultRevision++;
+  setVultDownload();
   clearTimeout(vultTimer);
   if(!$('#vult').hidden){
     $('#vult').textContent='Updating Vult source…';
@@ -335,6 +354,7 @@ function invalidateVult(){
 }
 function selectTab(active){
   clearTimeout(vultTimer);
+  $('#download-vult').hidden=active!=='t3';
   for(const [button,panel] of [['t1','code'],['t2','net'],['t3','vult']]){
     $('#'+button).classList.toggle('on',button===active);
     $('#'+panel).hidden=button!==active;
@@ -347,6 +367,7 @@ if(hostedStudio){
   $('#t3').onclick=async()=>{
     selectTab('t3');
     const revision=++vultRevision;
+    setVultDownload();
     $('#vult').textContent='Generating Vult for the circuit output. The listening probe remains independent.';
     const netlist=C.map(c=>c.k==='O'
       ? [c.n,nodes[c.o],nodes[c.a],nodes[c.b]].join(' ')
@@ -355,7 +376,10 @@ if(hostedStudio){
       const response=await fetch(mount+'/convert',{method:'POST',body:netlist,headers:{'Content-Type':'text/plain'}});
       const source=await response.text();
       if(!response.ok)throw Error(source);
-      if(revision===vultRevision)$('#vult').textContent=source;
+      if(revision===vultRevision){
+        $('#vult').textContent=source;
+        setVultDownload(source);
+      }
     }catch(error){
       if(revision===vultRevision)$('#vult').textContent=error.message;
     }
@@ -712,12 +736,8 @@ proposalExport.onclick=async()=>{
     load(netlist);
     selectTab('t3');
     $('#vult').textContent=source;
-    const blob=new Blob([source],{type:'text/plain'});
-    const url=URL.createObjectURL(blob), link=document.createElement('a');
-    link.href=url;
-    link.download='reviewed_rc.vult';
-    link.click();
-    setTimeout(()=>URL.revokeObjectURL(url),1000);
+    setVultDownload(source);
+    downloadVult(source,'reviewed_rc.vult');
     $('#proposal-message').textContent='Reviewed circuit loaded and Vult downloaded.';
   }catch(error){
     if(version===proposalVersion)$('#proposal-message').textContent=error.message;
@@ -737,7 +757,10 @@ function showPdfIntake(pages=[],review,file){
   proposalSetup.hidden=!review?.image_size;
   proposalConfirm.disabled=false;
   proposalSource=review?.pdf_sha256?{digest:review.pdf_sha256,size:review.image_size,file}:undefined;
-  $('#pdf-intake').hidden=!pages.length;
+  const details=$('#pdf-intake');
+  details.hidden=!pages.length;
+  details.open=false;
+  $('#pdf-details-label').textContent=review?.image_size?'Manual review':'PDF details';
   $('#pdf-pages').replaceChildren(...pages.map(page=>{
     const item=document.createElement('li');
     item.textContent='Page '+page.page+' · '+page.label
@@ -762,21 +785,32 @@ async function openFile(file){
   if(!file)return;
   const version=++uploadVersion;
   showPdfIntake();
-  $('#msg').textContent='Reading '+file.name+'…';
+  selectTab('t1');
+  $('#msg').textContent='Converting '+file.name+'…';
   try{
     const model=hostedStudio?await hostedGraph(file)
       :{netlist:/\.pdf$/i.test(file.name)?await pdfNetlist(file):await file.text()};
     if(version!==uploadVersion)return;
     if(model===null){await openAudit();return;}
     showPdfIntake(model.pages,model.review,file);
-    if(model.message)throw Error(model.message);
-    load(model.netlist,model.graph,model.preview);
+    if(model.message){
+      throw Error(model.review?.image_size ? model.message+' Open Manual review to continue.' : model.message);
+    }
+    if(load(model.netlist,model.graph,model.preview)&&hostedStudio){
+      $('#msg').textContent='Circuit converted.';
+      $('#t3').click();
+    }
   }catch(error){
     if(version===uploadVersion)$('#msg').textContent=error.message;
   }
 }
 $('#reference-player').href=hostedStudio?mount+'/references/poc-00':'../monotron.html';
-$('#file').onchange=e=>openFile(e.target.files[0]);
+$('#convert-file').onclick=()=>$('#file').click();
+$('#file').onchange=e=>{
+  const file=e.target.files[0];
+  e.target.value='';
+  openFile(file);
+};
 addEventListener('dragover',e=>{e.preventDefault();document.body.id='drop'});addEventListener('dragleave',()=>document.body.id='');addEventListener('drop',e=>{e.preventDefault();document.body.id='';openFile(e.dataTransfer.files[0])});
 $('#pre').innerHTML=Object.keys(PRE).map(k=>`<option>${k}</option>`).join('');$('#pre').onchange=()=>load(PRE[$('#pre').value]);
 load(PRE["RC low-pass"]);frame();

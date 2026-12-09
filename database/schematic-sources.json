@@ -1,0 +1,104 @@
+{
+  "schema_version": 1,
+  "sources": [
+    {
+      "id": "haraldswerk",
+      "title": "Haralds Werk",
+      "url": "https://haraldswerk.de/index.html",
+      "type": "project-index",
+      "look_for": [
+        "schematic",
+        "build-notes"
+      ],
+      "status": "registered",
+      "rights": "unreviewed"
+    },
+    {
+      "id": "catgirl-synth",
+      "title": "CatGirl Synth (CGS)",
+      "url": "https://sdiy.info/wiki/CatGirl_Synth",
+      "type": "wiki-index",
+      "look_for": [
+        "schematic",
+        "build-notes"
+      ],
+      "status": "registered",
+      "rights": "unreviewed"
+    },
+    {
+      "id": "barton",
+      "title": "Barton Musical Circuits",
+      "url": "https://www.bartonmusicalcircuits.com/",
+      "type": "project-index",
+      "look_for": [
+        "schematic",
+        "build-notes"
+      ],
+      "status": "registered",
+      "rights": "unreviewed"
+    },
+    {
+      "id": "super-synthesis",
+      "title": "Super Synthesis Eurorack",
+      "url": "https://github.com/supersynthesis/eurorack",
+      "type": "github",
+      "look_for": [
+        "schematic",
+        "design-files"
+      ],
+      "status": "registered",
+      "rights": "unreviewed"
+    },
+    {
+      "id": "mfos-alien-screamer",
+      "title": "Music From Outer Space · Alien Screamer",
+      "url": "https://musicfromouterspace.com/index.php?MAINTAB=SYNTHDIY&PROJARG=ALIENSCREAMER/ALIENSCREAMER.php&VPW=1670&VPH=790",
+      "type": "project-page",
+      "look_for": [
+        "schematic",
+        "build-notes",
+        "photo"
+      ],
+      "status": "registered",
+      "rights": "unreviewed"
+    },
+    {
+      "id": "eddy-bergman",
+      "title": "Eddy Bergman",
+      "url": "https://www.eddybergman.com/",
+      "type": "project-index",
+      "look_for": [
+        "schematic",
+        "photo",
+        "build-notes"
+      ],
+      "status": "registered",
+      "rights": "unreviewed"
+    },
+    {
+      "id": "bent-wavefield",
+      "title": "Bent Wavefield",
+      "url": "https://github.com/wenbakefield/bent-wavefield",
+      "type": "github",
+      "look_for": [
+        "schematic",
+        "design-files",
+        "project-report"
+      ],
+      "status": "registered",
+      "rights": "unreviewed"
+    },
+    {
+      "id": "thomas-henry-vco-1",
+      "title": "Thomas Henry · VCO-1",
+      "url": "https://www.birthofasynth.com/Thomas_Henry/Pages/VCO-1.html",
+      "type": "project-page",
+      "look_for": [
+        "schematic",
+        "build-notes"
+      ],
+      "status": "registered",
+      "rights": "unreviewed"
+    }
+  ]
+}

@@ -120,9 +120,9 @@ def review(pdf, annotation):
     return netlist, analyze_netlist(netlist.encode())["source"]
 
 
-def scaled_label_crop(image, bounds, rotation, scale):
+def scaled_label_crop(image, bounds, rotation, scale, width_ratio=1):
     crop = image.crop(bounds).rotate(rotation, expand=True)
-    crop = crop.resize((crop.width * scale, crop.height * scale), Image.Resampling.BICUBIC)
+    crop = crop.resize((round(crop.width * scale * width_ratio), crop.height * scale), Image.Resampling.BICUBIC)
     return ImageOps.autocontrast(crop)
 
 
@@ -222,8 +222,8 @@ def rapidocr_reader():
     return RapidOCR(intra_op_num_threads=1, inter_op_num_threads=1)
 
 
-def read_field_with_rapidocr(image, box, pattern, _alphabet, *, rotation, scale):
-    crop = scaled_label_crop(image, box, rotation, scale)
+def read_field_with_rapidocr(image, box, pattern, _alphabet, *, rotation, scale, width_ratio=1):
+    crop = scaled_label_crop(image, box, rotation, scale, width_ratio)
     padded = ImageOps.expand(crop, border=5, fill=255).convert("RGB")
     readings, _ = rapidocr_reader()(np.asarray(padded), use_det=False, use_cls=False)
     raw, score = readings[0] if readings and len(readings) == 1 else ("", 0.0)
@@ -250,24 +250,29 @@ def recover_low_dpi_fields(image, components, source_dpi):
             logging.getLogger(__name__).warning("OCR fallback %s failed", method, exc_info=True)
 
 
+def field_options(kind, field):
+    if field == "id":
+        return re.compile(rf"{kind}[0-9]+"), kind + "0123456789"
+    return re.compile(r"[0-9]+(?:\.[0-9]+)?(?:meg|[kmunp])"), "0123456789.kKmunpeg"
+
+
+def original_field_crops(evidence):
+    return list(dict.fromkeys(
+        (tuple(item["box"]), item.get("rotation", 0)) for item in evidence["readings"]
+        if "pass" not in item
+    ))[:8]
+
+
 def retry_unresolved_fields(image, components, method, reader):
     for part in components:
-        kind = part["kind"]
         for field, evidence in part["fields"].items():
             if evidence["candidate"] is not None:
                 continue
-            pattern, alphabet = (
-                (re.compile(rf"{kind}[0-9]+"), kind + "0123456789") if field == "id"
-                else (re.compile(r"[0-9]+(?:\.[0-9]+)?(?:meg|[kmunp])"), "0123456789.kKmunpeg")
-            )
-            crops = list(dict.fromkeys(
-                (tuple(item["box"]), item.get("rotation", 0)) for item in evidence["readings"]
-                if "pass" not in item
-            ))
+            options = field_options(part["kind"], field)
             candidates = set()
-            for box, rotation in crops[:8]:
+            for box, rotation in original_field_crops(evidence):
                 retries = [
-                    reader(image, box, pattern, alphabet, rotation=rotation, scale=scale)
+                    reader(image, box, *options, rotation=rotation, scale=scale)
                     for scale in (3, 4)
                 ]
                 evidence["readings"].extend(
@@ -278,6 +283,55 @@ def retry_unresolved_fields(image, components, method, reader):
                     candidates.add(retries[0]["candidate"])
             if len(candidates) == 1:
                 evidence["candidate"] = candidates.pop()
+
+
+def crosscheck_native_labels(pdf, image, report):
+    """Use the scan's source grid to cross-check labels on an incomplete proposal."""
+    source_dpi = image.info.get("source_dpi", 144)
+    if (not 60 <= source_dpi <= 105 or "draft_review" in report or not report.get("components")
+            or os.environ.get("CIRCUIT_RAPIDOCR") != "1"):
+        return
+    try:
+        with pdfplumber.open(pdf) as document:
+            raster = document.pages[0].to_image(resolution=round(source_dpi), antialias=True).original
+        labels = raster.convert("L").resize(image.size, Image.Resampling.LANCZOS)
+        if deskew := report.get("deskew"):
+            labels = labels.rotate(deskew["angle"], Image.Resampling.BICUBIC,
+                                   center=tuple(deskew["center"]), fillcolor=255)
+        for part in report["components"]:
+            for field, evidence in part["fields"].items():
+                candidate = evidence["candidate"]
+                if candidate and (source_dpi < 80 or any(
+                    item.get("pass") == "rapidocr" and item["candidate"] == candidate
+                    for item in evidence["readings"]
+                )):
+                    continue
+                crosscheck_native_field(labels, part["kind"], field, evidence)
+    except Exception:
+        logging.getLogger(__name__).warning("Native-resolution OCR cross-check failed", exc_info=True)
+
+
+def crosscheck_native_field(image, kind, field, evidence):
+    options = field_options(kind, field)
+    agreements = {}
+    for box, rotation in original_field_crops(evidence):
+        for width in (1, 1.3):
+            pair = [
+                read_field_with_rapidocr(image, box, *options, rotation=rotation, scale=scale, width_ratio=width)
+                for scale in (3, 4)
+            ]
+            evidence["readings"].extend(
+                {"box": list(box), "rotation": rotation, "pass": "rapidocr_native", "width_ratio": width, **item}
+                for item in pair
+            )
+            first, second = pair
+            if first["candidate"] and first["candidate"] == second["candidate"]:
+                value = first["candidate"]
+                agreements[value] = max(agreements.get(value, 0), min(first["score"], second["score"]))
+    if len(agreements) == 1:
+        value, score = next(iter(agreements.items()))
+        if evidence["candidate"] is None or score >= 0.65:
+            evidence["candidate"] = value
 
 
 def rotated_field_box(image, pins, field):
@@ -416,7 +470,14 @@ def propose_scan(pdf, annotation):
             or len({tuple(point) for point in anchors.values()}) != 3):
         raise ValueError("Choose distinct IN, OUT and ground anchors within the preview.")
     metadata = {"pdf_sha256": annotation["pdf_sha256"], "image_size": list(image.size)}
-    original = propose_aligned(image, (left, top, right, bottom), anchors, metadata)
+    report = propose_with_alignment(image, (left, top, right, bottom), anchors, metadata)
+    crosscheck_native_labels(pdf, image, report)
+    return report
+
+
+def propose_with_alignment(image, region, anchors, metadata):
+    left, top, right, bottom = region
+    original = propose_aligned(image, region, anchors, metadata)
     if "draft_review" in original:
         return original
 
@@ -434,7 +495,7 @@ def propose_scan(pdf, annotation):
     if not all(image_point(point, image.width, image.height) for point in translated.values()):
         return original
 
-    aligned = propose_aligned(align_image(image, angle, center), (left, top, right, bottom),
+    aligned = propose_aligned(align_image(image, angle, center), region,
                               translated, {**metadata, "deskew": {"angle": angle, "center": center}},
                               ocr_image=image.rotate(angle, Image.Resampling.BICUBIC,
                                                      center=center, fillcolor=255))

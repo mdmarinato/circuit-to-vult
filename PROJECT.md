@@ -66,6 +66,19 @@ On the same 33-case benchmark, the Tesseract-only retry raises 96 DPI field matc
 All 12 verified drafts and 11 open-pin controls are preserved. These counts measure controlled degradations of three fixtures. Neither resolution produced a complete automatic draft in this run. A physical scan with known values is the next independent check.
 
 
+### Native-resolution label cross-check
+
+With RapidOCR enabled, incomplete low-DPI proposals get a second reading from a render at the source image's effective DPI. The render is resampled to the original preview coordinates so the Studio can show the same evidence crops. Each crop is read at two scales and two character widths. Conflicting corroborated results leave the current suggestion in place. Around 96 DPI, a stronger matching pair can correct an earlier suggestion while retaining its original readings. At 72 DPI, the cross-check fills unresolved fields only. Wire tracing and draft generation finish before this pass.
+
+The 33-case benchmark with RapidOCR enabled compares this pass with the previous OCR pipeline:
+
+| Effective DPI | Correct before → after | Incorrect before → after | Unresolved after |
+| --- | --- | --- | --- |
+| 96 | 17 → 24 of 24 | 4 → 0 | 0 |
+| 72 | 1 → 6 of 24 | 0 → 0 | 18 |
+
+The same 12 drafts match the reference Vult, all 11 open-pin cases withhold a draft, and the pin candidate sets match the previous run. The 96 DPI total includes label reads from open-pin scans that still require review. The benchmark uses controlled degradations of three fixtures. Independent physical scans remain to be measured.
+
 ### Independent raster OCR reference
 
 The Hidden Data Centre LPG/VCA is a separate field-reading benchmark. Its published image shows the KiCad feedback pair R5 (100 kΩ) and C2 (100 pF). The two components share the op-amp output and inverting-input nodes. The check reads four manually bounded fields at controlled reductions of the published raster. It does not infer wiring or export this active circuit. The repository also contains a 72 DPI raster PDF of a different LTspice drawing. [Published KiCad image](https://github.com/thehiddendatacentre/Single_Supply_Synth_Circuits/blob/bd3cfff1c277d348f0425132961e2a2fec6823a2/LPG_VCA/LPG_VCA.png) · [Native KiCad schematic](https://github.com/thehiddendatacentre/Single_Supply_Synth_Circuits/blob/bd3cfff1c277d348f0425132961e2a2fec6823a2/LPG_VCA/LPG_VCA/LPG_VCA.sch)

@@ -6,17 +6,17 @@ Inspect schematics, audition circuits and export Vult DSP with **Circuit2DSP**.
 
 ## Quick start
 
-1. Open Circuit2DSP and pick an example or choose **Convert PDF / netlist**. A successful conversion opens **Vult source**.
+1. Open Circuit2DSP and pick an example or choose **Convert circuit**. A successful conversion opens **Vult source**.
 2. Change a component value and click **Listen**. Click a node to move the listening probe.
 3. Open **Vult source** to generate code for the circuit output. If automatic conversion needs help with a scan, open **Manual review**, mark the region and anchors, review the values and paths, then choose **Load circuit and export Vult**. [Scan review guide](PROJECT.md#reviewed-rc-netlist)
 
 | Supported input | Try it |
 | --- | --- |
 | Vector schematics | [RC](examples/vector_rc.pdf) · [Series RLC](fixtures/kicad/series_rlc.pdf) · [Sallen-Key](fixtures/kicad/sallen_key.pdf) |
-| Netlists and PDFs with selectable netlist text | [Text netlist](examples/loaded_rc.cir) · [PDF netlist](examples/loaded_rc_multipage.pdf) |
-| Reviewed single-page RC scans | [Low-pass](fixtures/raster/low_pass_scan.pdf) · [High-pass](fixtures/raster/high_pass_scan.pdf) |
+| Netlist text (`.txt`, `.netlist`, `.cir`, `.net`, `.sp`, `.spice`), Markdown and PDFs with selectable netlist text | [Text netlist](examples/loaded_rc.cir) · [PDF netlist](examples/loaded_rc_multipage.pdf) |
+| Reviewed RC scans in PDF, PNG, JPG/JPEG or still GIF | [Low-pass](fixtures/raster/low_pass_scan.pdf) · [High-pass](fixtures/raster/high_pass_scan.pdf) |
 
-PDFs can be up to 10 MB and 20 pages. Low-resolution scans may need manual correction or a clearer source. [Tested scan conditions](PROJECT.md#degraded-scan-benchmark) · [Optional local OCR fallback](PROJECT.md#low-resolution-ocr-fallback)
+Files can be up to 10 MB. PDFs are limited to 20 pages and standalone images to 20 megapixels. Markdown can contain one fenced `spice` or `netlist` block, or one `.netlist … .end` block. Convert a board photo using its matching schematic or a verified netlist. Low-resolution schematics may need a clearer source or manual review. [Tested scan conditions](PROJECT.md#degraded-scan-benchmark) · [Optional local OCR fallback](PROJECT.md#low-resolution-ocr-fallback)
 
 ## Run locally
 

@@ -2,7 +2,7 @@
 
 Inspect schematics, audition circuits and export Vult DSP with **Circuit2DSP**.
 
-[Open Circuit2DSP](https://circuit2dsp.mdmarinato.dpdns.org/) · [Download the latest release](https://github.com/mdmarinato/circuit2dsp/releases/latest) · [Project status](PROJECT.md)
+[Open Circuit2DSP](https://circuit2dsp.mdmarinato.dpdns.org/) · [Download the latest release](https://github.com/mdmarinato/circuit-to-vult/releases/latest) · [Project status](PROJECT.md)
 
 ## Quick start
 
@@ -34,7 +34,7 @@ Open **http://127.0.0.1:3000/**. For scan proposals, also install Tesseract and 
 
 ## Releases and reference tests
 
-The release includes the source archive, `poc-00.html` and `SHA256SUMS.txt`. Verify downloads with `sha256sum -c SHA256SUMS.txt`. POC 00 is a standalone behavioral player and one of the Studio reference tests. [Releases](https://github.com/mdmarinato/circuit2dsp/releases) · [POC 00 audit scope](PROJECT.md#korg-monotron-delay)
+The release includes the source archive, `poc-00.html` and `SHA256SUMS.txt`. Verify downloads with `sha256sum -c SHA256SUMS.txt`. POC 00 is a standalone behavioral player and one of the Studio reference tests. [Releases](https://github.com/mdmarinato/circuit-to-vult/releases) · [POC 00 audit scope](PROJECT.md#korg-monotron-delay)
 
 ## Verify and contribute
 

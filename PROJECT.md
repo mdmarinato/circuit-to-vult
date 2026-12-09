@@ -66,7 +66,7 @@ The Studio page can run from a static host for the built-in examples and text ne
 3. Extend verified graphs to multi-sheet designs and bounded Pultec and LA-2A stages with reference measurements.
 4. Verify clean offline installation, review, export and audition before the 1.0 release.
 
-The original experiments, source provenance and detailed measurements are preserved in the [0.1.0 engineering record](https://github.com/mdmarinato/circuit2dsp/blob/v0.1.0/PROJECT.md).
+The original experiments, source provenance and detailed measurements are preserved in the [0.1.0 engineering record](https://github.com/mdmarinato/circuit-to-vult/blob/v0.1.0/PROJECT.md).
 
 ## Verify and rebuild
 
@@ -83,7 +83,7 @@ python scripts/check_degraded_scans.py /tmp/circuit-degraded-scans.json
 python scripts/build_lab.py --compiler node_modules/.bin/vultc
 ```
 
-The Circuit2DSP check requires Playwright for Node, Chromium and the ngspice shared library. Playwright is pinned in package-lock.json. Chromium defaults to `/usr/bin/chromium` and can be set with `CHROMIUM_PATH`. It compares 48 kHz impulse responses from the browser solver and compiled Vult, and checks gain and phase against ngspice for the loaded RC ladder, the two second-order examples, and the isolated Korg branch. See the [48 kHz verification record](https://github.com/mdmarinato/circuit2dsp/blob/v0.1.0/PROJECT.md#circuit2dsp-verification-at-48-khz).
+The Circuit2DSP check requires Playwright for Node, Chromium and the ngspice shared library. Playwright is pinned in package-lock.json. Chromium defaults to `/usr/bin/chromium` and can be set with `CHROMIUM_PATH`. It compares 48 kHz impulse responses from the browser solver and compiled Vult, and checks gain and phase against ngspice for the loaded RC ladder, the two second-order examples, and the isolated Korg branch. See the [48 kHz verification record](https://github.com/mdmarinato/circuit-to-vult/blob/v0.1.0/PROJECT.md#circuit2dsp-verification-at-48-khz).
 
 The lab build regenerates the tracked `monotron.html` using the locked Vult compiler. It links to the official reference PDF and embeds the exact compiler input and generated JavaScript. Playback requires only the HTML and a browser.
 

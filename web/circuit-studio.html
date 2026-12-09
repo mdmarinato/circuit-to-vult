@@ -88,7 +88,7 @@ i{color:var(--dim);font-style:normal}b.v{color:var(--c);font-weight:600}
   <li><a id="reference-photo">Module photo</a></li>
   <li><a id="reference-documentation">Original manual and schematic</a></li>
 </ul>
-<details><summary>Original audio demos</summary><ul id="reference-demos"></ul></details>
+<details id="reference-demos-section" hidden><summary>Original audio demos</summary><ul id="reference-demos"></ul></details>
 <p id="reference-status" role="status"></p>
 <p id="reference-stimulus"></p>
 <audio controls preload="metadata" aria-label="Generated circuit audio"></audio>
@@ -842,7 +842,9 @@ function showReferenceResult(model, uploaded=false){
   $('#reference-readme').href=repoDocument(model.readme);
   $('#reference-photo').href=model.photo_url;
   $('#reference-documentation').href=model.documentation_url;
-  $('#reference-demos').replaceChildren(...model.reference_audio.map(demo=>{
+  const demos=model.reference_audio??[];
+  $('#reference-demos-section').hidden=!demos.length;
+  $('#reference-demos').replaceChildren(...demos.map(demo=>{
     const item=document.createElement('li'),link=document.createElement('a');
     link.href=demo.url;
     link.textContent=demo.input;

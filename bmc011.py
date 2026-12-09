@@ -29,6 +29,7 @@ def conversion(include_audio=False):
         "title": RECORD["name"],
         "designer": RECORD["designer"],
         "site": RECORD["site"],
+        "readme": RECORD["readme"],
         "photo_url": RECORD["photo"]["url"],
         "documentation_url": RECORD["documentation"]["url"],
         "reference_audio": [{"input": item["input"], "url": item["url"]} for item in RECORD["reference_audio"]],

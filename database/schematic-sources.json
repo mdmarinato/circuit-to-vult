@@ -2,6 +2,20 @@
   "schema_version": 1,
   "sources": [
     {
+      "id": "barton",
+      "title": "Barton Musical Circuits",
+      "url": "https://www.bartonmusicalcircuits.com/synthstuff.html#master",
+      "type": "project-index",
+      "look_for": [
+        "schematic",
+        "build-notes"
+      ],
+      "status": "registered",
+      "rights": "unreviewed",
+      "priority": "primary",
+      "intake": "selected-modules-only"
+    },
+    {
       "id": "haraldswerk",
       "title": "Haralds Werk",
       "url": "https://haraldswerk.de/index.html",
@@ -11,7 +25,8 @@
         "build-notes"
       ],
       "status": "registered",
-      "rights": "unreviewed"
+      "rights": "unreviewed",
+      "priority": "secondary"
     },
     {
       "id": "catgirl-synth",
@@ -23,19 +38,8 @@
         "build-notes"
       ],
       "status": "registered",
-      "rights": "unreviewed"
-    },
-    {
-      "id": "barton",
-      "title": "Barton Musical Circuits",
-      "url": "https://www.bartonmusicalcircuits.com/",
-      "type": "project-index",
-      "look_for": [
-        "schematic",
-        "build-notes"
-      ],
-      "status": "registered",
-      "rights": "unreviewed"
+      "rights": "unreviewed",
+      "priority": "secondary"
     },
     {
       "id": "super-synthesis",
@@ -47,7 +51,8 @@
         "design-files"
       ],
       "status": "registered",
-      "rights": "unreviewed"
+      "rights": "unreviewed",
+      "priority": "secondary"
     },
     {
       "id": "mfos-alien-screamer",
@@ -60,7 +65,8 @@
         "photo"
       ],
       "status": "registered",
-      "rights": "unreviewed"
+      "rights": "unreviewed",
+      "priority": "secondary"
     },
     {
       "id": "eddy-bergman",
@@ -73,7 +79,8 @@
         "build-notes"
       ],
       "status": "registered",
-      "rights": "unreviewed"
+      "rights": "unreviewed",
+      "priority": "secondary"
     },
     {
       "id": "bent-wavefield",
@@ -86,7 +93,8 @@
         "project-report"
       ],
       "status": "registered",
-      "rights": "unreviewed"
+      "rights": "unreviewed",
+      "priority": "secondary"
     },
     {
       "id": "thomas-henry-vco-1",
@@ -98,7 +106,8 @@
         "build-notes"
       ],
       "status": "registered",
-      "rights": "unreviewed"
+      "rights": "unreviewed",
+      "priority": "secondary"
     }
   ]
 }

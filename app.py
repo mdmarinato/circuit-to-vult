@@ -13,6 +13,7 @@ from pdfplumber.utils.exceptions import PdfminerException
 from PIL import Image, UnidentifiedImageError
 
 import bmc011
+from bmc011_scan import read_scan as read_bmc011_scan
 from circuit_catalog import listed_examples
 from circuit_graph import parse_netlist, to_netlist
 from converter import MONOTRON, ROOT, PdfImportError, analyze, analyze_netlist, pdf_preview, read_pdf_circuit, studio_netlist
@@ -110,9 +111,11 @@ class ConverterHandler(BaseHTTPRequestHandler):
         bounds, png = pdf_preview(pdf, page)
         return {"bounds": bounds, "page": page, "png": base64.b64encode(png).decode("ascii")}
 
-    def reply_circuit_example(self, build_example):
+    def reply_circuit_example(self, build_example, netlist=None):
         try:
             result = build_example(include_audio=True)
+            if netlist is not None:
+                result.update(netlist=netlist, scan_topology="matched_nominal_signal_diagram")
         except FileNotFoundError:
             self.reply(503, "text/plain", b"Install Node.js and the locked Vult compiler with npm ci.")
         except subprocess.SubprocessError:
@@ -182,6 +185,13 @@ class ConverterHandler(BaseHTTPRequestHandler):
             if self.route == "/scan-terminals":
                 self.reply_scan_terminals(data)
                 return
+            if self.route == "/circuit-graph" and self.headers.get_content_type() in ("image/png", "image/jpeg"):
+                netlist = read_bmc011_scan(data)
+                if netlist:
+                    self.reply_circuit_example(bmc011.conversion, netlist=netlist)
+                else:
+                    self.reply_json(422, {"message": "The image did not match the audited BMC011 signal diagram."})
+                return
             text_input = self.headers.get_content_type() == "text/plain" and not data.startswith(b"%PDF")
             if self.route == "/circuit-graph" and text_input:
                 self.reply_graph(parse_netlist(data.decode("utf-8-sig")))
@@ -228,7 +238,12 @@ class ConverterHandler(BaseHTTPRequestHandler):
                         try:
                             graph, _, pages = read_pdf_circuit(pdf)
                         except PdfImportError as exc:
-                            self.reply_pdf_error(pdf, exc)
+                            scan = len(exc.pages) == 1 and exc.pages[0]["kind"] == "raster"
+                            netlist = read_bmc011_scan(data) if scan else None
+                            if netlist:
+                                self.reply_circuit_example(bmc011.conversion, netlist=netlist)
+                            else:
+                                self.reply_pdf_error(pdf, exc)
                             return
                         self.reply_graph(graph, preview, pages)
                     return

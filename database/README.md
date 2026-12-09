@@ -1,6 +1,6 @@
 # Schematic sources
 
-The catalog records links for future lookup and evaluation of a synth generator. Each `look_for` list describes material to look for on that source. [Machine-readable catalog](schematic-sources.json)
+Barton Musical Circuits is the primary source for the Circuit2DSP conversion catalog. Pick individual modules from its master list, in any order, and create a record only when work starts. Other sources and the Monotron are secondary references. [Machine-readable catalog](schematic-sources.json)
 
 Start with native schematics when available. Link PDFs, photos and verified transcriptions to the same design and revision. For each collected item, record the source URL, source revision or archive date, SHA-256, format, author, reuse terms and the evidence for those terms. Keep an OCR transcript tied to its input image and record whether a person verified it.
 
@@ -8,9 +8,9 @@ Entries marked `unreviewed` are links for consultation. Collection for republica
 
 ## Circuit records
 
-Use `circuits/<id>/record.json` for each design revision. Use the [BMC011 record](circuits/bmc011/record.json) as the version 1 template.
+Use `circuits/<id>/record.json` and a dedicated `README.md` for each design revision. Link only the exact manuals, photos and audio used for the module in work. Use the [BMC011 record](circuits/bmc011/record.json) as the version 1 template.
 
-- **Identity and origin** use separate fields for `id`, `name`, `designer`, `type`, `source_id`, and `site`.
+- **Identity and origin** use separate fields for `id`, `name`, `designer`, `type`, `source_id`, and `site`. Record the official ID, project name, source category and master index in `source_listing`.
 - **Media** use `photo`, `documentation` and `reference_audio`. Record each original URL, local relative path, checksum and available reuse terms. Store consultation copies under the circuit's ignored `local/` directory. The Studio links to the originals.
 - **Conversion** records the input matching method, repo-relative SPICE and Vult paths, and the local WAV path and stimulus settings. Keep the Vult model, runnable SPICE deck and render command tracked. The Studio renders the WAV from the compiled Vult model.
 - **Validation** records independent results for pin audit, simulation, Studio upload/playback, automatic topology extraction and paired physical audio. Use `passed` or `pending` with links to evidence and the test input.

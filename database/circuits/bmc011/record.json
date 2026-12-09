@@ -1,10 +1,19 @@
 {
   "schema_version": 1,
   "id": "bmc011",
-  "name": "BMC011 Waveform Animator",
+  "name": "BMC011 Wave Animator",
   "designer": "Barton Musical Circuits",
   "type": "analog",
   "source_id": "barton",
+  "source_listing": {
+    "official_id": "BMC011",
+    "official_name": "WAVE ANIMATOR",
+    "project_page_title": "BMC11 Waveform Animator",
+    "category": "Analog projects",
+    "category_url": "https://www.bartonmusicalcircuits.com/synthstuff.html#analog",
+    "master_url": "https://www.bartonmusicalcircuits.com/synthstuff.html#master"
+  },
+  "readme": "database/circuits/bmc011/README.md",
   "site": "https://www.bartonmusicalcircuits.com/saw/index.html",
   "photo": {
     "url": "https://www.bartonmusicalcircuits.com/saw/pic.jpg",
@@ -25,7 +34,7 @@
     {"input": "sine", "url": "https://www.bartonmusicalcircuits.com/mp3s/waveansin.mp3", "local_path": "local/waveansin.mp3", "sha256": "f63ecbe1ff9a8bd918fafa6dacac1ba824df663e70709a7c1b53fe5e06740dab", "reuse": "unreviewed"}
   ],
   "conversion": {
-    "method": "exact_pdf_sha256",
+    "methods": ["exact_pdf_sha256", "matched_nominal_color_scan"],
     "netlist": "fixtures/barton/bmc011-pins.cir",
     "vult": "web/references/bmc011_wave_animator.vult",
     "audio_preview": {
@@ -39,11 +48,16 @@
   },
   "example": {"listed": true, "status": "reference"},
   "validation": {
-    "pin_audit": {"status": "passed", "evidence": "plano.md#upload-da-revisão-verificada"},
+    "pin_audit": {"status": "passed", "evidence": "database/circuits/bmc011/README.md#auditoria-pino-a-pino"},
     "simulation": {"status": "passed", "evidence": "scripts/check_bmc011.py"},
     "studio": {"status": "passed", "evidence": "scripts/check_studio.cjs"},
     "automatic_topology": {
       "status": "pending",
+      "nominal_color_scan": {
+        "status": "passed",
+        "cases": 18,
+        "evidence": "scripts/check_bmc011_scan_conversion.py"
+      },
       "terminal_locations": {
         "evidence": "scripts/check_bmc011_scan_terminals.py",
         "scan_cases": 12,

@@ -2,9 +2,11 @@
 
 ## Current deployment
 
-The [live Circuit2DSP Studio](https://circuit2dsp.mdmarinato.dpdns.org/) runs on the Oracle VPS behind a Cloudflare Tunnel. The [Freeforge Worker](https://github.com/mdmarinato/freeforge) routes Studio and API requests to the tunnel. Existing bookmarks and API clients can continue to use the [legacy address](https://freeforge.mdmarinato.workers.dev/circuit2vult/). The public path was checked with fixture PDF uploads, OCR of C1 (100 nF) and R1 (10 kΩ), and matching Vult exports at −1° and +1°. Both tilted open-pin controls withheld the draft. The Studio includes the browser solver, value controls, a listening probe, model equations and generated Vult. POC 00 is available from **Reference tests**.
+The live Circuit2DSP Studio runs on the Oracle VPS behind a Cloudflare Tunnel. The Freeforge Worker routes Studio and API requests to the tunnel. The current public address and the legacy Freeforge path both responded after deployment. [Live Studio](https://circuit2dsp.mdmarinato.dpdns.org/) · [Freeforge Worker](https://github.com/mdmarinato/freeforge) · [Legacy address](https://freeforge.mdmarinato.workers.dev/circuit2vult/)
 
-The VPS uses a separate loopback systemd service on port 3010. The verified production deployment uses revision `b605517`, the application revision packaged in v0.3.1. New recognition changes require a deployment and a repeat of the public PDF check. The origin hostname currently also accepts public requests. Routing it exclusively through the Worker would require an Access policy and service credentials.
+On December 9, 2026, production moved from `ae0e178` to `92333d8` from `codex/circuit2dsp-foundation`. The VPS runs `circuit2vult.service` on loopback port 3010. After deployment, the public API returned the Studio catalog, recognized and exported the intact high-pass RC scan as Vult, and withheld the draft for the open-wire scan. Use the [deployment procedure](#deploy-under-the-freeforge-domain) for future application updates and repeat those public checks. [Deployed commit](https://github.com/mdmarinato/circuit-to-vult/commit/92333d8fa1d8185799a5e031b3ef15a95daaf6db) · [Revision checks](https://github.com/mdmarinato/circuit-to-vult/actions/runs/48396116176)
+
+The origin hostname also accepts public requests. Routing it exclusively through the Worker requires an Access policy and service credentials.
 
 ## Verified coverage
 
@@ -16,7 +18,7 @@ The VPS uses a separate loopback systemd service on port 3010. The verified prod
 | Open resistor pin | All eleven conditions withhold the draft. |
 | Alternate RC values | The 144 DPI rotated-label fixture recovers 22 kΩ and 220 nF from pixels and exports the reference Vult after confirmation. |
 
-The 33-case raster benchmark now produces twelve verified drafts. The Python suite ran 58 tests. Chromium exercised the Studio import, review, compilation, audition and export workflows. The fixtures cover specific RC layouts. Performance on arbitrary scanned pages remains unmeasured.
+The production revision passed 67 Python tests and the Chromium checks for Studio import, review, compilation, audition and export. The fixtures cover specific RC layouts. Performance on arbitrary scanned pages remains unmeasured.
 
 ## Degraded scan benchmark
 

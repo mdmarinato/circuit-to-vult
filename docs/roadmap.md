@@ -4,11 +4,13 @@ The workflow is **upload → convert → listen and download Vult**. Preserve ci
 
 ## Status and next work
 
+Resume development from `codex/circuit2dsp-foundation`. Start by reproducing the [independent scan baseline](project.md#independent-layout-recognition-baseline) with `make recognition-report`. Production currently runs the revision recorded in the [deployment record](project.md#current-deployment).
+
 | Status | Work |
 | --- | --- |
 | Delivered | Studio uploads, audition and Vult export for the verified RC, series RLC and ideal Sallen-Key circuits. The BMC011 circuit record and synthetic A/B comparison are available in Studio. [Verified coverage](project.md#verified-coverage) · [Audio comparison](project.md#circuit-record-and-synthetic-audio-comparison) |
 | Delivered | Reviewed export matches the reference on 12/12 independent RC cases. Six controls cover open wiring and conflicting anchors. [Independent scan results](project.md#independent-layout-recognition-baseline) |
-| Next | Improve OCR at 72 and 96 DPI using varied label layouts. Measure incorrect values and required manual corrections alongside correct exports. Confirm improvements on separately drawn circuits. |
+| Next | Improve OCR at 72 and 96 DPI using varied label layouts. The baseline is 2/12 exact exports with Tesseract and 3/12 with optional RapidOCR when labels come from OCR. Keep all six negative controls blocked and check value suffixes as well as missing fields. Confirm improvements on separately drawn circuits. |
 | Next | Evaluate upload, review and listening on physical devices and with assistive technology. Gather calibrated paired BMC011 captures for hardware validation. [Validation protocol](physical-validation.md) |
 | Candidate | Add multi-sheet schematics and wider topology support when a reference circuit, expected pin graph and independent measurements are available. |
 

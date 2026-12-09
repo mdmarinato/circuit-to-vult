@@ -1,0 +1,98 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Falstad relaxation oscillator · Circuit2DSP</title>
+<style>
+:root { color-scheme: dark; font-family: system-ui,sans-serif; background: #10131c; color: #e8edf5; }
+body { margin: 0 auto; padding: 2rem 1rem; max-width: 840px; }
+a { color: #92dcff; }
+h1 { font-size: clamp(1.6rem, 5vw, 2.35rem); margin-bottom: .5rem; }
+h2 { font-size: 1.15rem; }
+p { line-height: 1.5; }
+nav, .legend { display: flex; flex-wrap: wrap; gap: 1rem; }
+canvas { display: block; width: 100%; height: auto; background: #171d2b; border-radius: .5rem; }
+.falstad { color: #82d7ff; }
+.vult { color: #ffb86c; }
+</style>
+</head>
+<body>
+<main>
+<h1>Falstad relaxation oscillator</h1>
+<p>A 5 V Schmitt trigger charges and discharges a 39 nF capacitor through a 100.5 kΩ timing path. A voltage follower buffers the timing node.</p>
+<nav aria-label="Reference links">
+<a id="source" hidden>Open the original CircuitJS simulation</a>
+<a href="./falstad_oscillator.vult" download>Download Vult source</a>
+<a href="./falstad-oscillator.json">Measurements (JSON)</a>
+</nav>
+<p id="summary" role="status">Loading comparison…</p>
+<p class="legend"><span class="falstad">CircuitJS (solid)</span><span class="vult">Vult (dashed)</span></p>
+<section aria-labelledby="square-title">
+<h2 id="square-title">Audio Out · Schmitt trigger</h2>
+<canvas id="square" width="800" height="210" role="img" aria-label="CircuitJS and Vult square output over one cycle"></canvas>
+<p id="square-error"></p>
+</section>
+<section aria-labelledby="buffered-title">
+<h2 id="buffered-title">Audio 2 · Buffered timing node</h2>
+<canvas id="buffered" width="800" height="210" role="img" aria-label="CircuitJS and Vult buffered timing waveform over one cycle"></canvas>
+<p id="buffered-error"></p>
+</section>
+<p>Each trace averages steady-state cycles aligned at the rising edge. The Vult model starts on the limit cycle. Its startup differs from the simulated op-amp circuit.</p>
+</main>
+<script type="module">
+const summary = document.querySelector('#summary');
+
+function draw(canvas, report, channel) {
+  const ctx = canvas.getContext('2d');
+  const left = 46, top = 13, width = canvas.width - 78, height = canvas.height - 54;
+  const y = volts => top + height * (5.25 - volts) / 5.5;
+  ctx.font = '14px system-ui';
+  ctx.fillStyle = '#bcc8db';
+  ctx.strokeStyle = '#3b465d';
+  ctx.lineWidth = 1;
+  for (const voltage of [0, 1, 2, 3, 4, 5]) {
+    ctx.fillText(voltage + ' V', 8, y(voltage) + 4);
+    ctx.beginPath();
+    ctx.moveTo(left, y(voltage));
+    ctx.lineTo(left + width, y(voltage));
+    ctx.stroke();
+  }
+  for (const phase of [0, 25, 50, 75, 100]) {
+    const x = left + width * phase / 100;
+    ctx.fillText(phase + '%', x - 13, top + height + 21);
+  }
+  for (const [series, color, dash] of [[report.falstad, '#82d7ff', []], [report.vult, '#ffb86c', [7, 5]]]) {
+    ctx.strokeStyle = color;
+    ctx.lineWidth = 2.5;
+    ctx.setLineDash(dash);
+    ctx.beginPath();
+    series.samples.forEach((voltages, i) => {
+      const x = left + width * i / series.samples.length;
+      if (i === 0) ctx.moveTo(x, y(voltages[channel]));
+      else ctx.lineTo(x, y(voltages[channel]));
+    });
+    ctx.stroke();
+  }
+}
+
+try {
+  const response = await fetch('./falstad-oscillator.json');
+  if (!response.ok) throw new Error('Measurements unavailable');
+  const report = await response.json();
+  const source = document.querySelector('#source');
+  source.href = report.falstad.source;
+  source.hidden = false;
+  summary.textContent = 'CircuitJS ' + report.falstad.hertz.toFixed(2) + ' Hz · Vult '
+    + report.vult.hertz.toFixed(2) + ' Hz · ' + report.frequencyErrorPercent.toFixed(2) + '% frequency difference';
+  for (const [channel, id] of ['square', 'buffered'].entries()) {
+    draw(document.getElementById(id), report, channel);
+    document.getElementById(id + '-error').textContent =
+      'Phase-aligned RMS error: ' + report.rmse[channel].toFixed(3) + ' V';
+  }
+} catch (error) {
+  summary.textContent = error.message;
+}
+</script>
+</body>
+</html>

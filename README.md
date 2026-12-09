@@ -36,6 +36,8 @@ Open **http://127.0.0.1:3000/**. For scan proposals, also install Tesseract and 
 
 The release includes the source archive, `poc-00.html` and `SHA256SUMS.txt`. Verify downloads with `sha256sum -c SHA256SUMS.txt`. POC 00 is a standalone behavioral player and one of the Studio reference tests. [Releases](https://github.com/mdmarinato/circuit-to-vult/releases) · [POC 00 audit scope](PROJECT.md#korg-monotron-delay)
 
+**Reference tests** also includes the Falstad relaxation oscillator with both simulated output traces and a downloadable Vult model. [Oscillator comparison](PROJECT.md#falstad-relaxation-oscillator)
+
 ## Verify and contribute
 
 [Current deployment and benchmark](PROJECT.md) · [Rebuild and test](PROJECT.md#verify-and-rebuild)

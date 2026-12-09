@@ -1,9 +1,10 @@
 PYTHON ?= python3
 NODE ?= node
 SCAN_REPORT ?= build/degraded-scans.json
+RC_REPORT ?= build/rc-fidelity.json
 
-.PHONY: verify
-verify:
+.PHONY: verify fidelity-report
+verify: fidelity-report
 	$(PYTHON) scripts/prepare_reference.py
 	$(NODE) scripts/check_falstad_oscillator.cjs
 	$(PYTHON) scripts/check_bmc011.py
@@ -13,3 +14,6 @@ verify:
 	$(PYTHON) scripts/check_examples.py
 	$(PYTHON) scripts/build_lab.py --check --compiler node_modules/.bin/vultc
 	$(PYTHON) scripts/check_studio.py
+
+fidelity-report:
+	$(PYTHON) scripts/report_rc_fidelity.py --out "$(RC_REPORT)"

@@ -1,7 +1,6 @@
 """Run the Studio, Vult and ngspice checks with a local Chromium instance."""
 
 import base64
-import ctypes
 from http.server import HTTPServer
 import hashlib
 from importlib.util import find_spec
@@ -12,7 +11,6 @@ import os
 from pathlib import Path
 import subprocess
 import sys
-import tempfile
 from threading import Thread
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -24,41 +22,19 @@ from scripts.review_raster_rc import propose_scan
 from monotron_audit import audit_monotron
 from test_pdf_intake import mixed_pdf, scan_pdf
 from test_vector_topology import vector_fixture
-from spice_decks import ac_deck, korg_variants
+from spice_decks import ac_responses, korg_variants
 
 FREQUENCIES = (125, 500, 2000, 6000, 12000)
 
 
 def spice_responses(variants):
-    spice = ctypes.CDLL("libngspice.so.0")
-    spice.ngSpice_Init(*([None] * 7))
-
-    def command(text):
-        if spice.ngSpice_Command(text.encode()):
-            raise RuntimeError(f"ngspice command failed: {text}")
-
-    responses = {}
-    with tempfile.TemporaryDirectory() as tmp:
-        circuit = Path(tmp) / "branch.cir"
-        result = Path(tmp) / "response.txt"
-        for name, netlist in variants.items():
-            circuit.write_text(ac_deck(netlist))
-            command(f"source {circuit}")
-            readings = []
-            for frequency in FREQUENCIES:
-                # The trapezoidal companion models use the bilinear transform.
-                warped = 48_000 / math.pi * math.tan(math.pi * frequency / 48_000)
-                command(f"ac lin 1 {warped:.12g} {warped:.12g}")
-                result.unlink(missing_ok=True)
-                command(f"wrdata {result} v(out)")
-                actual, real, imag = map(float, result.read_text().split())
-                if not math.isclose(actual, warped, rel_tol=1e-8):
-                    raise ValueError("ngspice returned an unexpected frequency")
-                gain = 20 * math.log10(math.hypot(real, imag))
-                phase = math.degrees(math.atan2(imag, real))
-                readings.append([frequency, gain, phase])
-            responses[name] = readings
-    return responses
+    # The trapezoidal companion models use the bilinear transform.
+    warped = [48_000 / math.pi * math.tan(math.pi * frequency / 48_000) for frequency in FREQUENCIES]
+    return {
+        name: [[frequency, 20 * math.log10(abs(value)), math.degrees(math.atan2(value.imag, value.real))]
+               for frequency, value in zip(FREQUENCIES, values)]
+        for name, values in ac_responses(variants, warped).items()
+    }
 
 
 if __name__ == "__main__":

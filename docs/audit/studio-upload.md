@@ -1,0 +1,14 @@
+# Auditoria inicial do upload no Studio
+
+A auditoria usou Chromium 156.0.8078.79, no serviço Python, com viewports de 320, 390, 768 e 1280 px. O exemplo inicial, o PDF vetorial RC e o scan de passa-alta com pino aberto serviram de casos reproduzíveis. O teste com teclado acionou o botão de arquivo e o navegador recebeu os fixtures via Playwright.
+
+| Achado na linha de base | Como foi observado | Primeira correção |
+| --- | --- | --- |
+| Overflow a 320 px | O seletor de exemplos expandia a largura rolável até 345 px nos três estados. Os demais viewports medidos ficaram na largura esperada. | Limitar o seletor e o campo de relatório da revisão à largura disponível. O teste de Studio confere o reflow a 320 px com o painel aberto e fechado. |
+| Próxima ação de revisão distante da mensagem | O scan abria o estado de revisão enquanto o foco ficava no botão de upload. A mensagem indicava o painel, que podia ser aberto com Enter quando sua seção recebia foco. | Colocar a ação **Open Manual review** junto ao status e mover o foco para o painel ao ativá-la. |
+| Probe pelo ponteiro | A seleção dos nós do SVG exigia clique. | Expor um seletor nativo dos mesmos nós, sincronizado com o clique no SVG. |
+| Osciloscópio em sobreposição | O canvas ocupava espaço sobre o desenho por posicionamento absoluto. | Colocar o osciloscópio abaixo do esquema e rotular seus dois sinais. |
+
+O estudo incluiu [o fluxo atual no código](../../web/circuit-studio.html) e a proposta experimental de UI enviada com `studio-instrument-a11y.patch`. A versão incorporada usa um seletor nativo para o probe e a mensagem de revisão existente com uma ação direta. A trilha de upload depende de dados confiáveis do serviço. O formulário já oferece coordenadas por texto para região e âncoras; a conclusão integral da revisão com teclado ainda precisa de um roteiro dedicado.
+
+A matriz inicial cobre dimensões emuladas e interação em Chromium. Leitores de tela reais, axe, captura por câmera, toque em aparelho físico, zoom de 400% e critérios restantes da WCAG precisam de verificação própria.

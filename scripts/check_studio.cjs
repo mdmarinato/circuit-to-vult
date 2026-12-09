@@ -56,6 +56,13 @@ async function main() {
     page.on("pageerror", error => errors.push(error.message));
     await page.goto(url + "/");
     await page.locator('#pre option[value="catalog:bmc011"]').waitFor({ state: "attached" });
+    await page.setViewportSize({ width: 320, height: 800 });
+    assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+    const probePicker = page.getByRole("combobox", { name: "Listening probe" });
+    await probePicker.press("Home");
+    assert.equal(await page.locator("#pn").textContent(), await probePicker.locator("option:checked").textContent());
+    assert.equal(await page.evaluate(() => document.activeElement.id), "probe-node");
+    await page.setViewportSize({ width: 1280, height: 720 });
     await page.locator("#catalog summary").click();
     await page.locator("#catalog").getByRole("heading", { name: "Analog" }).waitFor();
     await page.locator("#catalog").getByRole("button", { name: "Open example" }).click();
@@ -244,8 +251,12 @@ async function main() {
     await page.locator("#file").setInputFiles("fixtures/raster/high_pass_open_scan.pdf");
     await page.locator("#pdf-pages").getByText("Page 1 · Raster image", { exact: true }).waitFor({ state: "attached" });
     assert.ok(await page.getByRole("button", { name: "Check a straight span" }).isHidden());
-    assert.match(await page.locator("#msg").textContent(), /Open Manual review/);
-    await page.locator("#pdf-intake summary").click();
+    const openReview = page.getByRole("button", { name: "Open Manual review" });
+    await openReview.press("Enter");
+    assert.equal(await page.evaluate(() => document.activeElement.id), "pdf-details-label");
+    await page.setViewportSize({ width: 320, height: 800 });
+    assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+    await page.setViewportSize({ width: 1280, height: 720 });
     await page.waitForFunction(() => document.querySelector("#pdf-review img").naturalWidth > 0);
     const reviewImage = page.locator("#pdf-review img");
     const reviewBox = await reviewImage.boundingBox();

@@ -134,6 +134,8 @@ make verify
 
 The Circuit2DSP check requires Playwright for Node, Chromium and the ngspice shared library. Playwright is pinned in package-lock.json. Chromium defaults to `/usr/bin/chromium` and can be set with `CHROMIUM_PATH`. It compares 48 kHz impulse responses from the browser solver and compiled Vult, and checks gain and phase against ngspice for the loaded RC ladder, the two second-order examples, and the isolated Korg branch. See the [48 kHz verification record](https://github.com/mdmarinato/circuit-to-vult/blob/v0.1.0/PROJECT.md#circuit2dsp-verification-at-48-khz).
 
+Para repetir apenas a medição elétrica, use `make fidelity-report`. O JSON sai em `build/rc-fidelity.json` por padrão. O primeiro relatório mede um passa-baixa e um passa-alta de 10 kΩ e 100 nF a 48 kHz. Ele contém respostas analíticas, Vult compilado e ngspice, nas frequências nominais e no eixo mapeado para a transformada bilinear. O controle de resistência alterada em 1% confirma que a comparação detecta um desvio de implementação. A [auditoria de upload](docs/audit/studio-upload.md) registra os primeiros achados e correções do Studio.
+
 The CI runs the same `make verify` command. It checks the tracked lab in memory and writes the scan report to `build/degraded-scans.json` by default. Set `SCAN_REPORT` to use a different path.
 
 To intentionally regenerate the lab, run `python scripts/build_lab.py --compiler node_modules/.bin/vultc`. The lab build regenerates the tracked `monotron.html` using the locked Vult compiler. It links to the official reference PDF and embeds the exact compiler input and generated JavaScript. Playback requires only the HTML and a browser.

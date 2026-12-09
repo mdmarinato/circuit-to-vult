@@ -54,4 +54,23 @@ Para repetir o teste e renderizar os dois WAVs locais, instale as [dependências
 python scripts/check_bmc011.py --audio-dir /tmp/bmc011
 ```
 
-O teste compara o Vult compilado com ngspice. O misturador apresentou **0,0044 V RMS** de erro em 603 pontos, com pico de **0,0066 V**. A diferença de frequência dos três LFOs ficou abaixo de **0,04%** nos controles testados. Os dois WAVs usam seno de 110 Hz, amplitude de ±3 V, 48 kHz e a mesma escala de tensão. Para concluir o piloto, faltam uma referência física pareada e o reconhecimento automático do esquema completo.
+O teste compara o Vult compilado com ngspice. O misturador apresentou **0,0044 V RMS** de erro em 603 pontos, com pico de **0,0066 V**. A diferença de frequência dos três LFOs ficou abaixo de **0,04%** nos controles testados. Os dois WAVs usam seno de 110 Hz, amplitude de ±3 V, 48 kHz e a mesma escala de tensão. Para concluir o piloto, faltam uma referência física pareada e a extração automática da topologia em arquivos ainda desconhecidos.
+
+### Upload da revisão verificada
+
+O PDF anexado coincide byte a byte com o manual da Barton de 8 de abril de 2013. O Studio identifica essa revisão pelo SHA-256 e entrega a [netlist SPICE conferida](fixtures/barton/bmc011-pins.cir), o Vult e um WAV de quatro segundos renderizado pelo código compilado. Esse caminho usa os pinos conferidos do PDF conhecido. Outros PDFs seguem a conversão e a revisão existentes. A leitura automática de uma nova foto, scan ou revisão do BMC011 continua na fase 2.
+
+| Componente | Conferência no PDF |
+| --- | --- |
+| TL072, página 3 | Pinos 1–3: saída invertida `negin`, nó inversor com 100 kΩ de IN e 47 kΩ de realimentação, GND. Pinos 5–7: GND, soma das três células com realimentação de 220 kΩ, saída antes do resistor de 1 kΩ. |
+| TL074, página 3, uma instância por célula | 1–3: comparador, triângulo, IN. 5–7: GND, soma local, saída do misturador. 8–10: triângulo, nó integrador, GND. 12–14: limiar de Schmitt, GND, saída de Schmitt. |
+| Célula, páginas 3 e 5 | 120 kΩ e ânodo do 1N4148 recebem a saída do comparador. O cátodo, o triângulo, o sinal invertido, o offset de −12 V e a realimentação chegam ao somador local. Cada saída passa por 330 kΩ antes da soma final. Capacitor de 100 nF no integrador e pot de 1 MΩ com terminais 1 e 2 unidos no divisor de 10 kΩ/220 Ω. |
+| Alimentação, páginas 4 e 5 | TL072 pino 8 positivo e 4 negativo. TL074 pinos 4 positivo e 11 negativo. J1 pino 1 positivo, 2–3 GND, 4 negativo. X1 pinos 9–10 positivos, 3–8 GND e 1–2 negativos. R32/R33 de 10 Ω, dois capacitores de 10 µF e oito de 10 nF. |
+
+A netlist exportada inclui um estímulo e uma carga de teste. O WAV usa o modelo comportamental em Vult, com três posições nominais definidas por resistência. A validação com uma captura física pareada segue pendente.
+
+Para repetir o upload automatizado em Chromium, rode:
+
+```sh
+BMC011_PDF=/caminho/documentation.pdf python scripts/check_studio.py
+```

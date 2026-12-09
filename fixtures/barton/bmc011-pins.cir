@@ -1,0 +1,76 @@
+BMC011 Wave Animator - nominal connections from Barton manual pages 3-5
+* Synthetic 110 Hz input and 1 Gohm probe belong to the test bench.
+* Op-amp macros approximate the packages; they use physical DIP pin order.
+* Supply connectors: J1 1=raw_plus, 2/3=0, 4=raw_minus.
+* X1 9/10=raw_plus, 3-8=0, 1/2=raw_minus.
+* Potentiometers use nominal resistances measured from the shorted end.
+VPLUS raw_plus 0 12
+VMINUS raw_minus 0 -12
+R32 raw_plus vcc 10
+R33 raw_minus vee 10
+C9 vcc 0 10u IC=12
+C10 0 vee 10u IC=12
+C1 vcc 0 10n IC=12
+C2 0 vee 10n IC=12
+C3 vcc 0 10n IC=12
+C4 0 vee 10n IC=12
+C5 vcc 0 10n IC=12
+C6 0 vee 10n IC=12
+C8 vcc 0 10n IC=12
+C7 0 vee 10n IC=12
+
+VIN in 0 SIN(0 3 110)
+RIN in inv_n 100k
+RDRY negin inv_n 47k
+XIC9 negin inv_n 0 vee 0 sum level vcc TL072
+RLEVEL level sum 220k
+RPROTECT level out 1k
+RPROBE out 0 1G
+X1 in negin sum vcc vee BMCELL PARAMS: Rpot=50k
+X2 in negin sum vcc vee BMCELL PARAMS: Rpot=200k
+X3 in negin sum vcc vee BMCELL PARAMS: Rpot=600k
+
+.subckt BMCELL in negin out_sum vcc vee PARAMS: Rpot=50k
+XIC cmp triangle in vcc 0 mix_n mix triangle integrator 0 vee threshold 0 schmitt TL074
+RATTEN cmp diode_a 120k
+DRECT diode_a mix_n D4148
+ROFFSET mix_n vee 330k
+RTRI triangle mix_n 100k
+RMIX mix mix_n 100k
+RNEG negin mix_n 100k
+ROUT mix out_sum 330k
+CTIMING integrator triangle 100n IC=-1
+RTHRESH triangle threshold 100k
+RHYST schmitt threshold 330k
+RDRIVE schmitt divider 10k
+RGROUND divider 0 220
+RMAX integrator pot3 47k
+* Wiper (2) is tied to terminal 1 at divider.
+RPOT pot3 divider {max(Rpot, 1u)}
+.ends BMCELL
+
+.subckt TL072 p1 p2 p3 p4 p5 p6 p7 p8
+XA p3 p2 p1 p8 p4 AMP
+XB p5 p6 p7 p8 p4 AMP
+.ends TL072
+.subckt TL074 p1 p2 p3 p4 p5 p6 p7 p8 p9 p10 p11 p12 p13 p14
+XA p3 p2 p1 p4 p11 CMP
+XB p5 p6 p7 p4 p11 AMP
+XC p10 p9 p8 p4 p11 AMP
+XD p12 p13 p14 p4 p11 CMP
+.ends TL074
+.subckt AMP plus minus out vcc vee
+BTARGET target 0 V={max(v(vee)+1,min(v(vcc)-1,1e4*(v(plus)-v(minus))))}
+RSETTLE target slew 1k
+CSETTLE slew 0 100p
+EOUT out 0 slew 0 1
+.ends AMP
+.subckt CMP plus minus out vcc vee
+BTARGET target 0 V={(v(vcc)+v(vee))/2+((v(vcc)-v(vee))/2-1)*tanh(1e4*(v(plus)-v(minus)))}
+RSETTLE target slew 1k
+CSETTLE slew 0 1n
+EOUT out 0 slew 0 1
+.ends CMP
+.model D4148 D(Is=2.52n N=1.752 Rs=0.568 Cjo=4p)
+.options method=gear
+.end

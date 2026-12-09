@@ -9,6 +9,7 @@ import subprocess
 import tempfile
 from pypdfium2 import PdfiumError
 
+import bmc011
 from circuit_graph import parse_netlist, to_netlist
 from converter import MONOTRON, ROOT, PdfImportError, analyze, analyze_netlist, pdf_preview, read_pdf_circuit, studio_netlist
 from monotron_audit import FIXTURE as MONOTRON_FIXTURE, audit_monotron
@@ -134,6 +135,20 @@ class ConverterHandler(BaseHTTPRequestHandler):
             text_input = self.headers.get_content_type() == "text/plain" and not data.startswith(b"%PDF")
             if self.route == "/circuit-graph" and text_input:
                 self.reply_graph(parse_netlist(data.decode("utf-8-sig")))
+                return
+            if self.route in ("/convert", "/analyze", "/netlist", "/circuit-graph") and hashlib.sha256(data).hexdigest() == bmc011.PDF_SHA256:
+                if self.route in ("/analyze", "/circuit-graph"):
+                    try:
+                        result = bmc011.conversion(include_audio=True)
+                    except FileNotFoundError:
+                        self.reply(503, "text/plain", b"Install Node.js and the locked Vult compiler with npm ci.")
+                        return
+                    self.reply_json(200, result)
+                else:
+                    result = bmc011.conversion()
+                    key = "source" if self.route == "/convert" else "netlist"
+                    name = result["filename"] if key == "source" else "bmc011-pins.cir"
+                    self.reply(200, "text/plain; charset=utf-8", result[key].encode(), name)
                 return
             with tempfile.TemporaryDirectory() as work:
                 pdf = Path(work) / "entrada.pdf"

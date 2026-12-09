@@ -55,6 +55,42 @@ async function main() {
     const errors = [];
     page.on("pageerror", error => errors.push(error.message));
     await page.goto(url + "/");
+    if (process.env.BMC011_PDF) {
+      const original = fs.readFileSync(process.env.BMC011_PDF);
+      await page.locator("#file").setInputFiles(process.env.BMC011_PDF);
+      await page.locator("#reference-result").waitFor({ state: "visible" });
+      assert.match(await page.locator("#reference-title").textContent(), /BMC011/);
+      await page.waitForFunction(() => document.querySelector("#reference-result audio").duration === 4);
+      const downloads = [
+        ["netlist", "bmc011-pins.cir", fs.readFileSync("fixtures/barton/bmc011-pins.cir")],
+        ["vult", "bmc011_wave_animator.vult", fs.readFileSync("web/references/bmc011_wave_animator.vult")],
+        ["audio", "bmc011-vult.wav", null],
+      ];
+      for (const [type, filename, content] of downloads) {
+        const pending = page.waitForEvent("download");
+        await page.locator("#reference-download-" + type).click();
+        const download = await pending;
+        assert.equal(download.suggestedFilename(), filename);
+        const data = fs.readFileSync(await download.path());
+        if (content) assert.deepEqual(data, content);
+        else {
+          assert.equal(data.toString("ascii", 0, 4), "RIFF");
+          assert.equal(data.readUInt32LE(24), 48000);
+          assert.equal(data.readUInt32LE(40), 4 * 48000 * 2);
+          assert.notEqual(data.readInt16LE(44), data.readInt16LE(44 + 60 * 2));
+        }
+      }
+      const modified = Buffer.concat([original, Buffer.from("\n% changed revision\n")]);
+      const fallback = await page.request.post(url + "/circuit-graph", {
+        data: modified, headers: { "Content-Type": "application/pdf", "X-PDF-Intake": "1" },
+      });
+      assert.notEqual((await fallback.json()).kind, "verified_reference");
+      await page.locator("#file").setInputFiles("fixtures/raster/high_pass_scan.pdf");
+      await page.locator("#pdf-intake").waitFor({ state: "visible" });
+      assert.equal(await page.locator("#reference-result").isVisible(), false);
+      console.log("BMC011 PDF: verified three downloads, PCM audio, and fallback to scan review");
+      await page.goto(url + "/");
+    }
     const oscillatorUrl = await page.locator("#falstad-reference").evaluate(link => link.href);
     assert.equal(oscillatorUrl, url + "/references/falstad-oscillator.html");
     await page.goto(oscillatorUrl);

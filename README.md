@@ -6,7 +6,7 @@ Inspect schematics, audition circuits and export Vult DSP with **Circuit2DSP**.
 
 ## Quick start
 
-1. Open Circuit2DSP and pick an example or choose **Convert PDF / netlist**. A successful conversion opens **Vult source**.
+1. Open Circuit2DSP and pick an example or choose **Convert PDF / netlist**. A successful conversion opens **Vult source**. The audited BMC011 PDF also produces a SPICE download and an audio player.
 2. Change a component value and click **Listen**. Click a node to move the listening probe.
 3. Open **Vult source** to generate code for the circuit output. If automatic conversion needs help with a scan, open **Manual review**, mark the region and anchors, review the values and paths, then choose **Load circuit and export Vult**. [Scan review guide](PROJECT.md#reviewed-rc-netlist)
 
@@ -15,6 +15,7 @@ Inspect schematics, audition circuits and export Vult DSP with **Circuit2DSP**.
 | Vector schematics | [RC](examples/vector_rc.pdf) · [Series RLC](fixtures/kicad/series_rlc.pdf) · [Sallen-Key](fixtures/kicad/sallen_key.pdf) |
 | Netlists and PDFs with selectable netlist text | [Text netlist](examples/loaded_rc.cir) · [PDF netlist](examples/loaded_rc_multipage.pdf) |
 | Reviewed single-page RC scans | [Low-pass](fixtures/raster/low_pass_scan.pdf) · [High-pass](fixtures/raster/high_pass_scan.pdf) |
+| Audited Barton BMC011 PDF revision | [Wave Animator manual](https://www.bartonmusicalcircuits.com/saw/documentation.pdf) · [Pin audit and WAV preview](plano.md#upload-da-revisão-verificada) |
 
 PDFs can be up to 10 MB and 20 pages. Low-resolution scans may need manual correction or a clearer source. [Tested scan conditions](PROJECT.md#degraded-scan-benchmark) · [Optional local OCR fallback](PROJECT.md#low-resolution-ocr-fallback)
 

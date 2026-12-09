@@ -347,6 +347,37 @@ def rotated_field_box(image, pins, field):
     return None
 
 
+def recover_side_by_side_resistor_fields(image, resistor, fields):
+    """Read the two vertical KiCad labels in separate crops above a horizontal resistor."""
+    (x0, y0), (x1, y1) = (pin["path"][0] for pin in resistor["pins"])
+    if y0 != y1 or any(reading["candidate"] is not None
+                       for evidence in fields.values() for reading in evidence["readings"]):
+        return
+
+    center = (x0 + x1) // 2
+    top, bottom = y0 - 46, y0 - 16
+    if not (32 <= center <= image.width - 29 and 0 <= top < bottom <= image.height):
+        return
+    boxes = {"id": [center - 32, top, center, bottom], "value": [center, top, center + 29, bottom]}
+    pairs = set()
+    for rotation in (90, 270):
+        pair = {}
+        for field, box in boxes.items():
+            options = field_options("R", field)
+            readings = [read_field(image, box, *options, rotation=rotation, scale=scale)
+                        for scale in (4, 5)]
+            fields[field]["readings"].extend(
+                {"box": box, "rotation": rotation, "scale": scale, "pass": "side_by_side", **reading}
+                for scale, reading in zip((4, 5), readings))
+            first, second = (reading["candidate"] for reading in readings)
+            if first is not None and first == second:
+                pair[field] = first
+        if len(pair) == len(boxes):
+            pairs.add((pair["id"], pair["value"]))
+    if len(pairs) == 1:
+        fields["id"]["candidate"], fields["value"]["candidate"] = pairs.pop()
+
+
 def locate_fields(image, pins):
     """Find possible field boxes near an annotated orthogonal pin pair."""
     (x0, y0), (x1, y1) = (pin["path"][0] for pin in pins)
@@ -555,6 +586,17 @@ def propose_aligned(image, region, anchors, metadata, *, ocr_image=None):
         draft = draft_components(candidates)
         if draft is not None:
             report["components"] = candidates
+        elif image.info.get("source_dpi", 144) >= 120:
+            # Keep the two established OCR passes before trying the different label layout.
+            for part, retry, annotation in zip(components, candidates, field_annotation["components"]):
+                if part["kind"] != "R":
+                    continue
+                fields = part["fields"]
+                if all(field["candidate"] is None for field in fields.values()):
+                    for name, evidence in fields.items():
+                        evidence["readings"].extend(retry["fields"][name]["readings"])
+                    recover_side_by_side_resistor_fields(text_image, annotation, fields)
+            draft = draft_components(components)
     if draft is not None:
         report["draft_review"] = {**metadata, "confirmed": False, "components": draft}
     elif 60 <= (source_dpi := image.info.get("source_dpi", 144)) <= 105:

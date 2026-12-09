@@ -190,8 +190,11 @@ class RasterReviewTests(TestCase):
             report = propose_scan(scan, self.annotation)
             parts = {part["kind"]: part for part in report["components"]}
             self.assertEqual(parts["C"]["fields"]["value"]["candidate"], "220n")
-            if "draft_review" in report:
-                draft = {**report["draft_review"], "confirmed": True}
-                netlist, vult = review(scan, draft)
-                self.assertEqual(netlist, "C1 out 0 220n\nR1 in out 22k\n")
-                self.assertEqual(vult, analyze(vector)["source"])
+            resistor = parts["R"]["fields"]
+            self.assertEqual(resistor["id"]["candidate"], "R1")
+            self.assertEqual(resistor["value"]["candidate"], "22k")
+            draft = report["draft_review"]
+            self.assertFalse(draft["confirmed"])
+            netlist, vult = review(scan, {**draft, "confirmed": True})
+            self.assertEqual(netlist, "C1 out 0 220n\nR1 in out 22k\n")
+            self.assertEqual(vult, analyze(vector)["source"])

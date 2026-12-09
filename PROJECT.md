@@ -18,7 +18,7 @@ The VPS uses a separate loopback systemd service on port 3010. The verified prod
 | Two intact RC scans at 144 DPI | Both drafts match all four pin assignments, values and reference Vult at baseline and at 85%, 70%, 55% and 40% contrast. |
 | Lower resolution and rotation | Small-angle alignment and one-pixel wire offsets are handled during proposal generation. Some degraded scans still require manual OCR correction or a better source scan. See the benchmark below. |
 | Open resistor pin | All eleven conditions withhold the draft. |
-| Alternate RC values | The pixel-only test reads a 220 nF capacitor. Full automatic recovery of this alternate circuit is still pending. |
+| Alternate RC values | The 144 DPI rotated-label fixture recovers 22 kΩ and 220 nF from pixels and exports the reference Vult after confirmation. |
 
 The 33-case raster benchmark now produces twelve verified drafts. The Python suite ran 58 tests. Chromium exercised the Studio import, review, compilation, audition and export workflows. The fixtures cover specific RC layouts. Performance on arbitrary scanned pages remains unmeasured.
 
@@ -87,7 +87,7 @@ Download the pinned PNG from that source and run `python scripts/check_external_
 
 ### Independent-layout recognition baseline
 
-Run `make recognition-report` to generate `build/independent-scans.json`. The first suite digitizes KiCad and authored RC layouts with alternate values, rotated labels, a detour, a sideways capacitor, an open connection and a crossing conflict. It uses operator-provided anchors at 144, 96 and 72 DPI. With Tesseract alone, **0/12 intact cases exported**, and **6/6 negative controls were blocked** without a false acceptance. Across the 48 label fields of intact cases, 6 were correct, 1 incorrect and 41 unresolved. Low-DPI runs include correlated variants of these same layouts. The results describe the fixture suite, with field OCR and wiring still open on these alternative layouts. Scans from physical devices remain a separate measurement.
+Run `make recognition-report` to generate `build/independent-scans.json`. The first suite digitizes KiCad and authored RC layouts with alternate values, rotated labels, a detour, a sideways capacitor, an open connection and a crossing conflict. It uses operator-provided anchors at 144, 96 and 72 DPI. With Tesseract 5.5.0 alone, **1/12 intact cases exported**, up from 0/12. All **6/6 negative controls were blocked** with zero false acceptances. Among the 48 label fields of intact cases, 8 were correct, 1 incorrect and 39 unresolved. The newly exportable case is the 144 DPI KiCad fixture. Its horizontal resistor has two side-by-side vertical labels. Once the existing OCR passes have failed and every pin has a unique route, the fallback reads each label in a separate crop and requires agreement across two scales in the same orientation. The Vult produced after confirmation matches the vector reference byte for byte. Low-DPI runs include correlated variants of these same layouts. The results describe the fixture suite, with field OCR and wiring still open on these alternative layouts. Scans from physical devices remain a separate measurement.
 
 ## Reviewed RC netlist
 

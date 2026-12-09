@@ -14,8 +14,15 @@ from PIL import Image
 
 from circuit_graph import parse_netlist
 from converter import ROOT, analyze
-from scripts.review_raster_rc import (candidate_paths, propose_scan, retry_unresolved_fields, review,
-                                      suggest_fields, suggest_pins)
+from scripts.review_raster_rc import (
+    candidate_paths,
+    crosscheck_native_field,
+    propose_scan,
+    retry_unresolved_fields,
+    review,
+    suggest_fields,
+    suggest_pins,
+)
 
 
 FIXTURES = ROOT / "fixtures/raster"
@@ -49,6 +56,29 @@ class RasterReviewTests(TestCase):
         reference["candidate"] = None
         retry_unresolved_fields(image, [part], "rapidocr", conflicting_read)
         self.assertIsNone(reference["candidate"])
+
+    def test_native_label_crosscheck_preserves_conflicting_or_weak_evidence(self):
+        box = [3, 4, 12, 10]
+        image = Image.new("L", (20, 20), 255)
+        original = {"box": box, "candidate": "22k", "raw": "22k"}
+        cases = [
+            ("strong consensus", "27k", "27k", 0.85, "27k"),
+            ("conflict between widths", "27k", "22k", 0.85, "22k"),
+            ("weak consensus", "27k", "27k", 0.55, "22k"),
+        ]
+        for name, regular, wider, confidence, expected in cases:
+            with self.subTest(name=name):
+                evidence = {"candidate": "22k", "readings": [original]}
+
+                def read(image, bounds, pattern, alphabet, *, rotation, scale, width_ratio):
+                    value = regular if width_ratio == 1 else wider
+                    return {"raw": value, "candidate": value, "score": confidence}
+
+                with patch("scripts.review_raster_rc.read_field_with_rapidocr", side_effect=read):
+                    crosscheck_native_field(image, "R", "value", evidence)
+                self.assertEqual(evidence["candidate"], expected)
+                self.assertEqual(evidence["readings"][0], original)
+                self.assertEqual(len(evidence["readings"]), 5)
 
     def test_near_aligned_route_keeps_original_open_pin_gate(self):
         ink = np.zeros((20, 20), dtype=bool)

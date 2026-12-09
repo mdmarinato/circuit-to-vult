@@ -138,7 +138,10 @@ def run_benchmark():
                 result = measure(scan, annotation, pins, expected_vult)
                 correct_draft = all(result.get(key) is True for key in
                                     ("values_match", "pins_match", "vult_matches"))
-                requires_draft = reference is not None and (name == "baseline" or name.endswith("-contrast"))
+                requires_draft = reference is not None and (
+                    name == "baseline" or name.endswith("-contrast")
+                    or (case == "high_pass" and name in {"minus-one-degree", "plus-one-degree"})
+                )
                 regression = (result["draft"] or requires_draft) and not correct_draft
                 results.append({
                     "case": case, "condition": name, "effective_dpi": dpi,

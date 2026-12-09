@@ -10,10 +10,12 @@ from unittest import TestCase, skipUnless
 from unittest.mock import patch
 
 import numpy as np
+from PIL import Image
 
 from circuit_graph import parse_netlist
 from converter import ROOT, analyze
-from scripts.review_raster_rc import candidate_paths, propose_scan, review, suggest_fields, suggest_pins
+from scripts.review_raster_rc import (candidate_paths, propose_scan, retry_unresolved_fields, review,
+                                      suggest_fields, suggest_pins)
 
 
 FIXTURES = ROOT / "fixtures/raster"
@@ -22,6 +24,31 @@ FIXTURES = ROOT / "fixtures/raster"
 class RasterReviewTests(TestCase):
     def setUp(self):
         self.annotation = json.loads((FIXTURES / "high_pass_scan_review.json").read_text())
+
+    def test_ocr_retry_adds_only_agreeing_unresolved_labels(self):
+        box = [3, 4, 12, 10]
+        image = Image.new("L", (20, 20), 255)
+
+        def read(image, bounds, pattern, alphabet, *, rotation, scale):
+            self.assertEqual(bounds, tuple(box))
+            self.assertEqual(rotation, 270)
+            return {"raw": "R5", "candidate": "R5"}
+
+        reference = {"candidate": None, "readings": [{"box": box, "rotation": 270}]}
+        value = {"candidate": "22k", "readings": []}
+        part = {"kind": "R", "fields": {"id": reference, "value": value}}
+        retry_unresolved_fields(image, [part], "rapidocr", read)
+        self.assertEqual(reference["candidate"], "R5")
+        self.assertEqual(value, {"candidate": "22k", "readings": []})
+        self.assertEqual([item["pass"] for item in reference["readings"][1:]], ["rapidocr", "rapidocr"])
+
+        def conflicting_read(image, bounds, pattern, alphabet, *, rotation, scale):
+            candidate = "R5" if scale == 3 else "R6"
+            return {"raw": candidate, "candidate": candidate}
+
+        reference["candidate"] = None
+        retry_unresolved_fields(image, [part], "rapidocr", conflicting_read)
+        self.assertIsNone(reference["candidate"])
 
     def test_near_aligned_route_keeps_original_open_pin_gate(self):
         ink = np.zeros((20, 20), dtype=bool)

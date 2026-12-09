@@ -554,7 +554,8 @@ function showFieldReadings(part,name,size,deskew){
           ||box[0]>=box[2]||box[1]>=box[3])continue;
       const button=document.createElement('button');
       button.type='button';
-      button.textContent='Inspect crop · '+(reading.raw||'No text read');
+      const action=reading.pass?'Inspect crop ('+reading.pass.replace('_',' ')+')':'Inspect crop';
+      button.textContent=action+' · '+(reading.raw||'No text read');
       button.onclick=()=>showReadingCrop(box,size,deskew);
       details.append(button);
     }

@@ -2,6 +2,16 @@
 
 The workflow is **upload → convert → listen and download Vult**. Preserve circuit behavior under the same measured conditions. Expose the netlist and the evidence behind the result. Manual review can resolve missing values or connections when there is sufficient information.
 
+## Status and next work
+
+| Status | Work |
+| --- | --- |
+| Delivered | Studio uploads, audition and Vult export for the verified RC, series RLC and ideal Sallen-Key circuits. The BMC011 circuit record and synthetic A/B comparison are available in Studio. [Verified coverage](project.md#verified-coverage) · [Audio comparison](project.md#circuit-record-and-synthetic-audio-comparison) |
+| Delivered | Reviewed export matches the reference on 12/12 independent RC cases. Six controls cover open wiring and conflicting anchors. [Independent scan results](project.md#independent-layout-recognition-baseline) |
+| Next | Improve OCR at 72 and 96 DPI using varied label layouts. Measure incorrect values and required manual corrections alongside correct exports. Confirm improvements on separately drawn circuits. |
+| Next | Evaluate upload, review and listening on physical devices and with assistive technology. Gather calibrated paired BMC011 captures for hardware validation. [Validation protocol](physical-validation.md) |
+| Candidate | Add multi-sheet schematics and wider topology support when a reference circuit, expected pin graph and independent measurements are available. |
+
 ## Inputs
 
 | Input | Conversion path | Required evidence |
@@ -12,7 +22,7 @@ The workflow is **upload → convert → listen and download Vult**. Preserve ci
 | Scanned PDF, PNG, JPEG, or static GIF | Correct orientation and reconstruct the netlist from labels, symbols, and wires | Values and connections consistent with the schematic |
 | Schematic or board photo | Account for perspective and glare. Compare board sides with the pinout and parts list | Trace continuity, vias, orientation, and pinout. Internal layers and firmware need supporting evidence. |
 
-These inputs describe the roadmap. Current format and topology coverage is recorded separately. [Project record](PROJECT.md) · [Image and text intake](https://github.com/mdmarinato/circuit-to-vult/pull/31)
+These inputs describe the roadmap. Current format and topology coverage is recorded separately. [Project record](project.md) · [Image and text intake](https://github.com/mdmarinato/circuit-to-vult/pull/31)
 
 ## From input to code
 
@@ -36,11 +46,11 @@ Publish examples with provenance, netlist, Vult, stimulus, and measured results.
 
 ## Source catalog and recognition
 
-- Use the Barton master list as the primary module source. Preserve official identity and category, technical classification, revision, dependencies, and file rights. Monotron and Falstad provide separate references. [Barton master list](https://www.bartonmusicalcircuits.com/synthstuff.html#master) · [Source catalog](database/README.md)
+- Use the Barton master list as the primary module source. Preserve official identity and category, technical classification, revision, dependencies, and file rights. Monotron and Falstad provide separate references. [Barton master list](https://www.bartonmusicalcircuits.com/synthstuff.html#master) · [Source catalog](../database/README.md)
 - Review each module's schematic and pinout, save a reference netlist, and prepare test cases. Distinguish consultation rights from redistribution and training rights. Record photos or examples with known conditions when available. Generated stimuli support conversion and testing without reference audio.
 - Measure 96 and 72 DPI degradation with tilt, noise, and compression. Add independent layouts and physical photos. Separate development and evaluation by circuit family before degrading the inputs. Track symbols, fields, pins, wires, and review corrections. Keep user uploads out of training by default.
-- Preserve the controlled scan benchmark and publish separate results for full modules and independent layouts. [Degraded scan benchmark](PROJECT.md#degraded-scan-benchmark) · [Independent-layout benchmark](PROJECT.md#independent-layout-recognition-baseline)
-- **Active module:** the BMC011 Wave Animator supports compatible color signal-page scans of the audited revision. Physical validation requires a paired capture. [Module README](database/circuits/bmc011/README.md) · [Record](database/circuits/bmc011/record.json)
+- Preserve the controlled scan benchmark and publish separate results for full modules and independent layouts. [Degraded scan benchmark](project.md#degraded-scan-benchmark) · [Independent-layout benchmark](project.md#independent-layout-recognition-baseline)
+- **Active module:** the BMC011 Wave Animator supports compatible color signal-page scans of the audited revision. Physical validation requires a paired capture. [Module README](../database/circuits/bmc011/README.md) · [Record](../database/circuits/bmc011/record.json)
 
 ## Integrated Studio direction
 
@@ -68,7 +78,7 @@ Use the existing Barton record for the Studio panel. Derive a shared view for Fa
 | Add audio comparison | Begin with a known synthetic pair. Check switching, gain, and alignment. Apply measurements according to comparability when matched catalog audio becomes available. |
 | Expand electrical and recognition coverage | Add a circuit reference, controls, and a report per capability. Address the measured blockers before generalizing. |
 
-Run `make verify` and use `CIRCUIT_PREFIX=1` for public-path Studio checks. Record GitHub Actions results when a PR exists. Current measurements and hardware requirements live in the [project record](PROJECT.md) and [physical validation protocol](docs/physical-validation.md).
+Run `make verify` and use `CIRCUIT_PREFIX=1` for public-path Studio checks. Record GitHub Actions results when a PR exists. Current measurements and hardware requirements live in the [project record](project.md) and [physical validation protocol](physical-validation.md).
 
 ### Interface and accessibility
 
@@ -98,9 +108,9 @@ Preserve the 33-case controlled scan regression. Use independently drawn layouts
 
 | Source | Incorporated in | Remaining work |
 | --- | --- | --- |
-| Original `AGENTS.md` | [Contributor guide](AGENTS.md), graph contract, evidence axes, review, and reproducible checks | Extend device and solver support based on measured catalog gaps. |
-| `AGENTS(1).md` | [Engineering baseline](PROJECT.md#engineering-baseline) and `make verify` | Establish fidelity criteria with real data and complete per-block reports. |
-| Circuit2DSP UX summary | [Studio audit](docs/audit/studio-upload.md) and [README](README.md) | Observe actual devices and assistive technology. |
+| Original `AGENTS.md` | [Contributor guide](../AGENTS.md), graph contract, evidence axes, review, and reproducible checks | Extend device and solver support based on measured catalog gaps. |
+| `AGENTS(1).md` | [Engineering baseline](project.md#engineering-baseline) and `make verify` | Establish fidelity criteria with real data and complete per-block reports. |
+| Circuit2DSP UX summary | [Studio audit](audit/studio-upload.md) and [README](../README.md) | Observe actual devices and assistive technology. |
 | `AGENTS-UIUX.md` | Bench styling, keyboard, focus, status, BMC011 record, and synthetic A/B | Pair catalog material with compatible captures and metrics. |
 | `UIUX-AUDIT-UPLOAD(1).md` | 320 px reflow, review shortcut, probe, and upload states | Finish physical-device, camera, zoom, and reader evaluation. |
 | `AGENTS-FIDELITY.md` | `make fidelity-report`, independent scans, and negative controls | Expand evaluation and collect physical or per-block evidence. |

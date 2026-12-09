@@ -1,9 +1,5 @@
 # Circuit-to-Vult project record
 
-## Release 0.2.0
-
-Studio extracts RC symbol labels, values and pin connections from a selected region in a single-page scan. The reviewer supplies three net anchors, checks the proposed graph and confirms export. This release improves pale linework, isolates labels touching capacitor plates and cross-checks ambiguous rotated values at multiple OCR scales. A missing Monotron audit crop now returns preparation instructions.
-
 ## Current deployment
 
 The [live Circuit2DSP Studio](https://circuit2dsp.mdmarinato.dpdns.org/) runs on the Oracle VPS behind a Cloudflare Tunnel. The [Freeforge Worker](https://github.com/mdmarinato/freeforge) routes Studio and API requests to the tunnel. Existing bookmarks and API clients can continue to use the [legacy address](https://freeforge.mdmarinato.workers.dev/circuit2vult/). The public path was checked with fixture PDF uploads, OCR of C1 (100 nF) and R1 (10 kΩ), and matching Vult exports at −1° and +1°. Both tilted open-pin controls withheld the draft. The Studio includes the browser solver, value controls, a listening probe, model equations and generated Vult. POC 00 is available from **Reference tests**.
@@ -111,7 +107,7 @@ Select the symbol region, then place the IN, OUT and ground anchors on their wir
 
 ## Falstad relaxation oscillator
 
-Select **Falstad relaxation oscillator** under **Reference tests** in Studio. The reference overlays CircuitJS and compiled Vult traces, reports their frequency difference and links the Vult source and original CircuitJS circuit. [Falstad circuit data](fixtures/falstad/relaxation-oscillator.ctz) · [Vult model](web/references/falstad_oscillator.vult) · [Measurements](web/references/falstad-oscillator.json)
+Select **Falstad relaxation oscillator** under **Reference tests** in Studio. The reference overlays CircuitJS and compiled Vult traces, reports their frequency difference and links the Vult source and original CircuitJS circuit. [Falstad circuit data](../fixtures/falstad/relaxation-oscillator.ctz) · [Vult model](../web/references/falstad_oscillator.vult) · [Measurements](../web/references/falstad-oscillator.json)
 
 The circuit is a 5 V Schmitt trigger with a 100 kΩ / 10 kΩ positive-feedback divider. A 1 kΩ series resistor and the 99.5 kΩ active side of the potentiometer drive the 39 nF timing capacitor. The capacitor returns to the loaded midpoint of the 10 kΩ / 10 kΩ divider. The second op-amp buffers the timing node. The Vult model solves the charge and discharge of that loaded RC network in closed form and starts in steady state. Use `process(0.0)` for Audio Out and `process(1.0)` for Audio 2 with separate, synchronized instance states. Both outputs are in volts. Compile with `vultc -jscode -samplerate 48000 web/references/falstad_oscillator.vult`.
 
@@ -133,20 +129,11 @@ The instrument is a behavioral player. The electrical audit covers the R71/C21/R
 
 The BMC011 view renders the existing catalog record as three independent evidence axes and downloads a JSON projection. The record includes the original schematic revision and fingerprint, hashes for the returned netlist and Vult, and the same stimulus shown next to the generated audio. Scan import hashes the matched netlist returned by the service.
 
-The synthetic A/B example measures a 24-sample offset at 48 kHz and a 6.02 dB gain correction, then schedules both aligned sources at the same Web Audio start time. It demonstrates the comparison method with known signals. [Physical capture and assistive testing](docs/physical-validation.md)
+The synthetic A/B example measures a 24-sample offset at 48 kHz and a 6.02 dB gain correction, then schedules both aligned sources at the same Web Audio start time. It demonstrates the comparison method with known signals. [Physical capture and assistive testing](physical-validation.md)
 
 ## Hosting
 
 The Studio page can run from a static host for the built-in examples and text netlists. Full PDF recognition, local OCR, confirmed scan review and Vult generation use the Python service. To publish the complete workflow, run that service on an application host and serve both the UI and API from the same origin. A Cloudflare Tunnel can route a public hostname to that service. GitHub Pages can host the static examples.
-
-## Plans
-
-1. Improve OCR for small or blurred labels at 72 and 96 DPI. Track field errors and disconnected pins alongside complete drafts.
-2. Validate small rotations and handwritten corrections on additional layouts and independent component values.
-3. Extend verified graphs to multi-sheet designs and bounded Pultec and LA-2A stages with reference measurements.
-4. Verify clean offline installation, review, export and audition before the 1.0 release.
-
-The original experiments, source provenance and detailed measurements are preserved in the [0.1.0 engineering record](https://github.com/mdmarinato/circuit-to-vult/blob/v0.1.0/PROJECT.md).
 
 ## Verify and rebuild
 
@@ -160,7 +147,7 @@ make verify
 
 The Circuit2DSP check requires Playwright for Node, Chromium and the ngspice shared library. Playwright is pinned in package-lock.json. Chromium defaults to `/usr/bin/chromium` and can be set with `CHROMIUM_PATH`. It compares 48 kHz impulse responses from the browser solver and compiled Vult, and checks gain and phase against ngspice for the loaded RC ladder, the two second-order examples, and the isolated Korg branch. See the [48 kHz verification record](https://github.com/mdmarinato/circuit-to-vult/blob/v0.1.0/PROJECT.md#circuit2dsp-verification-at-48-khz).
 
-Run `make fidelity-report` for electrical measurements only. The default output is `build/rc-fidelity.json`. It measures 10 kΩ and 100 nF RC low-pass and high-pass filters at 48 kHz. It includes analytical responses, compiled Vult, and ngspice at nominal and bilinear-mapped frequencies. A 1% resistance mutation verifies that the comparison detects an implementation change. [Studio upload audit](docs/audit/studio-upload.md)
+Run `make fidelity-report` for electrical measurements only. The default output is `build/rc-fidelity.json`. It measures 10 kΩ and 100 nF RC low-pass and high-pass filters at 48 kHz. It includes analytical responses, compiled Vult, and ngspice at nominal and bilinear-mapped frequencies. A 1% resistance mutation verifies that the comparison detects an implementation change. [Studio upload audit](audit/studio-upload.md)
 
 The CI runs the same `make verify` command. It checks the tracked lab in memory and writes the scan report to `build/degraded-scans.json` by default. Set `SCAN_REPORT` to use a different path.
 
@@ -198,11 +185,11 @@ To intentionally regenerate the lab, run `python scripts/build_lab.py --compiler
 | Routing and controls | Instrument template and `web/player-entry.vult`. SHA-256 selects the reference PDF for the experimental pipeline. |
 | R71/C21/R73 | Independent electrical audit in `monotron_audit.py`. Graph and netlist paths emit identical Vult for the intact branch. The open-wire control blocks netlist export. Studio compares the isolated branch against ngspice. |
 
-See the [integrated Studio direction](plano.md#integrated-studio-direction) for planned work on upload, measurements, recognition, and the circuit record.
+See the [integrated Studio direction](roadmap.md#integrated-studio-direction) for planned work on upload, measurements, recognition, and the circuit record.
 
 ## Dependency licenses
 
-Original circuit2vult code uses the [MIT License](LICENSE). Before packaging, retain version-specific dependency notices and verify redistribution rights for Korg schematics, their reproductions and external fixtures.
+Original circuit2vult code uses the [MIT License](../LICENSE). Before packaging, retain version-specific dependency notices and verify redistribution rights for Korg schematics, their reproductions and external fixtures.
 
 | Project | Use here | License |
 | --- | --- | --- |
@@ -228,7 +215,11 @@ npm ci --omit=dev
 
 On the Oracle Linux 9 x86-64 deployment, Python 3.12 and Git came from BaseOS and AppStream, Node.js from the `nodejs:22/common` module, and Tesseract with `tesseract-langpack-eng` from Oracle Developer EPEL. Check `tesseract --list-langs` for `eng` and install the pinned dependencies in the virtual environment. The 1 GiB VM ran out of memory during package installation. A 2 GiB swap file and separate package transactions allowed setup to finish.
 
-For an application-only update on this VM, fetch the verified Git tag, record the current revision, check out the tag, and restart `circuit2vult.service`. Check the loopback endpoint before testing the public link. The service can take a few seconds to start. Restore the preceding revision and restart if the new revision fails. The VPS checkout uses the public GitHub repository. An API token is needed for a Wrangler deployment when Worker code or configuration changes.
+For an application-only update, run [the deploy script](../scripts/deploy-vps.sh) as the account that owns the service checkout and can restart `circuit2vult.service` through sudo. Pass the full commit SHA and its Git ref. The script reads the checkout path from the unit, verifies the commit against the fetched ref, restarts the service and checks the loopback Studio API. It exports an intact RC scan and checks that an open-wire scan withholds an OCR draft. If the update fails, it restores the previous checkout and restarts the service. The installed Python, Node and Tesseract dependencies are required.
+
+```sh
+bash scripts/deploy-vps.sh "$revision" "$ref"
+```
 
 Run that final command under a separate systemd service using a dedicated unprivileged account and the checkout as its working directory. Keep the listener on loopback. In Cloudflare Tunnel, add a tunnel origin hostname pointing to `http://127.0.0.1:3010`. Restrict the origin hostname to the Worker using Cloudflare Access and a service token, supplied to the Worker as secrets.
 

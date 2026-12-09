@@ -11,7 +11,7 @@ Pin wiring, simulation, the exact manual, and compatible scans have reproducible
 
 ## Monotron Delay complete circuit
 
-The Studio and Chromium/ngspice suite reproduce the R71/C21/R73 audit and open-wire control. Full validation starts with a reviewed netlist for each block. Record components, supplies, controls, interconnections, and initial conditions. Check oscillator, modulation, filter, delay, and output against suitable references before checking the complete chain. A physical trial needs a unit, captured input and output, and documented settings. POC 00 remains a behavioral player. [Monotron scope](../PROJECT.md#monotron-scope)
+The Studio and Chromium/ngspice suite reproduce the R71/C21/R73 audit and open-wire control. Full validation starts with a reviewed netlist for each block. Record components, supplies, controls, interconnections, and initial conditions. Check oscillator, modulation, filter, delay, and output against suitable references before checking the complete chain. A physical trial needs a unit, captured input and output, and documented settings. POC 00 remains a behavioral player. [Monotron scope](project.md#monotron-scope)
 
 ## Device and screen reader checks
 

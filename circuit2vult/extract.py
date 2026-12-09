@@ -1,8 +1,6 @@
 #!/usr/bin/env python3
 """
-Stage 1: Extração Bruta do PDF
-Extrai geometria (linhas, curvas, retângulos) e textos com coordenadas.
-Salva tudo em JSON estruturado para as próximas etapas.
+Extract PDF geometry and positioned text for the downstream vector stages.
 """
 
 import json
@@ -89,9 +87,9 @@ class RectElement:
 
 
 def extract_page(page, page_num: int) -> Dict[str, Any]:
-    """Extrai todos os elementos de uma página."""
+    """Extract the text and drawing elements of a page."""
 
-    # Textos
+    # Text
     texts = []
     for char in page.chars:
         texts.append(TextElement(
@@ -105,8 +103,7 @@ def extract_page(page, page_num: int) -> Dict[str, Any]:
             size=char.get("size", 0)
         ))
 
-    # Agrupa chars em palavras/linhas de texto mais coerentes
-    # pdfplumber já faz isso com extract_words()
+    # Use the PDF parser to group individual characters into words.
     words = []
     for word in page.extract_words():
         words.append(TextElement(
@@ -120,7 +117,7 @@ def extract_page(page, page_num: int) -> Dict[str, Any]:
             size=word.get("size", 0)
         ))
 
-    # Linhas
+    # Lines
     lines = []
     for line in getattr(page, 'lines', []):
         lines.append(LineElement(
@@ -132,7 +129,7 @@ def extract_page(page, page_num: int) -> Dict[str, Any]:
             width=line.get("width", 1.0)
         ))
 
-    # Curvas
+    # Curves
     curves = []
     for curve in getattr(page, 'curves', []):
         curves.append(CurveElement(
@@ -148,7 +145,7 @@ def extract_page(page, page_num: int) -> Dict[str, Any]:
             width=curve.get("width", 1.0)
         ))
 
-    # Retângulos
+    # Rectangles
     rects = []
     for rect in getattr(page, 'rects', []):
         rects.append(RectElement(
@@ -160,7 +157,7 @@ def extract_page(page, page_num: int) -> Dict[str, Any]:
             width=rect.get("width", 1.0)
         ))
 
-    # Imagens
+    # Images
     images = []
     for img in getattr(page, 'images', []):
         images.append({
@@ -187,7 +184,7 @@ def extract_page(page, page_num: int) -> Dict[str, Any]:
 
 
 def extract_pdf(pdf_path: Path) -> Dict[str, Any]:
-    """Extrai tudo do PDF e retorna estrutura JSON."""
+    """Return the extracted PDF elements as serializable data."""
     result = {
         "arquivo": str(pdf_path),
         "num_paginas": 0,
@@ -215,13 +212,13 @@ def main():
         print(f"ERROR: File not found: {pdf_path}", file=sys.stderr)
         sys.exit(1)
 
-    # Cria diretório de saída se não existir
+    # Create the output directory when needed.
     out_path.parent.mkdir(parents=True, exist_ok=True)
 
     print(f"Extraindo: {pdf_path}")
     data = extract_pdf(pdf_path)
 
-    # Estatísticas
+    # Extraction summary
     total_lines = sum(len(p["lines"]) for p in data["paginas"])
     total_curves = sum(len(p["curves"]) for p in data["paginas"])
     total_rects = sum(len(p["rects"]) for p in data["paginas"])
@@ -230,7 +227,7 @@ def main():
     print(f"  Pages: {data['num_paginas']}")
     print(f"  Linhas: {total_lines}")
     print(f"  Curvas: {total_curves}")
-    print(f"  Retângulos: {total_rects}")
+    print(f"  Rectangles: {total_rects}")
     print(f"  Palavras de texto: {total_words}")
 
     with open(out_path, 'w', encoding='utf-8') as f:

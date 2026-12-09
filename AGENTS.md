@@ -1,6 +1,6 @@
 # Circuit2DSP contributor guide
 
-Use [the roadmap](plano.md) for product priorities, [the project record](PROJECT.md) for results and operations, and [the catalog guide](database/README.md) for the record contract. Barton is the primary source, with the BMC011 as the active module. Monotron and Falstad have their own scopes.
+Use [the roadmap](docs/roadmap.md) for product priorities, [the project record](docs/project.md) for results and operations, and [the catalog guide](database/README.md) for the record contract. Barton is the primary source, with the BMC011 as the active module. Monotron and Falstad have their own scopes.
 
 ## Conversion and evidence
 
@@ -13,8 +13,8 @@ Use [the roadmap](plano.md) for product priorities, [the project record](PROJECT
 
 ## Verification and documentation
 
-Run `make verify` with the dependencies in [PROJECT.md](PROJECT.md#verify-and-rebuild). Use focused checks during development and retain negative controls. Regenerate `monotron.html` from its source when needed. Document contract and acceptance changes alongside the current guidance.
+Run `make verify` with the dependencies in [PROJECT.md](docs/project.md#verify-and-rebuild). Use focused checks during development and retain negative controls. Regenerate `monotron.html` from its source when needed. Document contract and acceptance changes alongside the current guidance.
 
-Follow the [integrated Studio direction](plano.md#integrated-studio-direction) and preserve manual review, static mode, export, and the published prefix. The [engineering baseline](PROJECT.md#engineering-baseline) maps the code to extraction, modeling, verification, and the catalog.
+Follow the [integrated Studio direction](docs/roadmap.md#integrated-studio-direction) and preserve manual review, static mode, export, and the published prefix. The [engineering baseline](docs/project.md#engineering-baseline) maps the code to extraction, modeling, verification, and the catalog.
 
 Write repository documentation, UI copy, and commit messages in English. Use `mdmarinato` as the Git author for this project.

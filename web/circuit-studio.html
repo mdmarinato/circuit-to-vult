@@ -121,6 +121,7 @@ i{color:var(--dim);font-style:normal}b.v{color:var(--c);font-weight:600}
 const mount=location.pathname.startsWith('/circuit2vult/')?'/circuit2vult':'';
 const hostedStudio=['/', '/studio'].includes(location.pathname.slice(mount.length)) && location.protocol !== 'file:';
 const $=s=>document.querySelector(s),SI={g:1e9,meg:1e6,k:1e3,m:1e-3,u:1e-6,n:1e-9,p:1e-12};
+if(hostedStudio)$('#falstad-reference').href=mount+'/references/falstad-oscillator.html';
 const PRE={"RC low-pass":".netlist\nR1 in out 10k\nC1 out 0 100n\n.end","Two RC + pot (loaded)":".netlist\nVR1 in a 22k\nC1 a 0 10n\nR2 a out 10k\nC2 out 0 4.7n\n.end","Sallen-Key low-pass (op-amp)":".netlist\nR1 in a 10k\nR2 a b 10k\nC1 a out 20n\nC2 b 0 5n\nO1 out out b\n.end","RLC resonant":".netlist\nR1 in a 300\nL1 a out 100m\nC1 out 0 100n\n.end"};
 let C=[],nodes,NI,N,M,Ainv,fs=48000,probe,pos={},x=new Float64Array(1),ctx,proc,playing=0,ph=0,ring=new Float32Array(300),rin=new Float32Array(300),rw=0,dirty=0,ES=[];
 const fmt=v=>{const a=Math.abs(v);for(const[s,u]of[[1e9,'G'],[1e6,'M'],[1e3,'k'],[1,''],[1e-3,'m'],[1e-6,'µ'],[1e-9,'n'],[1e-12,'p']])if(a>=s*.9995)return+(v/s).toPrecision(3)+u;return v.toPrecision(3)};
@@ -775,7 +776,6 @@ async function openFile(file){
   }
 }
 $('#reference-player').href=hostedStudio?mount+'/references/poc-00':'../monotron.html';
-if(hostedStudio)$('#falstad-reference').href=mount+'/references/falstad-oscillator.html';
 $('#file').onchange=e=>openFile(e.target.files[0]);
 addEventListener('dragover',e=>{e.preventDefault();document.body.id='drop'});addEventListener('dragleave',()=>document.body.id='');addEventListener('drop',e=>{e.preventDefault();document.body.id='';openFile(e.dataTransfer.files[0])});
 $('#pre').innerHTML=Object.keys(PRE).map(k=>`<option>${k}</option>`).join('');$('#pre').onchange=()=>load(PRE[$('#pre').value]);

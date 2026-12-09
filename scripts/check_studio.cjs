@@ -56,7 +56,9 @@ async function main() {
     page.on("pageerror", error => errors.push(error.message));
     await page.goto(url + "/");
     await page.locator('#pre option[value="catalog:bmc011"]').waitFor({ state: "attached" });
-    await page.locator("#pre").selectOption("catalog:bmc011");
+    await page.locator("#catalog summary").click();
+    await page.locator("#catalog").getByRole("heading", { name: "Analog" }).waitFor();
+    await page.locator("#catalog").getByRole("button", { name: "Open example" }).click();
     await page.locator("#reference-result").waitFor({ state: "visible" });
     assert.match(await page.locator("#reference-status").textContent(), /Test reference/);
     assert.equal(await page.locator("#reference-site").getAttribute("href"),
@@ -67,11 +69,14 @@ async function main() {
     await page.waitForFunction(() => document.querySelector("#reference-result audio").duration === 4);
     await page.locator("#pre").selectOption("RC low-pass");
     await page.locator("#reference-result").waitFor({ state: "hidden" });
-    if (process.env.BMC011_PDF) {
-      const original = fs.readFileSync(process.env.BMC011_PDF);
-      await page.locator("#file").setInputFiles(process.env.BMC011_PDF);
+    for (const bmcPdf of [process.env.BMC011_PDF, process.env.BMC011_SCAN_PDF].filter(Boolean)) {
+      const original = fs.readFileSync(bmcPdf);
+      await page.locator("#file").setInputFiles(bmcPdf);
       await page.locator("#reference-result").waitFor({ state: "visible" });
       assert.match(await page.locator("#reference-title").textContent(), /BMC011/);
+      if (bmcPdf === process.env.BMC011_SCAN_PDF) {
+        assert.match(await page.locator("#reference-status").textContent(), /Matched visible connections/);
+      }
       await page.waitForFunction(() => document.querySelector("#reference-result audio").duration === 4);
       const downloads = [
         ["netlist", "bmc011-pins.cir", fs.readFileSync("fixtures/barton/bmc011-pins.cir")],
@@ -92,15 +97,17 @@ async function main() {
           assert.notEqual(data.readInt16LE(44), data.readInt16LE(44 + 60 * 2));
         }
       }
-      const modified = Buffer.concat([original, Buffer.from("\n% changed revision\n")]);
-      const fallback = await page.request.post(url + "/circuit-graph", {
-        data: modified, headers: { "Content-Type": "application/pdf", "X-PDF-Intake": "1" },
-      });
-      assert.notEqual((await fallback.json()).kind, "verified_reference");
+      if (bmcPdf === process.env.BMC011_PDF) {
+        const modified = Buffer.concat([original, Buffer.from("\n% changed revision\n")]);
+        const fallback = await page.request.post(url + "/circuit-graph", {
+          data: modified, headers: { "Content-Type": "application/pdf", "X-PDF-Intake": "1" },
+        });
+        assert.notEqual((await fallback.json()).kind, "verified_reference");
+      }
       await page.locator("#file").setInputFiles("fixtures/raster/high_pass_scan.pdf");
       await page.locator("#pdf-intake").waitFor({ state: "visible" });
       assert.equal(await page.locator("#reference-result").isVisible(), false);
-      console.log("BMC011 PDF: verified three downloads, PCM audio, and fallback to scan review");
+      console.log("BMC011 " + bmcPdf + ": verified three downloads, PCM audio, and fallback to scan review");
       await page.goto(url + "/");
     }
     const oscillatorUrl = await page.locator("#falstad-reference").evaluate(link => link.href);
@@ -122,7 +129,7 @@ async function main() {
     for (const [pdf, r, c, rText, cText] of cases) {
       const uploaded = page.waitForResponse(res => res.url() === url + "/circuit-graph");
       const chooser = page.waitForEvent("filechooser");
-      await page.getByRole("button", { name: "Convert PDF / netlist" }).click();
+      await page.getByRole("button", { name: "Convert PDF / image / netlist" }).click();
       await (await chooser).setFiles({ name: "rc.pdf", mimeType: "application/pdf", buffer: pdf });
       const result = await uploaded;
       assert.equal(result.status(), 200);

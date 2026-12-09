@@ -14,7 +14,10 @@ def load_record(circuit_id):
 def listed_examples():
     records = (load_record(path.parent.name) for path in sorted(RECORDS.glob("*/record.json")))
     return [
-        {"id": record["id"], "name": record["name"], "status": record["example"]["status"]}
+        {
+            "id": record["id"], "name": record["name"], "status": record["example"]["status"],
+            "category": record["type"], "site": record["site"], "readme": record["readme"],
+        }
         for record in records
         if record["example"]["listed"] and (
             record["example"]["status"] == "reference"

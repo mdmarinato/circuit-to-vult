@@ -71,7 +71,15 @@ i{color:var(--dim);font-style:normal}b.v{color:var(--c);font-weight:600}
 </section>
 <section id="reference-result" class="card" hidden>
 <h2 id="reference-title"></h2>
-<p role="status">Matched the audited PDF revision. The audio preview uses a 110 Hz sine input and the compiled Vult model.</p>
+<p id="reference-designer"></p>
+<ul>
+  <li><a id="reference-site">Original project</a></li>
+  <li><a id="reference-photo">Module photo</a></li>
+  <li><a id="reference-documentation">Original manual and schematic</a></li>
+</ul>
+<details><summary>Original audio demos</summary><ul id="reference-demos"></ul></details>
+<p id="reference-status" role="status"></p>
+<p id="reference-stimulus"></p>
 <audio controls preload="metadata" aria-label="Generated circuit audio"></audio>
 <button id="reference-download-audio" type="button">Download WAV</button>
 <button id="reference-download-netlist" type="button">Download SPICE netlist</button>
@@ -812,18 +820,33 @@ function clearReferenceResult(){
   $('main').hidden=false;
   $('#play').hidden=false;
 }
-function showReferenceResult(model){
+function showReferenceResult(model, uploaded=false){
   if(playing)$('#play').click();
   $('#audit-panel').hidden=true;
   $('#reference-title').textContent=model.title;
+  $('#reference-designer').textContent=model.designer;
+  $('#reference-site').href=model.site;
+  $('#reference-photo').href=model.photo_url;
+  $('#reference-documentation').href=model.documentation_url;
+  $('#reference-demos').replaceChildren(...model.reference_audio.map(demo=>{
+    const item=document.createElement('li'),link=document.createElement('a');
+    link.href=demo.url;
+    link.textContent=demo.input;
+    item.append(link);
+    return item;
+  }));
+  const status=model.status==='validated'?'Validated example.':'Test reference. Physical audio comparison pending.';
+  $('#reference-status').textContent=(uploaded?'Matched the audited PDF revision. ':'')+status;
+  const stimulus=model.stimulus;
+  $('#reference-stimulus').textContent=`Generated Vult audio · ${stimulus.duration_s} s · ${stimulus.input_frequency_hz} Hz ${stimulus.input_waveform} input · ${stimulus.input_peak_v} V peak`;
   $('#reference-netlist').textContent=model.netlist;
   $('#reference-source').textContent=model.source;
   const bytes=Uint8Array.from(atob(model.wav), character=>character.charCodeAt(0));
   const audio=new Blob([bytes],{type:'audio/wav'});
   referenceAudioUrl=URL.createObjectURL(audio);
   referenceAudio.src=referenceAudioUrl;
-  $('#reference-download-audio').onclick=()=>downloadBlob(audio,'bmc011-vult.wav');
-  $('#reference-download-netlist').onclick=()=>downloadVult(model.netlist,'bmc011-pins.cir');
+  $('#reference-download-audio').onclick=()=>downloadBlob(audio,model.audio_filename);
+  $('#reference-download-netlist').onclick=()=>downloadVult(model.netlist,model.netlist_filename);
   $('#reference-download-vult').onclick=()=>downloadVult(model.source,model.filename);
   $('main').hidden=true;
   $('#play').hidden=true;
@@ -833,6 +856,7 @@ let uploadVersion=0;
 async function openFile(file){
   if(!file)return;
   const version=++uploadVersion;
+  $('#pre').selectedIndex=-1;
   clearReferenceResult();
   showPdfIntake();
   selectTab('t1');
@@ -842,7 +866,7 @@ async function openFile(file){
       :{netlist:/\.pdf$/i.test(file.name)?await pdfNetlist(file):await file.text()};
     if(version!==uploadVersion)return;
     if(model===null){await openAudit();return;}
-    if(model.kind==='verified_reference'){showReferenceResult(model);return;}
+    if(model.kind==='verified_reference'){showReferenceResult(model,true);return;}
     showPdfIntake(model.pages,model.review,file);
     if(model.message){
       throw Error(model.review?.image_size ? model.message+' Open Manual review to continue.' : model.message);
@@ -863,6 +887,41 @@ $('#file').onchange=e=>{
   openFile(file);
 };
 addEventListener('dragover',e=>{e.preventDefault();document.body.id='drop'});addEventListener('dragleave',()=>document.body.id='');addEventListener('drop',e=>{e.preventDefault();document.body.id='';openFile(e.dataTransfer.files[0])});
-$('#pre').innerHTML=Object.keys(PRE).map(k=>`<option>${k}</option>`).join('');$('#pre').onchange=()=>{uploadVersion++;clearReferenceResult();load(PRE[$('#pre').value]);};
+const examplePicker=$('#pre');
+examplePicker.innerHTML=Object.keys(PRE).map(k=>`<option>${k}</option>`).join('');
+async function addCatalogExamples(){
+  const response=await fetch(mount+'/studio/circuits');
+  if(!response.ok)return;
+  const entries=await response.json();
+  if(!entries.length)return;
+  const group=document.createElement('optgroup');
+  group.label='Circuit catalog';
+  for(const entry of entries){
+    const label=entry.name+(entry.status==='reference'?' · Test reference':'');
+    group.append(new Option(label,'catalog:'+entry.id));
+  }
+  examplePicker.append(group);
+}
+examplePicker.onchange=async()=>{
+  const version=++uploadVersion;
+  const value=examplePicker.value;
+  clearReferenceResult();
+  showPdfIntake();
+  if(!value.startsWith('catalog:')){
+    load(PRE[value]);
+    return;
+  }
+  $('#msg').textContent='Loading circuit example…';
+  try{
+    const id=value.slice('catalog:'.length);
+    const response=await fetch(mount+'/studio/circuits/'+encodeURIComponent(id));
+    if(!response.ok)throw Error('Could not load this circuit example.');
+    const model=await response.json();
+    if(version===uploadVersion)showReferenceResult(model);
+  }catch(error){
+    if(version===uploadVersion)$('#msg').textContent=error.message;
+  }
+};
+if(hostedStudio)addCatalogExamples().catch(error=>console.warn('Could not list circuit examples.',error));
 load(PRE["RC low-pass"]);frame();
 </script></body></html>

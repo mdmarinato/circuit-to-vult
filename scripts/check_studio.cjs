@@ -55,6 +55,18 @@ async function main() {
     const errors = [];
     page.on("pageerror", error => errors.push(error.message));
     await page.goto(url + "/");
+    await page.locator('#pre option[value="catalog:bmc011"]').waitFor({ state: "attached" });
+    await page.locator("#pre").selectOption("catalog:bmc011");
+    await page.locator("#reference-result").waitFor({ state: "visible" });
+    assert.match(await page.locator("#reference-status").textContent(), /Test reference/);
+    assert.equal(await page.locator("#reference-site").getAttribute("href"),
+      "https://www.bartonmusicalcircuits.com/saw/index.html");
+    assert.equal(await page.locator("#reference-photo").getAttribute("href"),
+      "https://www.bartonmusicalcircuits.com/saw/pic.jpg");
+    assert.equal(await page.locator("#reference-demos a").count(), 3);
+    await page.waitForFunction(() => document.querySelector("#reference-result audio").duration === 4);
+    await page.locator("#pre").selectOption("RC low-pass");
+    await page.locator("#reference-result").waitFor({ state: "hidden" });
     if (process.env.BMC011_PDF) {
       const original = fs.readFileSync(process.env.BMC011_PDF);
       await page.locator("#file").setInputFiles(process.env.BMC011_PDF);

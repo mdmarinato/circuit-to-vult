@@ -1,13 +1,14 @@
 """Exact-document intake for the audited Barton BMC011 manual."""
 import base64
 from functools import lru_cache
-from pathlib import Path
 import subprocess
 
-ROOT = Path(__file__).resolve().parent
-PDF_SHA256 = "b28df70e9a4a30c0a59aa4bf2ac4c25da1956ca74bc7d3fda2439e84a0226060"
-MODEL = ROOT / "web/references/bmc011_wave_animator.vult"
-NETLIST = ROOT / "fixtures/barton/bmc011-pins.cir"
+from circuit_catalog import ROOT, load_record
+
+RECORD = load_record("bmc011")
+PDF_SHA256 = RECORD["documentation"]["sha256"]
+MODEL = ROOT / RECORD["conversion"]["vult"]
+NETLIST = ROOT / RECORD["conversion"]["netlist"]
 
 
 @lru_cache(maxsize=1)
@@ -25,7 +26,16 @@ def audio_preview():
 def conversion(include_audio=False):
     result = {
         "kind": "verified_reference",
-        "title": "Barton BMC011 Wave Animator",
+        "title": RECORD["name"],
+        "designer": RECORD["designer"],
+        "site": RECORD["site"],
+        "photo_url": RECORD["photo"]["url"],
+        "documentation_url": RECORD["documentation"]["url"],
+        "reference_audio": [{"input": item["input"], "url": item["url"]} for item in RECORD["reference_audio"]],
+        "status": RECORD["example"]["status"],
+        "stimulus": {key: value for key, value in RECORD["conversion"]["audio_preview"].items() if key != "local_path"},
+        "netlist_filename": NETLIST.name,
+        "audio_filename": RECORD["conversion"]["audio_preview"]["local_path"].rsplit("/", 1)[-1],
         "pdf_sha256": PDF_SHA256,
         "filename": MODEL.name,
         "netlist": NETLIST.read_text(),

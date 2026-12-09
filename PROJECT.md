@@ -39,6 +39,33 @@ The original ten drafts still match the reference Vult. The high-pass scan at bo
 
 The 96 DPI OCR follow-up increases correct fields from **4 to 10 of 24** across both contrast conditions and the three fixtures, with one fewer incorrect reading. It preserves all 12 verified drafts and the 11 open-pin controls. Stronger sharpening is limited to scans with adequate contrast, alongside the existing 72 DPI recovery. Independent OCR thresholds did not recover reliable 72 DPI labels. Full automatic drafts at both resolutions remain open. The online Studio includes this change.
 
+### Low-resolution OCR fallback
+
+The existing proposal runs first. For an incomplete scan near 96 DPI, an extra pass sharpens only the label image and retries existing crops at two scales. A recovered label requires agreement at both scales. The Studio exposes the extra readings for inspection. These suggestions still require review. Pin routes use the original wire evidence and continue to gate export.
+
+Zerox renders documents to images and sends them to a vision model for Markdown. Vision Parse provides PDF-to-Markdown extraction with vision models. The Pipe adds document chunks and structured extraction. The relevant design idea is a second visual reading of a bounded region. This implementation keeps the existing pixel coordinates for inspection and reads the crops locally. The three projects were reviewed as references. [Zerox](https://github.com/getomni-ai/zerox/tree/91bbb20c50de86067670aa13833afa1b8a73c22e) · [Vision Parse](https://github.com/iamarunbrahma/vision-parse/tree/d286105f3ff18f034686a122de99ab38191f32a1) · [The Pipe](https://github.com/emcf/thepipe/tree/2b66762faa052c860fb38c59566aea46c47757e9)
+
+For a second local engine at 72 and 96 DPI, create a separate virtual environment for the optional RapidOCR dependencies and opt in when starting Studio:
+
+```sh
+python -m venv .venv-vision
+. .venv-vision/bin/activate
+python -m pip install -r requirements-vision.txt
+CIRCUIT_RAPIDOCR=1 python app.py
+```
+
+Replace `python app.py` with `python scripts/check_degraded_scans.py /tmp/circuit-vision-scans.json` to run the same benchmark with RapidOCR. The pinned package brings its own recognition model. Studio asks it to read existing label crops on the CPU. The fallback requires two agreeing readings and a syntactically valid RC field. The document stays on the machine running Studio. [RapidOCR, Apache-2.0](https://github.com/RapidAI/RapidOCR) · [Pinned package](https://pypi.org/project/rapidocr-onnxruntime/1.4.4/)
+
+On the same 33-case benchmark, the Tesseract-only retry raises 96 DPI field matches from 10 to 11. With the optional RapidOCR pass, the results are:
+
+| Effective resolution | Correct before → after | Incorrect before → after |
+| --- | --- | --- |
+| 96 DPI | 10 → 17 of 24 | 4 → 4 of 24 |
+| 72 DPI | 0 → 1 of 24 | 0 → 0 of 24 |
+
+All 12 verified drafts and 11 open-pin controls are preserved. These counts measure controlled degradations of three fixtures. Neither resolution produced a complete automatic draft in this run. A physical scan with known values is the next independent check.
+
+
 ### Independent raster OCR reference
 
 The Hidden Data Centre LPG/VCA is a separate field-reading benchmark. Its published image shows the KiCad feedback pair R5 (100 kΩ) and C2 (100 pF). The two components share the op-amp output and inverting-input nodes. The check reads four manually bounded fields at controlled reductions of the published raster. It does not infer wiring or export this active circuit. The repository also contains a 72 DPI raster PDF of a different LTspice drawing. [Published KiCad image](https://github.com/thehiddendatacentre/Single_Supply_Synth_Circuits/blob/bd3cfff1c277d348f0425132961e2a2fec6823a2/LPG_VCA/LPG_VCA.png) · [Native KiCad schematic](https://github.com/thehiddendatacentre/Single_Supply_Synth_Circuits/blob/bd3cfff1c277d348f0425132961e2a2fec6823a2/LPG_VCA/LPG_VCA/LPG_VCA.sch)

@@ -2,9 +2,11 @@
 
 import argparse
 import csv
+from functools import lru_cache
 import hashlib
 from io import BytesIO, StringIO
 import json
+import logging
 import math
 import os
 from pathlib import Path
@@ -64,6 +66,7 @@ def review_image(pdf, annotation):
                 if density < 2:
                     strength = 200 if density < 1.15 or light - dark >= 192 else 120
                     image = image.filter(ImageFilter.UnsharpMask(radius=1, percent=strength, threshold=3))
+                    image.info["source_dpi"] = 72 * density
         return image
 
 
@@ -117,18 +120,21 @@ def review(pdf, annotation):
     return netlist, analyze_netlist(netlist.encode())["source"]
 
 
+def scaled_label_crop(image, bounds, rotation, scale):
+    crop = image.crop(bounds).rotate(rotation, expand=True)
+    crop = crop.resize((crop.width * scale, crop.height * scale), Image.Resampling.BICUBIC)
+    return ImageOps.autocontrast(crop)
+
+
 def read_field(image, bounds, pattern, alphabet, rotation=0, scale=None, psm=7):
     x0, y0, x1, y1 = bounds
     if (any(type(point) is not int for point in bounds)
             or not (0 <= x0 < x1 <= image.width and 0 <= y0 < y1 <= image.height)):
         raise ValueError("An OCR crop is outside the preview.")
-    crop = image.crop(bounds).rotate(rotation, expand=True)
     # The rotated fallback crops are tighter than the horizontal field crops.
     if scale is None:
         scale = 3 if rotation else 4
-    crop = crop.resize((crop.width * scale, crop.height * scale), Image.Resampling.BICUBIC)
-    # Normalize OCR contrast without changing the wire-validation image.
-    crop = ImageOps.autocontrast(crop)
+    crop = scaled_label_crop(image, bounds, rotation, scale)
     data = BytesIO()
     ImageOps.expand(crop, border=15, fill=255).save(data, format="PNG")
     result = subprocess.run(
@@ -207,6 +213,71 @@ def read_fields(image, annotation, *, alternate_scale=False):
                             "candidate": candidates.pop() if len(candidates) == 1 else None}
         suggestions.append(entry)
     return suggestions
+
+
+@lru_cache(maxsize=1)
+def rapidocr_reader():
+    from rapidocr_onnxruntime import RapidOCR
+
+    return RapidOCR(intra_op_num_threads=1, inter_op_num_threads=1)
+
+
+def read_field_with_rapidocr(image, box, pattern, _alphabet, *, rotation, scale):
+    crop = scaled_label_crop(image, box, rotation, scale)
+    padded = ImageOps.expand(crop, border=5, fill=255).convert("RGB")
+    readings, _ = rapidocr_reader()(np.asarray(padded), use_det=False, use_cls=False)
+    raw, score = readings[0] if readings and len(readings) == 1 else ("", 0.0)
+    value = raw.strip().replace("K", "k")
+    return {"raw": raw, "score": float(score),
+            "candidate": value if score >= 0.4 and pattern.fullmatch(value) else None}
+
+
+def recover_low_dpi_fields(image, components, source_dpi):
+    """Add corroborated label suggestions without generating a draft."""
+    readers = []
+    if source_dpi >= 80:
+        readers.append(("tesseract_retry", read_field))
+    if os.environ.get("CIRCUIT_RAPIDOCR") == "1":
+        readers.append(("rapidocr", read_field_with_rapidocr))
+    if not readers:
+        return
+    sharpened = image.filter(ImageFilter.UnsharpMask(radius=1, percent=150, threshold=0))
+    for method, reader in readers:
+        try:
+            retry_unresolved_fields(sharpened, components, method, reader)
+        except Exception:
+            # A secondary engine failure must not discard the original proposal.
+            logging.getLogger(__name__).warning("OCR fallback %s failed", method, exc_info=True)
+
+
+def retry_unresolved_fields(image, components, method, reader):
+    for part in components:
+        kind = part["kind"]
+        for field, evidence in part["fields"].items():
+            if evidence["candidate"] is not None:
+                continue
+            pattern, alphabet = (
+                (re.compile(rf"{kind}[0-9]+"), kind + "0123456789") if field == "id"
+                else (re.compile(r"[0-9]+(?:\.[0-9]+)?(?:meg|[kmunp])"), "0123456789.kKmunpeg")
+            )
+            crops = list(dict.fromkeys(
+                (tuple(item["box"]), item.get("rotation", 0)) for item in evidence["readings"]
+                if "pass" not in item
+            ))
+            candidates = set()
+            for box, rotation in crops[:8]:
+                retries = [
+                    reader(image, box, pattern, alphabet, rotation=rotation, scale=scale)
+                    for scale in (3, 4)
+                ]
+                evidence["readings"].extend(
+                    {"box": list(box), "rotation": rotation, "pass": method, **retry}
+                    for retry in retries
+                )
+                if retries[0]["candidate"] and retries[0]["candidate"] == retries[1]["candidate"]:
+                    candidates.add(retries[0]["candidate"])
+            if len(candidates) == 1:
+                evidence["candidate"] = candidates.pop()
 
 
 def rotated_field_box(image, pins, field):
@@ -425,6 +496,8 @@ def propose_aligned(image, region, anchors, metadata, *, ocr_image=None):
             report["components"] = candidates
     if draft is not None:
         report["draft_review"] = {**metadata, "confirmed": False, "components": draft}
+    elif 60 <= (source_dpi := image.info.get("source_dpi", 144)) <= 105:
+        recover_low_dpi_fields(text_image, components, source_dpi)
     return report
 
 

@@ -1,0 +1,5 @@
+-r requirements.txt
+numpy==2.3.5
+opencv-python==5.1.0.95
+onnxruntime==1.32.0
+rapidocr-onnxruntime==1.4.4

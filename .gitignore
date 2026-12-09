@@ -1,6 +1,7 @@
 __pycache__/
 
 .venv/
+.venv-vision/
 node_modules/
 
 # Locally prepared Korg reference material.

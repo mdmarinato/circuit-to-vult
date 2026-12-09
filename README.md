@@ -16,7 +16,7 @@ Inspect schematics, audition circuits and export Vult DSP with **Circuit2DSP**.
 | Netlists and PDFs with selectable netlist text | [Text netlist](examples/loaded_rc.cir) · [PDF netlist](examples/loaded_rc_multipage.pdf) |
 | Reviewed single-page RC scans | [Low-pass](fixtures/raster/low_pass_scan.pdf) · [High-pass](fixtures/raster/high_pass_scan.pdf) |
 
-PDFs can be up to 10 MB and 20 pages. Low-resolution scans may need manual correction or a clearer source. [Tested scan conditions](PROJECT.md#degraded-scan-benchmark)
+PDFs can be up to 10 MB and 20 pages. Low-resolution scans may need manual correction or a clearer source. [Tested scan conditions](PROJECT.md#degraded-scan-benchmark) · [Optional local OCR fallback](PROJECT.md#low-resolution-ocr-fallback)
 
 ## Run locally
 

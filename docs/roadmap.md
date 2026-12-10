@@ -10,7 +10,7 @@ Resume development from `codex/circuit2dsp-foundation`. Start by reproducing the
 | --- | --- |
 | Delivered | Studio uploads, audition and Vult export for the verified RC, series RLC and ideal Sallen-Key circuits. The BMC011 circuit record and synthetic A/B comparison are available in Studio. [Verified coverage](project.md#verified-coverage) · [Audio comparison](project.md#circuit-record-and-synthetic-audio-comparison) |
 | Delivered | Reviewed export matches the reference on 12/12 independent RC cases. Six controls cover open wiring and conflicting anchors. [Independent scan results](project.md#independent-layout-recognition-baseline) |
-| Next | Improve OCR at 72 and 96 DPI using varied label layouts. The baseline is 2/12 exact exports with Tesseract and 3/12 with optional RapidOCR when labels come from OCR. Keep all six negative controls blocked and check value suffixes as well as missing fields. Confirm improvements on separately drawn circuits. |
+| Next | Improve OCR at 72 and 96 DPI using varied label layouts. Compare missing references and misread value suffixes by resolution. Require the six negative controls to stay blocked and the reviewed exports to keep matching their references. Confirm gains on separately drawn circuits before expanding OCR coverage. [Recognition benchmark](project.md#independent-layout-recognition-baseline) |
 | Next | Evaluate upload, review and listening on physical devices and with assistive technology. Gather calibrated paired BMC011 captures for hardware validation. [Validation protocol](physical-validation.md) |
 | Candidate | Add multi-sheet schematics and wider topology support when a reference circuit, expected pin graph and independent measurements are available. |
 
@@ -30,8 +30,8 @@ These inputs describe the roadmap. Current format and topology coverage is recor
 
 1. Identify the content and relevant pages. Prefer native text and geometry and preserve provenance for each observation.
 2. Build a graph with components, pins, nodes, values, units, and supporting evidence. Distinguish crossings from junctions, check supplies, and flag ambiguous values. Add OCR passes when measurement shows a benefit.
-3. Validate the graph against pinouts and electrical rules. Block automatic export for material open pins, inconsistent connections, or missing models. Locate uncertainties in the input.
-4. Simulate the circuit and compile Vult. Cover relevant analog response, saturation, dynamics, noise, and modulation. For digital circuits, check levels, vectors, state, reset, clock, timing, and firmware where applicable. Verify hybrid blocks and their interactions.
+3. Validate the graph against pinouts and electrical rules. Block automatic export for material open pins, inconsistent connections, or missing models. Locate uncertainties in the input. Treat external schematic readers as sources of proposals and require source evidence for each accepted pin, value, and suffix.
+4. Simulate the reviewed circuit in ngspice and compare compiled Vult against it. Check DC operating points, small-signal response, and transient behavior where relevant. Record device models and approximations so agreement with SPICE can be scoped to the reference circuit and conditions. For digital circuits, check levels, vectors, state, reset, clock, timing, and firmware where applicable. Verify hybrid blocks and their interactions.
 5. Render with the same stimulus, amplitude, frequency, settings, supply, initial state, load, and sample rate as the reference. Measure each output separately and disclose DC removal or listening gain.
 
 ## Criteria for a 1:1 claim
@@ -104,6 +104,7 @@ Preserve the 33-case controlled scan regression. Use independently drawn layouts
 - For different stimuli, use listening and per-signal descriptions. Add aggregate metrics when justified by the comparison. Use demos with unknown conditions for listening. Keep user files in the browser and preserve Tab navigation.
 - **Physical BMC011:** requires a unit, calibrated interface, and paired capture. Demos and generated audio remain available while the Hardware result is pending.
 - **Complete Monotron:** requires a reviewed netlist, block models, and verification of their composition. The R71/C21/R73 audit covers its isolated branch.
+- **LA-2A candidate:** start with a reviewed block and an independent electrical reference. A full model requires evidence for the T4 cell's level- and history-dependent response, transformer behavior, and variation between units. Use calibrated input/output captures with stepped levels and tone bursts to estimate those parameters, then validate on separate stimuli. Choose a real-time solver or a measured hybrid model once the reference exposes which behavior the DSP needs to reproduce.
 - Add multi-sheet, Pultec, LA-2A, catalog filters, advanced spectrum views, and ABX when supported by identified cases or hypotheses.
 
 ### Proposal cross-reference

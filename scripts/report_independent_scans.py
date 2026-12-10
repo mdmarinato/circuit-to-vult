@@ -28,6 +28,26 @@ CASES = (
 DPI = (144, 96, 72)
 
 
+def summarize(cases):
+    positives = [case for case in cases if not case["negative_control"]]
+    negatives = [case for case in cases if case["negative_control"]]
+    return {
+        "positive_cases": len(positives),
+        "correct_exports": sum(case["correct_export"] for case in positives),
+        "negative_cases": len(negatives),
+        "negative_controls_blocked": sum(case["negative_control_blocked"] for case in negatives),
+        "false_acceptances": sum(case["false_acceptance"] for case in cases),
+        "reviewed_correct_exports": sum(case["reviewed_correct_export"] for case in cases),
+        "reviewed_negative_controls_blocked": sum(
+            case["reviewed_negative_control_blocked"] for case in negatives),
+        "reviewed_false_acceptances": sum(case["reviewed_false_acceptance"] for case in cases),
+        "positive_fields": {
+            outcome: sum(case["field_results"][outcome] for case in positives)
+            for outcome in ("correct", "incorrect", "unresolved")
+        },
+    }
+
+
 def run(directory):
     results = []
     for name, capacitance, resistance, options, blocked in CASES:
@@ -94,22 +114,8 @@ if __name__ == "__main__":
     report = {
         "scope": "KiCad and authored vector RC layouts with operator-provided anchors, rasterized in the lab.",
         "cases": cases,
-        "summary": {
-            "positive_cases": sum(not case["negative_control"] for case in cases),
-            "correct_exports": sum(case["correct_export"] for case in cases),
-            "negative_cases": sum(case["negative_control"] for case in cases),
-            "negative_controls_blocked": sum(case["negative_control_blocked"] is True for case in cases),
-            "false_acceptances": sum(case["false_acceptance"] for case in cases),
-            "reviewed_correct_exports": sum(case.get("reviewed_correct_export", False) for case in cases),
-            "reviewed_negative_controls_blocked": sum(
-                case["reviewed_negative_control_blocked"] is True for case in cases),
-            "reviewed_false_acceptances": sum(case["reviewed_false_acceptance"] for case in cases),
-            "positive_fields": {
-                outcome: sum(case["field_results"][outcome] for case in cases
-                             if not case["negative_control"])
-                for outcome in ("correct", "incorrect", "unresolved")
-            },
-        },
+        "summary": summarize(cases),
+        "by_dpi": {dpi: summarize([case for case in cases if case["dpi"] == dpi]) for dpi in DPI},
         "rapidocr_enabled": os.environ.get("CIRCUIT_RAPIDOCR") == "1",
         "tesseract": subprocess.check_output(["tesseract", "--version"], text=True).splitlines()[0],
     }

@@ -433,10 +433,7 @@ def recover_native_rc_labels(image, native, report):
                                                        evidence, "native_reference"))}
         if len(agreements) == 1:
             evidence["candidate"] = agreements.pop()
-    draft = draft_components(parts)
-    if draft is not None:
-        report["draft_review"] = {key: report[key] for key in ("pdf_sha256", "image_size")}
-        report["draft_review"].update(confirmed=False, components=draft)
+    attach_review_draft(report)
 
 
 def locate_fields(image, pins):
@@ -638,6 +635,8 @@ def propose_scan(pdf, annotation):
         native = native.convert("L").resize(image.size, Image.Resampling.NEAREST)
         recover_native_rc_labels(image, native, report)
     crosscheck_native_labels(pdf, image, report)
+    # The last OCR pass can complete the labels after the routes were selected.
+    attach_review_draft(report)
     return report
 
 
@@ -754,6 +753,17 @@ def propose_aligned(image, region, anchors, metadata, *, ocr_image=None, symbol_
     elif 60 <= (source_dpi := image.info.get("source_dpi", 144)) <= 105:
         recover_low_dpi_fields(text_image, components, source_dpi)
     return report
+
+
+def attach_review_draft(report):
+    components = report.get("components")
+    if not components or "draft_review" in report:
+        return
+    draft = draft_components(components)
+    if draft is not None:
+        packet = {key: report[key] for key in ("pdf_sha256", "image_size", "deskew", "ink_mode")
+                  if key in report}
+        report["draft_review"] = {**packet, "confirmed": False, "components": draft}
 
 
 def draft_components(components):

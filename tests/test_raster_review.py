@@ -248,6 +248,21 @@ class RasterReviewTests(TestCase):
                     with self.assertRaisesRegex(ValueError, r"C1\.2: [1-9][0-9]* preview pixels without ink"):
                         review(scan, {**packet, "pdf_sha256": annotation["pdf_sha256"]})
 
+            def complete_labels(_pdf, _image, report):
+                for part in report.get("components", ()):
+                    label = {"C": ("C1", "220n"), "R": ("R1", "22k")}[part["kind"]]
+                    for field, value in zip(("id", "value"), label):
+                        part["fields"][field]["candidate"] = value
+
+            with patch("scripts.review_raster_rc.crosscheck_native_labels", side_effect=complete_labels):
+                annotation = prepare_scan(scan, image, selection, 72, 1, 0)
+                draft = propose_scan(scan, annotation)["draft_review"]
+                self.assertEqual(draft["ink_mode"], "low_dpi")
+                self.assertFalse(draft["confirmed"])
+                self.assertEqual(review(scan, {**draft, "confirmed": True})[1], reference)
+                annotation = prepare_scan(scan, opened, selection, 72, 1, 0)
+                self.assertNotIn("draft_review", propose_scan(scan, annotation))
+
     @skipUnless(find_spec("cv2"), "OpenCV is optional")
     def test_raster_detour_trace_does_not_turn_at_an_unmarked_crossing(self):
         from scripts.raster_wire_paths import OrthogonalTrace

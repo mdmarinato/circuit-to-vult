@@ -89,6 +89,14 @@ Run `make recognition-report` to generate `build/independent-scans.json`. The su
 
 With reference labels supplied to simulate manual entry, **12/12 intact cases exported** with Vult identical to the vector reference. This pass uses the proposed wire paths and rechecks them through the reviewed exporter. The report records the anchor coordinates and both export outcomes for each case. Ground anchors now sit on the wire, just inside the drawn endpoint, across the authored layouts and negative controls. Both export paths blocked **6/6 negative controls** in both OCR configurations. The crossed layout reports an OUT-to-ground conflict even when the four individual pin routes are available.
 
+| Source DPI | Exact export with OCR labels (Tesseract) | Exact export with OCR labels (Tesseract and RapidOCR) | Exact export with reference labels |
+| --- | ---: | ---: | ---: |
+| 144 | 1/4 | 2/4 | 4/4 |
+| 96 | 1/4 | 1/4 | 4/4 |
+| 72 | 0/4 | 0/4 | 4/4 |
+
+The report's `by_dpi` section records those denominators and field outcomes at each resolution. At 96 DPI, Tesseract suggested a capacitor value of `7m` for a source marked `220n`. The case remained incomplete. All 16 Tesseract fields at 72 DPI were unresolved. The low-resolution review can build a draft when later OCR passes complete the fields and every pin has one validated route. The draft still requires confirmation and the same wire checks on export.
+
 #### Automatic labels at 96 DPI and reviewed export at 72 DPI
 
 The rotated-label KiCad example now proposes all four labels at 96 DPI. Once every pin has a unique route, the fallback tests the two vertical resistor fields in separate crops. It uses a contrast-normalized resistor reference and a nearest-neighbor view of the source raster for the resistor value and capacitor reference. Each recovered field must agree across two scales. Chromium confirmed that the reviewer only needed to confirm the proposed labels and routes, after which the exported Vult matched the vector reference.

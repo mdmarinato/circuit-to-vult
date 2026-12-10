@@ -1,6 +1,6 @@
 # Circuit2DSP contributor guide
 
-Use [the roadmap](docs/roadmap.md) for product priorities, [the project record](docs/project.md) for results and operations, and [the catalog guide](database/README.md) for the record contract. Barton is the primary source, with the BMC011 as the active module. Monotron and Falstad have their own scopes.
+Use [the roadmap](docs/roadmap.md) for product priorities, [the project record](docs/project.md) for results and operations, and [the catalog guide](database/README.md) for the record contract. Circuit2DSP is a general-purpose circuit converter in development. Reference designs serve as proofs of concept for the shared workflow.
 
 ## Conversion and evidence
 
@@ -8,7 +8,7 @@ Use [the roadmap](docs/roadmap.md) for product priorities, [the project record](
 - Record three independent results for each revision. **Extraction** compares topology and values with the schematic. **Model** compares compiled Vult with an independent reference. **Hardware** compares against a paired capture. Audio demos are optional for cataloging and conversion.
 - Identify unreadable values, ambiguous pins, unsupported topologies, behavioral models, and estimates. Preserve recognized information and block export when essential evidence is missing.
 - Compare outputs individually with documented stimulus, controls, load, initial state, and sample rate. Use analytical references when available and ngspice for electrical measurements. Verify relevant digital levels, states, transitions, and timing for digital and hybrid circuits.
-- Choose small circuits that establish a capability and use catalog blockers to guide selection. Cover existing solver behavior with executable references before extending it.
+- Choose small circuits that exercise a reusable capability. Verify broad claims with independently drawn designs that share that capability. Cover existing solver behavior with executable references before extending it.
 - Record provenance, conditions, versions, and hashes needed for reproduction. Compare deterministic render hashes under the same conditions. Limit fidelity claims to measured branches, outputs, and conditions. Record source URLs and hashes and check item-level reuse rights.
 
 ## Verification and documentation

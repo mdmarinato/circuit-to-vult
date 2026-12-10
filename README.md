@@ -2,6 +2,8 @@
 
 Convert supported schematics and netlists to Vult DSP. Inspect the circuit, change component values, and listen before exporting.
 
+The long-term goal is to accept any circuit design through a common workflow, including analog, digital, and mixed-signal circuits. The built-in examples demonstrate individual capabilities. [Current coverage](docs/project.md#verified-coverage) · [Architecture direction](docs/roadmap.md#general-purpose-conversion)
+
 [Open Studio](https://circuit2dsp.mdmarinato.dpdns.org/) · [Download a release](https://github.com/mdmarinato/circuit-to-vult/releases/latest)
 
 ## Get started

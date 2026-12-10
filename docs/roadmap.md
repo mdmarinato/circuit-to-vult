@@ -2,6 +2,12 @@
 
 The workflow is **upload → convert → listen and download Vult**. Preserve circuit behavior under the same measured conditions. Expose the netlist and the evidence behind the result. Manual review can resolve missing values or connections when there is sufficient information.
 
+## General-purpose conversion
+
+The goal is to accept arbitrary analog, digital, and mixed-signal designs and generate Vult when their behavior can be modeled and verified. File recognition and DSP coverage can expand independently. When a design reaches a modeling limit, preserve its recognized graph and evidence and identify the unsupported part or behavior that blocks export.
+
+Use the same graph and review workflow for user uploads and reference cases. Add support by component model, circuit behavior, or input capability. Keep design-specific models and source matching scoped to their examples. Test each reusable capability on independently drawn circuits before claiming wider support. See [verified coverage](project.md#verified-coverage) for the current limits.
+
 ## Status and next work
 
 Resume development from `codex/circuit2dsp-foundation`. Start by reproducing the [independent scan baseline](project.md#independent-layout-recognition-baseline) with `make recognition-report`. Production currently runs the revision recorded in the [deployment record](project.md#current-deployment).
@@ -12,7 +18,7 @@ Resume development from `codex/circuit2dsp-foundation`. Start by reproducing the
 | Delivered | Reviewed export matches the reference on 12/12 independent RC cases. Six controls cover open wiring and conflicting anchors. [Independent scan results](project.md#independent-layout-recognition-baseline) |
 | Next | Improve OCR at 72 and 96 DPI using varied label layouts. Compare missing references and misread value suffixes by resolution. Require the six negative controls to stay blocked and the reviewed exports to keep matching their references. Confirm gains on separately drawn circuits before expanding OCR coverage. [Recognition benchmark](project.md#independent-layout-recognition-baseline) |
 | Next | Evaluate upload, review and listening on physical devices and with assistive technology. Gather calibrated paired BMC011 captures for hardware validation. [Validation protocol](physical-validation.md) |
-| Candidate | Add multi-sheet schematics and wider topology support when a reference circuit, expected pin graph and independent measurements are available. |
+| Candidate | Extend shared support for sheet hierarchy, nonlinear components, digital timing, and mixed-signal interfaces as independently verified examples become available. |
 
 ## Inputs
 
@@ -48,15 +54,15 @@ Publish examples with provenance, netlist, Vult, stimulus, and measured results.
 
 ## Source catalog and recognition
 
-- Use the Barton master list as the primary module source. Preserve official identity and category, technical classification, revision, dependencies, and file rights. Monotron and Falstad provide separate references. [Barton master list](https://www.bartonmusicalcircuits.com/synthstuff.html#master) · [Source catalog](../database/README.md)
+- Select references from the catalog and other sources by the capability each design can exercise. Preserve official identity and category, technical classification, revision, dependencies, and file rights. [Source catalog](../database/README.md)
 - Review each module's schematic and pinout, save a reference netlist, and prepare test cases. Distinguish consultation rights from redistribution and training rights. Record photos or examples with known conditions when available. Generated stimuli support conversion and testing without reference audio.
 - Measure 96 and 72 DPI degradation with tilt, noise, and compression. Add independent layouts and physical photos. Separate development and evaluation by circuit family before degrading the inputs. Track symbols, fields, pins, wires, and review corrections. Keep user uploads out of training by default.
 - Preserve the controlled scan benchmark and publish separate results for full modules and independent layouts. [Degraded scan benchmark](project.md#degraded-scan-benchmark) · [Independent-layout benchmark](project.md#independent-layout-recognition-baseline)
-- **Active module:** the BMC011 Wave Animator supports compatible color signal-page scans of the audited revision. Physical validation requires a paired capture. [Module README](../database/circuits/bmc011/README.md) · [Record](../database/circuits/bmc011/record.json)
+- **BMC011 reference:** the Wave Animator supports compatible color signal-page scans of the audited revision. Physical validation requires a paired capture. [Module README](../database/circuits/bmc011/README.md) · [Record](../database/circuits/bmc011/record.json)
 
 ## Integrated Studio direction
 
-Put the provenance and scope of evidence beside results that users can **listen to, inspect, and download**. Start with a working example and show supporting detail as needed. Freeforge continues to provide hosting and routing. Barton directs module selection. RC isolates converter behavior and measurement. Falstad supplies an independent oscillator reference, and the Monotron branch audit and behavioral player have separate scopes.
+Put the provenance and scope of evidence beside results that users can **listen to, inspect, and download**. Start with a working example and show supporting detail as needed. Freeforge continues to provide hosting and routing. Use RC for extraction and transfer-function checks, Falstad for an independent oscillator comparison, and the Monotron branch for a scoped pin-level audit.
 
 ### Conversion, verification, and interface contract
 
@@ -103,9 +109,9 @@ Preserve the 33-case controlled scan regression. Use independently drawn layouts
 - For paired trials, use the same stimulus, settings, and output. Record capture and synchronization. Enable waveform metrics where alignment and reference data support them. Report electrical amplitudes in calibrated units and treat listening gain separately.
 - For different stimuli, use listening and per-signal descriptions. Add aggregate metrics when justified by the comparison. Use demos with unknown conditions for listening. Keep user files in the browser and preserve Tab navigation.
 - **Physical BMC011:** requires a unit, calibrated interface, and paired capture. Demos and generated audio remain available while the Hardware result is pending.
-- **Complete Monotron:** requires a reviewed netlist, block models, and verification of their composition. The R71/C21/R73 audit covers its isolated branch.
-- **LA-2A candidate:** start with a reviewed block and an independent electrical reference. A full model requires evidence for the T4 cell's level- and history-dependent response, transformer behavior, and variation between units. Use calibrated input/output captures with stepped levels and tone bursts to estimate those parameters, then validate on separate stimuli. Choose a real-time solver or a measured hybrid model once the reference exposes which behavior the DSP needs to reproduce.
-- Add multi-sheet, Pultec, LA-2A, catalog filters, advanced spectrum views, and ABX when supported by identified cases or hypotheses.
+- A complete circuit can exercise block composition once each block has a reviewed netlist and a verified model. The Monotron R71/C21/R73 audit is an example of validating an isolated branch.
+- A circuit with history-dependent elements can exercise calibration from measured data. An LA-2A T4 cell is one possible example. Use calibrated input/output captures with stepped levels and tone bursts to estimate parameters, then validate on separate stimuli.
+- Add catalog filters, advanced spectrum views, and ABX when a tested workflow calls for them.
 
 ### Proposal cross-reference
 

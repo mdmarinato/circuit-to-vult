@@ -152,6 +152,10 @@ def read_field(image, bounds, pattern, alphabet, rotation=0, scale=None, psm=7):
     if scale is None:
         scale = 3 if rotation else 4
     crop = scaled_label_crop(image, bounds, rotation, scale)
+    return recognize_label(crop, pattern, alphabet, psm=psm)
+
+
+def recognize_label(crop, pattern, alphabet, *, psm=7):
     data = BytesIO()
     ImageOps.expand(crop, border=15, fill=255).save(data, format="PNG")
     result = subprocess.run(
@@ -163,6 +167,28 @@ def read_field(image, bounds, pattern, alphabet, rotation=0, scale=None, psm=7):
     raw = result.stdout.decode().strip()
     candidate = raw.replace("K", "k")
     return {"raw": raw, "candidate": candidate if pattern.fullmatch(candidate) else None}
+
+
+def read_source_label(native, bounds, pattern, alphabet, *, preview_size, rotation, scale, cutoff):
+    """Sample the label once from the scan grid, keeping the evidence box in preview coordinates."""
+    left, top, right, bottom = bounds
+    width, height = preview_size
+    x_scale, y_scale = native.width / width, native.height / height
+    crop = native.transform(
+        ((right - left) * scale, (bottom - top) * scale), Image.Transform.EXTENT,
+        (left * x_scale, top * y_scale, right * x_scale, bottom * y_scale),
+        Image.Resampling.BICUBIC,
+    )
+    crop = ImageOps.autocontrast(crop.rotate(rotation, expand=True))
+    if cutoff is not None:
+        crop = crop.point(lambda pixel: 0 if pixel < cutoff else 255)
+    return recognize_label(crop, pattern, alphabet)
+
+
+def source_label_reader(preview_size, source_dpi):
+    # The coarsest source lacks enough gray samples to binarize small strokes reliably.
+    cutoff, scales = (None, (2, 3)) if source_dpi < 80 else (170, (4, 5))
+    return partial(read_source_label, preview_size=preview_size, cutoff=cutoff), scales
 
 
 def suggest_fields(pdf, annotation):
@@ -280,7 +306,7 @@ def original_field_crops(evidence):
     ))[:8]
 
 
-def retry_unresolved_fields(image, components, method, reader):
+def retry_unresolved_fields(image, components, method, reader, *, scales=(3, 4)):
     for part in components:
         for field, evidence in part["fields"].items():
             if evidence["candidate"] is not None:
@@ -290,11 +316,11 @@ def retry_unresolved_fields(image, components, method, reader):
             for box, rotation in original_field_crops(evidence):
                 retries = [
                     reader(image, box, *options, rotation=rotation, scale=scale)
-                    for scale in (3, 4)
+                    for scale in scales
                 ]
                 evidence["readings"].extend(
-                    {"box": list(box), "rotation": rotation, "pass": method, **retry}
-                    for retry in retries
+                    {"box": list(box), "rotation": rotation, "pass": method, "scale": scale, **retry}
+                    for scale, retry in zip(scales, retries)
                 )
                 if retries[0]["candidate"] and retries[0]["candidate"] == retries[1]["candidate"]:
                     candidates.add(retries[0]["candidate"])
@@ -722,6 +748,15 @@ def propose_scan(pdf, annotation):
         offset_image = native.resize(image.size, Image.Resampling.LANCZOS)
     crosscheck_native_labels(pdf, image, report)
     recover_offset_labels(image, offset_image, report)
+    if (native is not None and "draft_review" not in report and not report.get("deskew")
+            and (parts := report.get("components")) and all(
+                len(pin["candidate_paths"]) == 1 for part in parts for pin in part["pins"]
+            )):
+        reader, scales = source_label_reader(image.size, source_dpi)
+        try:
+            retry_unresolved_fields(native, parts, "source_crop", reader, scales=scales)
+        except subprocess.SubprocessError:
+            logging.getLogger(__name__).warning("Source-grid OCR failed", exc_info=True)
     # The last OCR pass can complete the labels after the routes were selected.
     attach_review_draft(report)
     return report

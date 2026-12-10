@@ -10,7 +10,7 @@ import sys
 from PIL import Image
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from scripts.review_raster_rc import read_field
+from scripts.review_raster_rc import read_field, source_label_reader
 
 
 SOURCE_SHA256 = "d861b31e56d87ae8ae02f956c4debf2a22af8ade55fc1414e879b6d3a912da58"
@@ -34,12 +34,23 @@ def measure(source):
             (1000, round(image.height * 1000 / image.width)), Image.Resampling.LANCZOS)
     for dpi in (144, 96, 72):
         ratio = dpi / 144
-        scan = preview.resize(tuple(round(size * ratio) for size in preview.size), Image.Resampling.LANCZOS)
-        scan = scan.resize(preview.size, Image.Resampling.BICUBIC)
+        native = preview.resize(tuple(round(size * ratio) for size in preview.size), Image.Resampling.LANCZOS)
+        scan = native.resize(preview.size, Image.Resampling.BICUBIC)
         for expected, bounds, pattern, alphabet in FIELDS:
-            result = read_field(scan, bounds, re.compile(pattern), alphabet)
-            yield {"effective_dpi": dpi, "expected": expected, "box": bounds,
-                   "matches": result["candidate"] == expected, **result}
+            pattern = re.compile(pattern)
+            result = read_field(scan, bounds, pattern, alphabet)
+            field = {"effective_dpi": dpi, "expected": expected, "box": bounds,
+                     "matches": result["candidate"] == expected, **result}
+            if dpi < 144:
+                reader, scales = source_label_reader(preview.size, dpi)
+                readings = [{"scale": scale, **reader(native, bounds, pattern, alphabet,
+                                                       rotation=0, scale=scale)}
+                            for scale in scales]
+                first, second = (reading["candidate"] for reading in readings)
+                candidate = first if first == second else None
+                field["source_crop"] = {"candidate": candidate, "matches": candidate == expected,
+                                        "readings": readings}
+            yield field
 
 
 if __name__ == "__main__":

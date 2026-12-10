@@ -20,7 +20,9 @@ from test_vector_topology import vector_fixture
 from scripts.review_raster_rc import (
     candidate_paths,
     crosscheck_native_field,
+    field_options,
     propose_scan,
+    read_source_label,
     retry_unresolved_fields,
     review,
     suggest_fields,
@@ -29,6 +31,19 @@ from scripts.review_raster_rc import (
 
 
 FIXTURES = ROOT / "fixtures/raster"
+
+
+def draw_labeled_rc(labels, font_size):
+    image = Image.new("L", (430, 250), 255)
+    draw = ImageDraw.Draw(image)
+    draw.rectangle((121, 94, 153, 106), outline=0, width=2)
+    for path in (((50, 100), (121, 100)), ((153, 100), (317, 100)), ((255, 100), (255, 148)),
+                 ((242, 148), (268, 148)), ((242, 157), (268, 157)), ((255, 157), (255, 210))):
+        draw.line(path, fill=0, width=2)
+    font = ImageFont.load_default(size=font_size)
+    for position, text in labels:
+        draw.text(position, text, font=font, fill=0)
+    return image
 
 
 class RasterReviewTests(TestCase):
@@ -59,6 +74,17 @@ class RasterReviewTests(TestCase):
         reference["candidate"] = None
         retry_unresolved_fields(image, [part], "rapidocr", conflicting_read)
         self.assertIsNone(reference["candidate"])
+
+    def test_source_ocr_maps_preview_crop_before_rotation(self):
+        source = Image.new("L", (10, 8), 255)
+        ImageDraw.Draw(source).rectangle((1, 2, 2, 4), fill=0)
+        with patch("scripts.review_raster_rc.recognize_label") as recognize:
+            read_source_label(source, (2, 6, 10, 15), *field_options("R", "id"),
+                              preview_size=(20, 24), rotation=90, scale=2, cutoff=None)
+        crop = recognize.call_args.args[0]
+        self.assertEqual(crop.size, (18, 16))
+        self.assertEqual(crop.getpixel((9, 2)), 255)
+        self.assertEqual(crop.getpixel((9, 13)), 0)
 
     def test_native_label_crosscheck_preserves_conflicting_or_weak_evidence(self):
         box = [3, 4, 12, 10]
@@ -265,16 +291,8 @@ class RasterReviewTests(TestCase):
 
     @skipUnless(find_spec("cv2") and shutil.which("tesseract"), "proposal tools are optional")
     def test_low_dpi_reads_offset_labels_and_preserves_review_gate(self):
-        image = Image.new("L", (430, 250), 255)
-        draw = ImageDraw.Draw(image)
-        draw.rectangle((121, 94, 153, 106), outline=0, width=2)
-        for path in (((50, 100), (121, 100)), ((153, 100), (317, 100)), ((255, 100), (255, 148)),
-                     ((242, 148), (268, 148)), ((242, 157), (268, 157)), ((255, 157), (255, 210))):
-            draw.line(path, fill=0, width=2)
-        font = ImageFont.load_default(size=20)
-        for position, text in (((106, 111), "R8"), ((106, 132), "68k"),
-                               ((195, 125), "C4"), ((188, 149), "47n")):
-            draw.text(position, text, font=font, fill=0)
+        image = draw_labeled_rc((((106, 111), "R8"), ((106, 132), "68k"),
+                                 ((195, 125), "C4"), ((188, 149), "47n")), font_size=20)
         selection = {"symbol_region": [49, 74, 320, 220],
                      "net_anchors": {"in": [54, 100], "out": [311, 100], "0": [255, 207]}}
         expected = "C4 out 0 47n\nR8 in out 68k\n"
@@ -294,6 +312,21 @@ class RasterReviewTests(TestCase):
 
                     annotation = prepare_scan(scan, opened, selection, dpi, 1, 0)
                     self.assertNotIn("draft_review", propose_scan(scan, annotation))
+
+    @skipUnless(find_spec("cv2") and shutil.which("tesseract"), "proposal tools are optional")
+    def test_direct_source_crop_recovers_a_small_resistor_reference_at_96_dpi(self):
+        image = draw_labeled_rc((((125, 61), "R3"), ((120, 77), "39k"),
+                                 ((277, 131), "C6"), ((275, 147), "56n")), font_size=16)
+        selection = {"symbol_region": [49, 49, 320, 220],
+                     "net_anchors": {"in": [54, 100], "out": [311, 100], "0": [255, 207]}}
+        expected = "C6 out 0 56n\nR3 in out 39k\n"
+        reference = analyze_netlist(expected.encode())["source"]
+        with TemporaryDirectory() as directory:
+            scan = Path(directory) / "small-labels.pdf"
+            annotation = prepare_scan(scan, image, selection, 96, 1, 0)
+            draft = propose_scan(scan, annotation)["draft_review"]
+            self.assertFalse(draft["confirmed"])
+            self.assertEqual(review(scan, {**draft, "confirmed": True}), (expected, reference))
 
     @skipUnless(find_spec("cv2"), "OpenCV is optional")
     def test_raster_detour_trace_does_not_turn_at_an_unmarked_crossing(self):

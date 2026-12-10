@@ -81,7 +81,7 @@ The same 12 drafts match the reference Vult, all 11 open-pin cases withhold a dr
 
 The Hidden Data Centre LPG/VCA is a separate field-reading benchmark. Its published image shows the KiCad feedback pair R5 (100 kΩ) and C2 (100 pF). The two components share the op-amp output and inverting-input nodes. The check reads four manually bounded fields at controlled reductions of the published raster. It does not infer wiring or export this active circuit. The repository also contains a 72 DPI raster PDF of a different LTspice drawing. [Published KiCad image](https://github.com/thehiddendatacentre/Single_Supply_Synth_Circuits/blob/bd3cfff1c277d348f0425132961e2a2fec6823a2/LPG_VCA/LPG_VCA.png) · [Native KiCad schematic](https://github.com/thehiddendatacentre/Single_Supply_Synth_Circuits/blob/bd3cfff1c277d348f0425132961e2a2fec6823a2/LPG_VCA/LPG_VCA/LPG_VCA.sch)
 
-Download the pinned PNG from that source and run `python scripts/check_external_rc_fields.py /path/to/LPG_VCA.png`. The script checks its SHA-256 before running. Its baseline matches 4/4 fields at 144 DPI, 2/4 at 96 DPI and 1/4 at 72 DPI. The upstream file is fetched separately and is not bundled.
+Download the pinned PNG from that source and run `python scripts/check_external_rc_fields.py /path/to/LPG_VCA.png`. The script checks its SHA-256 before running. On Tesseract 5.5.0, baseline OCR matches 4/4 fields at 144 DPI, 2/4 at 96 DPI and 1/4 at 72 DPI. A second reading directly from the low-resolution raster raises the combined coverage to 4/4 at 96 DPI by recovering both references and to 2/4 at 72 DPI by recovering `100pF`. The report shows the baseline and source readings for each crop. The upstream file is fetched separately and is not bundled.
 
 ### Independent-layout recognition baseline
 
@@ -102,6 +102,12 @@ The report's `by_dpi` section records those denominators and field outcomes at e
 When the first label search is incomplete and all pin routes are unique, the reviewer also looks below components with horizontal pins and to the left of components with vertical pins. It accepts a reference and value together when two readings agree and both words fit within the crop. At reduced resolution, the second reading uses a rendering at the source resolution. A lone value in an incomplete proposal also needs corroboration on the source grid. In the independent benchmark this left the earlier `7m` misreading of `220n` unresolved while keeping both exact Tesseract exports.
 
 A separately drawn RC regression places the resistor labels below its body and the capacitor labels to its left. At 72 and 96 DPI, the earlier reviewer did not produce a draft. The new pass proposes `R8 68k` and `C4 47n` at both resolutions and the reviewed Vult equals the reference netlist's output. Opening the ground wire blocks the draft at both resolutions. This test uses one layout at two resolutions, with operator-provided anchors.
+
+#### Direct source crops for small labels
+
+For a low-resolution proposal with one route per pin, the final OCR pass can map an unresolved label box back to the source raster and enlarge it in one step. It accepts a complete field when two scale readings agree and preserves the preview coordinates used by the evidence panel. The independent-layout benchmark still exports 2/12 with Tesseract alone and 12/12 with reference labels. Both paths block all six negative controls.
+
+A smaller-label variant of the drawn RC fixture at 96 DPI recovers `R3` through this pass. The earlier reviewer left that reference unresolved. The confirmed draft exports the Vult generated from the reference netlist with `R3 39k` and `C6 56n`. At 72 DPI this variant still has unresolved labels.
 
 #### Automatic labels at 96 DPI and reviewed export at 72 DPI
 

@@ -95,7 +95,13 @@ With reference labels supplied to simulate manual entry, **12/12 intact cases ex
 | 96 | 1/4 | 1/4 | 4/4 |
 | 72 | 0/4 | 0/4 | 4/4 |
 
-The report's `by_dpi` section records those denominators and field outcomes at each resolution. At 96 DPI, Tesseract suggested a capacitor value of `7m` for a source marked `220n`. The case remained incomplete. All 16 Tesseract fields at 72 DPI were unresolved. The low-resolution review can build a draft when later OCR passes complete the fields and every pin has one validated route. The draft still requires confirmation and the same wire checks on export.
+The report's `by_dpi` section records those denominators and field outcomes at each resolution. All 16 Tesseract fields at 72 DPI were unresolved in this suite. The low-resolution review can build a draft when later OCR passes complete the fields and every pin has one proposed route. The draft still requires confirmation and the same wire checks on export.
+
+#### Labels below or to the left of a symbol
+
+When the first label search is incomplete and all pin routes are unique, the reviewer also looks below components with horizontal pins and to the left of components with vertical pins. It accepts a reference and value together when two readings agree and both words fit within the crop. At reduced resolution, the second reading uses a rendering at the source resolution. A lone value in an incomplete proposal also needs corroboration on the source grid. In the independent benchmark this left the earlier `7m` misreading of `220n` unresolved while keeping both exact Tesseract exports.
+
+A separately drawn RC regression places the resistor labels below its body and the capacitor labels to its left. At 72 and 96 DPI, the earlier reviewer did not produce a draft. The new pass proposes `R8 68k` and `C4 47n` at both resolutions and the reviewed Vult equals the reference netlist's output. Opening the ground wire blocks the draft at both resolutions. This test uses one layout at two resolutions, with operator-provided anchors.
 
 #### Automatic labels at 96 DPI and reviewed export at 72 DPI
 

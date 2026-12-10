@@ -449,7 +449,13 @@ def locate_fields(image, pins):
     left, top, right, bottom = bounds
     if not (0 <= left < right <= image.width and 0 <= top < bottom <= image.height):
         return []
-    crop = image.crop(bounds).resize(((right - left) * 3, (bottom - top) * 3), Image.Resampling.BICUBIC)
+    return [box for _, box in read_label_words(image, bounds, scale=3)]
+
+
+def read_label_words(image, bounds, *, scale):
+    left, top, right, bottom = bounds
+    crop = image.crop(bounds).resize(((right - left) * scale, (bottom - top) * scale),
+                                    Image.Resampling.BICUBIC)
     data = BytesIO()
     crop.save(data, format="PNG")
     result = subprocess.run(
@@ -457,15 +463,83 @@ def locate_fields(image, pins):
         input=data.getvalue(), capture_output=True, check=True, timeout=15,
         env={"OMP_THREAD_LIMIT": "1", **os.environ},
     )
-    boxes = []
+    words = []
     for word in csv.DictReader(StringIO(result.stdout.decode()), delimiter="\t"):
         if word["level"] != "5" or not word["text"].strip():
             continue
         dx, dy, w, h = (int(word[key]) for key in ("left", "top", "width", "height"))
-        boxes.append([max(left, left + dx // 3 - 2), max(top, top + dy // 3 - 2),
-                      min(right, left + (dx + w + 2) // 3 + 2),
-                      min(bottom, top + (dy + h + 2) // 3 + 2)])
-    return boxes
+        box = [max(left, left + dx // scale - 2), max(top, top + dy // scale - 2),
+               min(right, left + (dx + w + scale - 1) // scale + 2),
+               min(bottom, top + (dy + h + scale - 1) // scale + 2)]
+        words.append((word["text"].strip(), box))
+    return words
+
+
+def recover_offset_labels(image, native, report):
+    """Read a reference and value together from the opposite side of a symbol."""
+    if report.get("deskew") or "draft_review" in report:
+        return
+    parts = report.get("components", ())
+    if any(len(pin["candidate_paths"]) != 1 for part in parts for pin in part["pins"]):
+        return
+    for part in parts:
+        fields = part["fields"]
+        if all(field["candidate"] for field in fields.values()):
+            continue
+        left, top, right, bottom = part["box"]
+        x, y = (left + right) // 2, (top + bottom) // 2
+        if horizontal_pin_pair(part):
+            bounds = (x - 39, bottom + 2, x + 40, bottom + 52)
+        else:
+            bounds = (left - 61, y - 27, left - 2, y + 27)
+        left, top, right, bottom = bounds
+        bounds = (max(left, 0), max(top, 0), min(right, image.width), min(bottom, image.height))
+        left, top, right, bottom = bounds
+        if left >= right or top >= bottom:
+            continue
+
+        pairs = []
+        for source, scale in ((image, 3), (native, 4)):
+            words = read_label_words(source, bounds, scale=scale)
+            pair = {}
+            for field, evidence in fields.items():
+                pattern, _ = field_options(part["kind"], field)
+                matching = []
+                for raw, box in words:
+                    value = raw.replace("K", "k")
+                    x0, y0, x1, y1 = box
+                    # A word touching the crop can be missing digits or its unit suffix.
+                    if left < x0 < x1 < right and top < y0 < y1 < bottom and pattern.fullmatch(value):
+                        matching.append(value)
+                        evidence["readings"].append({"raw": raw, "box": box, "candidate": value,
+                                                     "scale": scale, "pass": "offset_pair"})
+                if len(matching) == 1:
+                    pair[field] = matching[0]
+            pairs.append(pair if len(words) == 2 and len(pair) == 2 else {})
+        first, second = pairs
+        if first and first == second and all(fields[key]["candidate"] in (None, value)
+                                             for key, value in first.items()):
+            for field, value in first.items():
+                fields[field]["candidate"] = value
+
+
+def crosscheck_unconfirmed_values(native, report):
+    """Check lone value readings from partial proposals on the source grid."""
+    if report.get("deskew") or "draft_review" in report:
+        return
+    for part in report["components"]:
+        evidence = part["fields"]["value"]
+        candidate = evidence["candidate"]
+        if candidate is None:
+            continue
+        supporting = [item for item in evidence["readings"] if item["candidate"] == candidate]
+        if len(supporting) != 1 or candidate in supporting[0].get("scale_checks", []):
+            continue
+        original = supporting[0]
+        checked = corroborate_label(native, original["box"], part["kind"], "value",
+                                    original.get("rotation", 0), (3, 5), evidence, "native_value")
+        if checked != candidate:
+            evidence["candidate"] = None
 
 
 def suggest_pins(pdf, annotation):
@@ -475,6 +549,11 @@ def suggest_pins(pdf, annotation):
 
 def is_standard_rc_body(width, height):
     return max(width, height) >= 1.4 * min(width, height) and max(width, height) <= 40
+
+
+def horizontal_pin_pair(part):
+    left, top, right, bottom = part["box"]
+    return (right - left > bottom - top) == (part["kind"] == "R")
 
 
 def probe_pins(ink, bodies):
@@ -489,7 +568,7 @@ def probe_pins(ink, bodies):
         w, h = right - left, bottom - top
         if not is_standard_rc_body(w, h):
             raise ValueError("Expected an orthogonal, standard-size KiCad RC body.")
-        horizontal = (w > h) == (kind == "R")
+        horizontal = horizontal_pin_pair(body)
         x, y = (left + right) // 2, (top + bottom) // 2
         center, cross = (x, y) if horizontal else (y, x)
         extent = width if horizontal else height
@@ -614,6 +693,8 @@ def propose_scan(pdf, annotation):
     if report.get("anchor_conflicts"):
         return report
     source_dpi = image.info.get("source_dpi", 144)
+    native = None
+    offset_image = image
     if 60 <= source_dpi < 80 and "draft_review" not in report:
         def routed_pins(proposal):
             return sum(len(pin["candidate_paths"]) == 1 for part in proposal.get("components", [])
@@ -629,12 +710,18 @@ def propose_scan(pdf, annotation):
                 return retry
             if routed_pins(retry) == 4:
                 report = retry
-    if 80 <= source_dpi <= 105 and "draft_review" not in report and report.get("components"):
-        with pdfplumber.open(pdf) as doc:
-            native = doc.pages[0].to_image(resolution=round(source_dpi), antialias=False).original
-        native = native.convert("L").resize(image.size, Image.Resampling.NEAREST)
-        recover_native_rc_labels(image, native, report)
+    if 60 <= source_dpi <= 105 and "draft_review" not in report and report.get("components"):
+        if native is None:
+            with pdfplumber.open(pdf) as doc:
+                native = doc.pages[0].to_image(resolution=round(source_dpi), antialias=False).original
+        native = native.convert("L")
+        source_grid = native.resize(image.size, Image.Resampling.NEAREST)
+        crosscheck_unconfirmed_values(source_grid, report)
+        if source_dpi >= 80:
+            recover_native_rc_labels(image, source_grid, report)
+        offset_image = native.resize(image.size, Image.Resampling.LANCZOS)
     crosscheck_native_labels(pdf, image, report)
+    recover_offset_labels(image, offset_image, report)
     # The last OCR pass can complete the labels after the routes were selected.
     attach_review_draft(report)
     return report

@@ -11,10 +11,10 @@ from unittest import TestCase, skipUnless
 from unittest.mock import patch
 
 import numpy as np
-from PIL import Image, ImageDraw
+from PIL import Image, ImageDraw, ImageFont
 
 from circuit_graph import parse_netlist
-from converter import ROOT, analyze
+from converter import ROOT, analyze, analyze_netlist
 from scripts.check_degraded_scans import prepare_scan
 from test_vector_topology import vector_fixture
 from scripts.review_raster_rc import (
@@ -262,6 +262,38 @@ class RasterReviewTests(TestCase):
                 self.assertEqual(review(scan, {**draft, "confirmed": True})[1], reference)
                 annotation = prepare_scan(scan, opened, selection, 72, 1, 0)
                 self.assertNotIn("draft_review", propose_scan(scan, annotation))
+
+    @skipUnless(find_spec("cv2") and shutil.which("tesseract"), "proposal tools are optional")
+    def test_low_dpi_reads_offset_labels_and_preserves_review_gate(self):
+        image = Image.new("L", (430, 250), 255)
+        draw = ImageDraw.Draw(image)
+        draw.rectangle((121, 94, 153, 106), outline=0, width=2)
+        for path in (((50, 100), (121, 100)), ((153, 100), (317, 100)), ((255, 100), (255, 148)),
+                     ((242, 148), (268, 148)), ((242, 157), (268, 157)), ((255, 157), (255, 210))):
+            draw.line(path, fill=0, width=2)
+        font = ImageFont.load_default(size=20)
+        for position, text in (((106, 111), "R8"), ((106, 132), "68k"),
+                               ((195, 125), "C4"), ((188, 149), "47n")):
+            draw.text(position, text, font=font, fill=0)
+        selection = {"symbol_region": [49, 74, 320, 220],
+                     "net_anchors": {"in": [54, 100], "out": [311, 100], "0": [255, 207]}}
+        expected = "C4 out 0 47n\nR8 in out 68k\n"
+        reference = analyze_netlist(expected.encode())["source"]
+
+        opened = image.copy()
+        ImageDraw.Draw(opened).rectangle((251, 184, 259, 192), fill=255)
+        with TemporaryDirectory() as directory:
+            scan = Path(directory) / "offset-labels.pdf"
+            for dpi in (72, 96):
+                with self.subTest(dpi=dpi):
+                    annotation = prepare_scan(scan, image, selection, dpi, 1, 0)
+                    report = propose_scan(scan, annotation)
+                    draft = report["draft_review"]
+                    self.assertFalse(draft["confirmed"])
+                    self.assertEqual(review(scan, {**draft, "confirmed": True}), (expected, reference))
+
+                    annotation = prepare_scan(scan, opened, selection, dpi, 1, 0)
+                    self.assertNotIn("draft_review", propose_scan(scan, annotation))
 
     @skipUnless(find_spec("cv2"), "OpenCV is optional")
     def test_raster_detour_trace_does_not_turn_at_an_unmarked_crossing(self):

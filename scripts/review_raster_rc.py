@@ -529,11 +529,11 @@ def label_ink_boxes(image, bounds):
     return boxes
 
 
-def has_decimal_ink(image, box):
+def has_decimal_ink(image, box, rotation=0):
     """Find a small baseline mark between larger strokes in a value crop."""
     import cv2
 
-    gray = np.asarray(image.crop(box))
+    gray = np.asarray(image.crop(box).rotate(rotation, expand=True))
     # A light decimal point can disappear at the stroke threshold.
     for cutoff in (170, 195):
         _, _, stats, _ = cv2.connectedComponentsWithStats((gray < cutoff).astype(np.uint8))
@@ -560,19 +560,54 @@ def read_ink_label(native, box, pattern, alphabet, *, rotation, scale, reader, d
     return reading
 
 
-def recover_label_ink(image, native, parts, reader, scales):
+def recover_rotated_label_ink(image, native, region, part, reader, scales):
+    left, top, _, _ = region
+    transposed = image.crop(region).transpose(Image.Transpose.TRANSPOSE)
+    boxes = [(left + y0, top + x0, left + y1, top + x1)
+             for x0, y0, x1, y1 in label_ink_boxes(transposed, (0, 0, *transposed.size))]
+    if len(boxes) != 2:
+        return
+    pairs = set()
+    for rotation in (90, 270):
+        fields = {name: {"candidate": None, "readings": []} for name in part["fields"]}
+        decimal_boxes = {box for box in boxes if has_decimal_ink(image, box, rotation)}
+        guarded_reader = partial(read_ink_label, reader=reader, decimal_boxes=decimal_boxes)
+        retry_unresolved_fields(native, [{**part, "fields": fields}], "rotated_ink_crop", guarded_reader,
+                                scales=scales, crops=[(box, rotation) for box in boxes])
+        for name, field in fields.items():
+            part["fields"][name]["readings"].extend(field["readings"])
+        if all(field["candidate"] for field in fields.values()):
+            reference, value = fields["id"], fields["value"]
+            reference_boxes, value_boxes = (
+                {tuple(reading["box"]) for reading in field["readings"]
+                 if reading["candidate"] == field["candidate"]}
+                for field in (reference, value)
+            )
+            if reference_boxes.isdisjoint(value_boxes):
+                pairs.add((reference["candidate"], value["candidate"]))
+    if len(pairs) == 1:
+        pair = dict(zip(("id", "value"), next(iter(pairs))))
+        if all(part["fields"][name]["candidate"] in (None, value) for name, value in pair.items()):
+            for name, value in pair.items():
+                part["fields"][name]["candidate"] = value
+
+
+def recover_label_ink(image, native, parts, reader, scales, source_dpi):
     """Try ink-based crops after OCR segmentation leaves fields unresolved."""
     for part in parts:
         if all(field["candidate"] for field in part["fields"].values()):
             continue
         left, top, right, bottom = part["box"]
         x, y = (left + right) // 2, (top + bottom) // 2
-        if horizontal_pin_pair(part):
-            bounds = (x - 39, top - 53, x + 47, top - 1)
+        horizontal = horizontal_pin_pair(part)
+        if horizontal:
+            bounds = (x - 52, top - 53, x + 52, top - 1)
         else:
             bounds = (right + 1, y - 29, right + 62, y + 35)
         left, top, right, bottom = bounds
         region = (max(left, 0), max(top, 0), min(right, image.width), min(bottom, image.height))
+        if region[0] >= region[2] or region[1] >= region[3]:
+            continue
         boxes = label_ink_boxes(image, region)[:8]
         decimal_boxes = {box for box in boxes if has_decimal_ink(image, box)}
         value = part["fields"]["value"]
@@ -581,6 +616,8 @@ def recover_label_ink(image, native, parts, reader, scales):
         guarded_reader = partial(read_ink_label, reader=reader, decimal_boxes=decimal_boxes)
         retry_unresolved_fields(native, [part], "ink_crop", guarded_reader, scales=scales,
                                 crops=[(box, 0) for box in boxes])
+        if horizontal and source_dpi >= 80 and any(not field["candidate"] for field in part["fields"].values()):
+            recover_rotated_label_ink(image, native, region, part, reader, scales)
 
 
 def recover_offset_labels(image, native, report):
@@ -837,7 +874,7 @@ def propose_scan(pdf, annotation):
         reader, scales = source_label_reader(image.size, source_dpi)
         try:
             retry_unresolved_fields(native, parts, "source_crop", reader, scales=scales)
-            recover_label_ink(offset_image, native, parts, reader, scales)
+            recover_label_ink(offset_image, native, parts, reader, scales, source_dpi)
         except subprocess.SubprocessError:
             logging.getLogger(__name__).warning("Source-grid OCR failed", exc_info=True)
     # The last OCR pass can complete the labels after the routes were selected.

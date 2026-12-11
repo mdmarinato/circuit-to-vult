@@ -13,12 +13,19 @@ The origin hostname also accepts public requests. Routing it exclusively through
 | Input | Result |
 | --- | --- |
 | Vector RC, series RLC, ideal Sallen-Key and two-page ladder | Graph and model checks use native KiCad or netlist fixtures. Studio compares compiled Vult with browser impulse responses and ngspice. |
+| Series RLC text netlists | OUT across the grounded capacitor, resistor, or inductor yields low-pass, band-pass, or high-pass Vult. The other two elements can exchange positions in the series path. |
 | Two intact RC scans at 144 DPI | Both drafts match all four pin assignments, values and reference Vult at baseline and at 85%, 70%, 55% and 40% contrast. |
 | Lower resolution and rotation | Small-angle alignment and one-pixel wire offsets are handled during proposal generation. Some degraded scans still require manual OCR correction or a better source scan. See the benchmark below. |
 | Open resistor pin | All eleven conditions withhold the draft. |
 | Alternate RC values | The 144 DPI rotated-label fixture recovers 22 kΩ and 220 nF from pixels and exports the reference Vult after confirmation. |
 
 The production revision passed 67 Python tests and the Chromium checks for Studio import, review, compilation, audition and export. The fixtures cover specific RC layouts. Performance on arbitrary scanned pages remains unmeasured.
+
+### Series RLC output models
+
+The exporter verifies one resistor, one inductor, and one capacitor on a single path from IN through OUT to ground. It computes the transfer function as the impedance from OUT to ground divided by the total series impedance and applies the bilinear transform at 48 kHz. Series RLC band-pass and high-pass are available in the Studio picker and as text netlists. [Band-pass netlist](../examples/series_rlc_band_pass.cir) · [High-pass netlist](../examples/series_rlc_high_pass.cir)
+
+The Studio verification compares the compiled Vult impulse with its browser solver and compares gain and phase with ngspice at five bilinear-mapped frequencies from 125 Hz to 12 kHz. The tests cover 300 Ω, 100 nF, and both 100 mH and 200 mH. They also check DC gain, audition, and download through Workbench.
 
 ## Degraded scan benchmark
 
@@ -97,6 +104,12 @@ With reference labels supplied to simulate manual entry, **12/12 intact cases ex
 
 The report's `by_dpi` section records those denominators and field outcomes at each resolution. All 16 Tesseract fields at 72 DPI were unresolved in this suite. The low-resolution review can build a draft when later OCR passes complete the fields and every pin has one proposed route. The draft still requires confirmation and the same wire checks on export.
 
+#### Additional low-resolution layouts
+
+The report's `held_out` section keeps a separate denominator for two new drawings and an open-ground control. It varies resolution, contrast, and tilt. The 96 DPI scans use 80% contrast. The 72 DPI scans use 65% contrast and a 0.7° tilt. The layouts exercise quarter-turn resistor labels, a compact high-pass layout, and decimal values. Each case records incorrect numeric tokens and suffixes separately from unresolved readings.
+
+With Tesseract 5.5.0, the previous reviewer produced 0/4 exact exports from OCR labels. The wider label search and quarter-turn pass recover both 96 DPI exports. The 72 DPI cases require typed labels before confirmation. Reviewed exports match the reference for all four intact cases. Both open-ground cases stay blocked, along with the six controls in the original benchmark. The quarter-turn pass requires a reference and a value from different crops in one orientation.
+
 #### Labels below or to the left of a symbol
 
 When the first label search is incomplete and all pin routes are unique, the reviewer also looks below components with horizontal pins and to the left of components with vertical pins. It accepts a reference and value together when two readings agree and both words fit within the crop. At reduced resolution, the second reading uses a rendering at the source resolution. A lone value in an incomplete proposal also needs corroboration on the source grid. In the independent benchmark this left the earlier `7m` misreading of `220n` unresolved while keeping both exact Tesseract exports.
@@ -173,7 +186,7 @@ npm ci
 make verify
 ```
 
-The Circuit2DSP check requires Playwright for Node, Chromium and the ngspice shared library. Playwright is pinned in package-lock.json. Chromium defaults to `/usr/bin/chromium` and can be set with `CHROMIUM_PATH`. It compares 48 kHz impulse responses from the browser solver and compiled Vult, and checks gain and phase against ngspice for the loaded RC ladder, the two second-order examples, and the isolated Korg branch. See the [48 kHz verification record](https://github.com/mdmarinato/circuit-to-vult/blob/v0.1.0/PROJECT.md#circuit2dsp-verification-at-48-khz).
+The Circuit2DSP check requires Playwright for Node, Chromium and the ngspice shared library. Playwright is pinned in package-lock.json. Chromium defaults to `/usr/bin/chromium` and can be set with `CHROMIUM_PATH`. It compares 48 kHz impulse responses from the browser solver and compiled Vult, and checks gain and phase against ngspice for the loaded RC ladder, the three series RLC outputs, the ideal Sallen-Key model, and the isolated Korg branch. See the [48 kHz verification record](https://github.com/mdmarinato/circuit-to-vult/blob/v0.1.0/PROJECT.md#circuit2dsp-verification-at-48-khz).
 
 Run `make fidelity-report` for electrical measurements only. The default output is `build/rc-fidelity.json`. It measures 10 kΩ and 100 nF RC low-pass and high-pass filters at 48 kHz. It includes analytical responses, compiled Vult, and ngspice at nominal and bilinear-mapped frequencies. A 1% resistance mutation verifies that the comparison detects an implementation change. [Studio upload audit](audit/studio-upload.md)
 

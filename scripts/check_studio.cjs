@@ -67,6 +67,26 @@ async function auditMobileAccessibility(browser) {
     await page.locator("#file").setInputFiles("fixtures/raster/high_pass_open_scan.pdf");
     await page.getByRole("button",{name:"Open Manual review"}).press("Enter");
     await check("manual review");
+    if (raster_reports) {
+      const report = structuredClone(raster_reports.high_pass_scan);
+      delete report.draft_review;
+      const field = report.components.find(part => part.kind === "C").fields.value;
+      field.candidate = null;
+      field.readings.push(...field.readings);
+      await page.locator("#file").setInputFiles("fixtures/raster/high_pass_scan.pdf");
+      await page.getByRole("button", {name:"Open Manual review"}).press("Enter");
+      await page.locator("#proposal-file").setInputFiles({
+        name: "pending-label.json", mimeType: "application/json",
+        buffer: Buffer.from(JSON.stringify(report)),
+      });
+      await page.getByRole("button", {name:"Go to next label"}).waitFor();
+      const summary = page.locator("#proposal-evidence summary").getByText("C1 value · Review needed");
+      await summary.press("Enter");
+      const group = summary.locator("..");
+      assert.equal(await group.getByRole("button", {name:/Inspect crop/}).count(),
+        new Set(field.readings.map(item => item.box.join(","))).size);
+      await check("scan with unresolved value");
+    }
     await page.locator("#pre").selectOption("catalog:bmc011");
     await page.getByRole("heading",{name:"Circuit record"}).waitFor();
     await check("BMC011 record");
@@ -465,7 +485,14 @@ async function main() {
         const capacitor = page.getByLabel("C Value", { exact: true });
         await capacitor.fill("");
         assert.ok(await page.locator("#proposal-export").isDisabled());
+        await page.setViewportSize({ width: 320, height: 800 });
+        await page.locator("#proposal-message").getByText(/valid C Value/).waitFor();
+        await page.getByRole("button", { name: "Go to next label" }).press("Enter");
+        assert.ok(await capacitor.evaluate(input => input === document.activeElement));
+        assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
         await capacitor.fill("100n");
+        assert.ok(await page.getByRole("button", { name: "Go to next label" }).isHidden());
+        await page.setViewportSize({ width: 1280, height: 720 });
         await page.locator("#proposal-confirm").check();
         const downloaded = page.waitForEvent("download");
         await page.locator("#proposal-export").click();
@@ -502,9 +529,11 @@ async function main() {
     assert.ok(Math.abs(dc[0] - 22 / 47) < 1e-8);
     assert.ok(Math.abs(dc[1] - 44 / 69) < 1e-8);
 
-    for (const [fixtureName, kind, reference, before, after] of [
-      ["series_rlc", "rlc_low_pass", "rlc", "100m", "200m"],
-      ["sallen_key", "sallen_key", "sallen_key", "20n", "40n"],
+    for (const [fixtureName, kind, reference, before, after, dcGain] of [
+      ["series_rlc", "rlc_low_pass", "rlc", "100m", "200m", 1],
+      ["series_rlc_band_pass", "rlc_band_pass", "rlc_band_pass", "100m", "200m", 0],
+      ["series_rlc_high_pass", "rlc_high_pass", "rlc_high_pass", "100m", "200m", 0],
+      ["sallen_key", "sallen_key", "sallen_key", "20n", "40n", 1],
     ]) {
       const baseline = fs.readFileSync(`examples/${fixtureName}.cir`, "utf8");
       const variants = [[baseline, reference], [baseline.replace(before, after), reference + "_changed"]];
@@ -519,7 +548,7 @@ async function main() {
         assert.equal(model.kind, kind);
         const { impulse, vult } = await studioResponse(page, netlist, model.kernel);
         maxImpulseError = Math.max(maxImpulseError, ...impulse.map((sample, i) => Math.abs(sample - vult[i])));
-        assert.ok(Math.abs(vult.reduce((sum, sample) => sum + sample, 0) - 1) < 1e-8);
+        assert.ok(Math.abs(vult.reduce((sum, sample) => sum + sample, 0) - dcGain) < 1e-8);
         measurements.push(spice[key].map(([frequency, gain, phase]) => {
           const actual = response(vult, frequency);
           maxGainError = Math.max(maxGainError, Math.abs(actual[0] - gain));
@@ -579,6 +608,8 @@ async function main() {
       ["examples/loaded_rc.cir", "Two-stage RC ladder", "rc_ladder.vult"],
       ["examples/loaded_rc_multipage.pdf", "Two-stage RC ladder", "rc_ladder.vult"],
       ["examples/series_rlc.cir", "Series RLC low-pass", "rlc_low_pass.vult"],
+      ["examples/series_rlc_band_pass.cir", "Series RLC band-pass", "rlc_band_pass.vult"],
+      ["examples/series_rlc_high_pass.cir", "Series RLC high-pass", "rlc_high_pass.vult"],
       ["fixtures/kicad/series_rlc.pdf", "Series RLC low-pass", "rlc_low_pass.vult"],
       ["examples/sallen_key.cir", "Unity-gain Sallen-Key low-pass", "sallen_key.vult"],
       ["fixtures/kicad/sallen_key.pdf", "Unity-gain Sallen-Key low-pass", "sallen_key.vult"],

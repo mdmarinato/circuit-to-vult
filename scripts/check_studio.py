@@ -51,6 +51,8 @@ if __name__ == "__main__":
         try:
             ladder = (ROOT / "examples/loaded_rc.cir").read_text()
             rlc = (ROOT / "examples/series_rlc.cir").read_text()
+            rlc_band_pass = (ROOT / "examples/series_rlc_band_pass.cir").read_text()
+            rlc_high_pass = (ROOT / "examples/series_rlc_high_pass.cir").read_text()
             sallen_key = (ROOT / "examples/sallen_key.cir").read_text()
             request = {
                 "url": f"http://127.0.0.1:{server.server_port}" + ("/circuit2vult" if os.getenv("CIRCUIT_PREFIX") == "1" else ""),
@@ -60,6 +62,10 @@ if __name__ == "__main__":
                     "44k": ladder.replace("22k", "44k"),
                     "rlc": rlc,
                     "rlc_changed": rlc.replace("100m", "200m"),
+                    "rlc_band_pass": rlc_band_pass,
+                    "rlc_band_pass_changed": rlc_band_pass.replace("100m", "200m"),
+                    "rlc_high_pass": rlc_high_pass,
+                    "rlc_high_pass_changed": rlc_high_pass.replace("100m", "200m"),
                     "sallen_key": sallen_key,
                     "sallen_key_changed": sallen_key.replace("20n", "40n"),
                 }),

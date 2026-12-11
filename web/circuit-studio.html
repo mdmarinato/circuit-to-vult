@@ -73,6 +73,12 @@ i{color:var(--dim);font-style:normal}b.v{color:var(--c);font-weight:600}
 .nd{cursor:pointer;filter:url(#g)}.nt{fill:var(--dim);font-size:11px;text-anchor:middle;letter-spacing:.1em}
 #proposal-crop{display:block;max-width:100%;margin:.5rem 0;background:#fff;image-rendering:pixelated}
 #proposal-crop[hidden]{display:none}
+#proposal-evidence button{max-width:100%;overflow-wrap:anywhere}
+#proposal-fields{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,9rem),1fr));gap:.45rem .65rem}
+#proposal-fields label{display:grid;gap:.2rem}
+#proposal-fields input{width:100%;min-block-size:32px;font:inherit;color:var(--ink);background:var(--panel);
+  padding:.3rem .45rem;border:1px solid var(--line);border-radius:6px}
+@media(pointer:coarse){#proposal-fields input{min-block-size:44px}}
 #source-sheet{position:relative;background:#fff;border-radius:8px;overflow:hidden}
 #source-image{display:block;width:100%;height:auto}
 #source-markers{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
@@ -192,6 +198,7 @@ i{color:var(--dim);font-style:normal}b.v{color:var(--c);font-weight:600}
     <ul id="proposal-evidence"></ul>
     <canvas id="proposal-crop" hidden role="img" aria-label="Magnified OCR crop"></canvas>
     <div id="proposal-fields"></div>
+    <button id="proposal-next-field" type="button" aria-controls="proposal-fields" hidden>Go to next label</button>
     <label id="proposal-confirm-label" hidden><input id="proposal-confirm" type="checkbox"> I checked the components and wire routes</label>
     <button id="proposal-export" type="button" hidden disabled>Load circuit and export Vult</button>
     <output id="proposal-message" role="status"></output>
@@ -222,7 +229,14 @@ const hostedStudio=['/', '/studio'].includes(location.pathname.slice(mount.lengt
 const reducedMotion=matchMedia('(prefers-reduced-motion: reduce)');
 const $=s=>document.querySelector(s),SI={g:1e9,meg:1e6,k:1e3,m:1e-3,u:1e-6,n:1e-9,p:1e-12};
 if(hostedStudio)$('#falstad-reference').href=mount+'/references/falstad-oscillator.html';
-const PRE={"RC low-pass":".netlist\nR1 in out 10k\nC1 out 0 100n\n.end","Two RC + pot (loaded)":".netlist\nVR1 in a 22k\nC1 a 0 10n\nR2 a out 10k\nC2 out 0 4.7n\n.end","Sallen-Key low-pass (op-amp)":".netlist\nR1 in a 10k\nR2 a b 10k\nC1 a out 20n\nC2 b 0 5n\nO1 out out b\n.end","RLC resonant":".netlist\nR1 in a 300\nL1 a out 100m\nC1 out 0 100n\n.end"};
+const PRE={
+  "RC low-pass":".netlist\nR1 in out 10k\nC1 out 0 100n\n.end",
+  "Two RC + pot (loaded)":".netlist\nVR1 in a 22k\nC1 a 0 10n\nR2 a out 10k\nC2 out 0 4.7n\n.end",
+  "Sallen-Key low-pass (op-amp)":".netlist\nR1 in a 10k\nR2 a b 10k\nC1 a out 20n\nC2 b 0 5n\nO1 out out b\n.end",
+  "RLC resonant":".netlist\nR1 in a 300\nL1 a out 100m\nC1 out 0 100n\n.end",
+  "Series RLC band-pass":".netlist\nL1 in a 100m\nC1 a out 100n\nR1 out 0 300\n.end",
+  "Series RLC high-pass":".netlist\nR1 in a 300\nC1 a out 100n\nL1 out 0 100m\n.end"
+};
 let C=[],nodes,NI,N,M,Ainv,fs=48000,probe,pos={},x=new Float64Array(1),ctx,proc,playing=0,ph=0,ring=new Float32Array(300),rin=new Float32Array(300),rw=0,dirty=0,ES=[];
 const fmt=v=>{const a=Math.abs(v);for(const[s,u]of[[1e9,'G'],[1e6,'M'],[1e3,'k'],[1,''],[1e-3,'m'],[1e-6,'µ'],[1e-9,'n'],[1e-12,'p']])if(a>=s*.9995)return+(v/s).toPrecision(3)+u;return v.toPrecision(3)};
 const val=s=>{const m=/^([\d.]+)(meg|[gkmunp])?$/i.exec(s||'');if(!m)throw Error('Bad value “'+s+'”');const v=+m[1]*(SI[(m[2]||'').toLowerCase()]||1);if(!Number.isFinite(v)||v<=0)throw Error('Value must be finite and positive');return v};
@@ -700,6 +714,7 @@ function clearProposal(){
   proposalOverlay.style.transform='';
   $('#proposal-evidence').replaceChildren();
   $('#proposal-fields').replaceChildren();
+  $('#proposal-next-field').hidden=true;
   $('#proposal-crop').hidden=true;
   proposalConfirm.checked=false;
   proposalConfirm.disabled=false;
@@ -749,15 +764,20 @@ function showFieldReadings(part,name,size,deskew){
     const details=document.createElement('details'), summary=document.createElement('summary');
     summary.textContent=name+' '+label+' · '+(part.fields?.[field]?.candidate||'Review needed');
     details.append(summary);
+    const crops=new Map();
     for(const reading of readings){
       const box=reading.box;
       if(!Array.isArray(box)||box.length!==4||!box.every(Number.isInteger)
           ||box[0]<0||box[1]<0||box[2]>size[0]||box[3]>size[1]
           ||box[0]>=box[2]||box[1]>=box[3])continue;
+      const key=box.join(',');
+      if(!crops.has(key))crops.set(key,{box,text:new Set()});
+      if(reading.raw)crops.get(key).text.add(reading.raw);
+    }
+    for(const {box,text} of crops.values()){
       const button=document.createElement('button');
       button.type='button';
-      const action=reading.pass?'Inspect crop ('+reading.pass.replace('_',' ')+')':'Inspect crop';
-      button.textContent=action+' · '+(reading.raw||'No text read');
+      button.textContent='Inspect crop · '+([...text].join(' / ')||'No text read');
       button.onclick=()=>showReadingCrop(box,size,deskew);
       details.append(button);
     }
@@ -832,7 +852,7 @@ function renderProposal(report){
             proposalVersion++;
             part[field]=input.value.trim();
             proposalConfirm.checked=false;
-            updateProposalExport();
+            updateProposalExport(true);
           });
           label.append(input);
           $('#proposal-fields').append(label);
@@ -841,13 +861,9 @@ function renderProposal(report){
     }
     $('#proposal-confirm-label').hidden=!proposalDraft;
     proposalExport.hidden=!proposalDraft;
-    const hasMissingLabels=reviewed.some(part=>!part.id||!part.value);
-    $('#proposal-message').textContent=report.anchor_conflicts?.length
+    if(proposalDraft)updateProposalExport(true);
+    else $('#proposal-message').textContent=report.anchor_conflicts?.length
       ? 'Different net anchors share continuous ink. Check their placement and inspect any crossed wires.'
-      : proposalDraft
-      ? hasMissingLabels
-        ? 'Review the highlighted routes and fill in the missing labels before exporting.'
-        : 'Review the highlighted routes before exporting.'
       : 'The report has unresolved proposals.';
 }
 $('#proposal-pick').onclick=()=>{
@@ -899,11 +915,23 @@ proposalSetup.onsubmit=async event=>{
     if(version===proposalVersion)proposalGenerate.disabled=false;
   }
 };
-function updateProposalExport(){
-  proposalExport.disabled=!proposalConfirm.checked ||
-    [...$('#proposal-fields').querySelectorAll('input')].some(input=>!input.checkValidity());
+function nextProposalField(){
+  return $('#proposal-fields input:invalid');
 }
-proposalConfirm.onchange=updateProposalExport;
+function updateProposalExport(announce=false){
+  const next=nextProposalField();
+  $('#proposal-next-field').hidden=!next;
+  proposalExport.disabled=!proposalConfirm.checked || !!next;
+  if(announce){
+    $('#proposal-message').textContent=next
+      ? 'Review the highlighted routes. Enter a valid '+next.labels[0].textContent.trim()+'.'
+      : proposalConfirm.checked
+      ? 'Ready to load the reviewed circuit and export Vult.'
+      : 'Review the highlighted routes before exporting.';
+  }
+}
+$('#proposal-next-field').onclick=()=>nextProposalField()?.focus();
+proposalConfirm.onchange=()=>updateProposalExport(true);
 proposalExport.onclick=async()=>{
   if(!proposalDraft||proposalExport.disabled)return;
   const version=proposalVersion;

@@ -328,6 +328,34 @@ class RasterReviewTests(TestCase):
             self.assertFalse(draft["confirmed"])
             self.assertEqual(review(scan, {**draft, "confirmed": True}), (expected, reference))
 
+    @skipUnless(find_spec("cv2") and shutil.which("tesseract"), "proposal tools are optional")
+    def test_ink_localization_finds_shifted_labels_and_handles_decimals(self):
+        positions = ((134, 44), (122, 61), (281, 129), (281, 149))
+        selection = {"symbol_region": [49, 42, 326, 220],
+                     "net_anchors": {"in": [54, 100], "out": [311, 100], "0": [255, 207]}}
+        cases = ((72, "125k", "47n"), (96, "12.5k", "4.7n"), (72, "12.5k", "4.7n"))
+
+        with TemporaryDirectory() as directory:
+            scan = Path(directory) / "shifted-labels.pdf"
+            for dpi, resistance, capacitance in cases:
+                with self.subTest(dpi=dpi, resistance=resistance):
+                    labels = zip(positions, ("R7", resistance, "C3", capacitance))
+                    annotation = prepare_scan(scan, draw_labeled_rc(labels, 18), selection, dpi, 1, 0)
+                    report = propose_scan(scan, annotation)
+                    expected = f"C3 out 0 {capacitance}\nR7 in out {resistance}\n"
+                    reference = analyze_netlist(expected.encode())["source"]
+                    draft = report.get("draft_review")
+
+                    if dpi == 72 and "." in resistance and draft is None:
+                        values = {part["kind"]: part["fields"]["value"]["candidate"]
+                                  for part in report["components"]}
+                        self.assertIn(values["R"], (resistance, None))
+                        self.assertIn(values["C"], (capacitance, None))
+                    else:
+                        self.assertIsNotNone(draft)
+                        self.assertFalse(draft["confirmed"])
+                        self.assertEqual(review(scan, {**draft, "confirmed": True}), (expected, reference))
+
     @skipUnless(find_spec("cv2"), "OpenCV is optional")
     def test_raster_detour_trace_does_not_turn_at_an_unmarked_crossing(self):
         from scripts.raster_wire_paths import OrthogonalTrace

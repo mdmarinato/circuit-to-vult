@@ -109,6 +109,12 @@ For a low-resolution proposal with one route per pin, the final OCR pass can map
 
 A smaller-label variant of the drawn RC fixture at 96 DPI recovers `R3` through this pass. The earlier reviewer left that reference unresolved. The confirmed draft exports the Vult generated from the reference netlist with `R3 39k` and `C6 56n`. At 72 DPI this variant still has unresolved labels.
 
+#### Locating shifted labels by their ink
+
+When a low-resolution proposal has one route per pin and labels still need review, the reviewer searches wider regions above or to the right of each symbol. It groups dark pixels into horizontal word crops, keeps the crop coordinates as evidence, and reuses the two-scale source reader. A small baseline mark between taller strokes can indicate a decimal point. In that case an OCR reading with a missing decimal point is withheld for review.
+
+In the shifted-label regression, the reviewer now produces an exact reviewed export for `R7 125k` and `C3 47n` at 72 DPI and for `R7 12.5k` and `C3 4.7n` at 96 DPI. Earlier OCR left at least one reference unresolved in each case. At 72 DPI the decimal variant remains incomplete. The reviewer withholds `125k` and `47n` for the labels that contain decimal points. The regression uses one drawn layout with different label values and operator-provided anchors.
+
 #### Automatic labels at 96 DPI and reviewed export at 72 DPI
 
 The rotated-label KiCad example now proposes all four labels at 96 DPI. Once every pin has a unique route, the fallback tests the two vertical resistor fields in separate crops. It uses a contrast-normalized resistor reference and a nearest-neighbor view of the source raster for the resistor value and capacitor reference. Each recovered field must agree across two scales. Chromium confirmed that the reviewer only needed to confirm the proposed labels and routes, after which the exported Vult matched the vector reference.

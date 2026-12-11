@@ -306,14 +306,14 @@ def original_field_crops(evidence):
     ))[:8]
 
 
-def retry_unresolved_fields(image, components, method, reader, *, scales=(3, 4)):
+def retry_unresolved_fields(image, components, method, reader, *, scales=(3, 4), crops=None):
     for part in components:
         for field, evidence in part["fields"].items():
             if evidence["candidate"] is not None:
                 continue
             options = field_options(part["kind"], field)
             candidates = set()
-            for box, rotation in original_field_crops(evidence):
+            for box, rotation in (original_field_crops(evidence) if crops is None else crops):
                 retries = [
                     reader(image, box, *options, rotation=rotation, scale=scale)
                     for scale in scales
@@ -499,6 +499,88 @@ def read_label_words(image, bounds, *, scale):
                min(bottom, top + (dy + h + scale - 1) // scale + 2)]
         words.append((word["text"].strip(), box))
     return words
+
+
+def ink_spans(occupied, gap):
+    """Return half-open spans joined across short gaps within a line or word."""
+    positions = np.flatnonzero(occupied)
+    for span in np.split(positions, np.flatnonzero(np.diff(positions) > gap + 1) + 1):
+        if span.size:
+            yield int(span[0]), int(span[-1]) + 1
+
+
+def label_ink_boxes(image, bounds):
+    """Find compact, isolated horizontal words within a component's label region."""
+    left, top, right, bottom = bounds
+    if left >= right or top >= bottom:
+        return []
+    ink = np.asarray(image.crop(bounds)) < 166
+    boxes = []
+    margin = 2
+    for y0, y1 in ink_spans(ink.any(axis=1), gap=1):
+        height = y1 - y0
+        if not 4 <= height <= 18 or y0 < margin or y1 > ink.shape[0] - margin:
+            continue
+        for x0, x1 in ink_spans(ink[y0:y1].any(axis=0), gap=max(3, height // 2)):
+            if (max(5, height // 2) <= x1 - x0 <= 43
+                    and x0 >= margin and x1 <= ink.shape[1] - margin):
+                boxes.append((left + x0 - margin, top + y0 - margin,
+                              left + x1 + margin, top + y1 + margin))
+    return boxes
+
+
+def has_decimal_ink(image, box):
+    """Find a small baseline mark between larger strokes in a value crop."""
+    import cv2
+
+    gray = np.asarray(image.crop(box))
+    # A light decimal point can disappear at the stroke threshold.
+    for cutoff in (170, 195):
+        _, _, stats, _ = cv2.connectedComponentsWithStats((gray < cutoff).astype(np.uint8))
+        glyphs = stats[1:]
+        if len(glyphs) < 3:
+            continue
+        height = max(glyphs[:, cv2.CC_STAT_HEIGHT])
+        limit = max(1, height // 3)
+        strokes = [(x, y + h, x + w) for x, y, w, h, _ in glyphs if h >= height * 2 / 3]
+        for x, y, w, h, area in glyphs:
+            if 1 < area and max(w, h) <= limit:
+                neighbors = [(start, end) for start, baseline, end in strokes
+                             if abs(baseline - (y + h)) <= limit]
+                if any(end <= x for _, end in neighbors) and any(start >= x + w for start, _ in neighbors):
+                    return True
+    return False
+
+
+def read_ink_label(native, box, pattern, alphabet, *, rotation, scale, reader, decimal_boxes):
+    reading = reader(native, box, pattern, alphabet, rotation=rotation, scale=scale)
+    candidate = reading["candidate"]
+    if candidate and candidate[0].isdigit() and "." not in candidate and box in decimal_boxes:
+        reading["candidate"] = None
+    return reading
+
+
+def recover_label_ink(image, native, parts, reader, scales):
+    """Try ink-based crops after OCR segmentation leaves fields unresolved."""
+    for part in parts:
+        if all(field["candidate"] for field in part["fields"].values()):
+            continue
+        left, top, right, bottom = part["box"]
+        x, y = (left + right) // 2, (top + bottom) // 2
+        if horizontal_pin_pair(part):
+            bounds = (x - 39, top - 53, x + 47, top - 1)
+        else:
+            bounds = (right + 1, y - 29, right + 62, y + 35)
+        left, top, right, bottom = bounds
+        region = (max(left, 0), max(top, 0), min(right, image.width), min(bottom, image.height))
+        boxes = label_ink_boxes(image, region)[:8]
+        decimal_boxes = {box for box in boxes if has_decimal_ink(image, box)}
+        value = part["fields"]["value"]
+        if decimal_boxes and value["candidate"] and "." not in value["candidate"]:
+            value["candidate"] = None
+        guarded_reader = partial(read_ink_label, reader=reader, decimal_boxes=decimal_boxes)
+        retry_unresolved_fields(native, [part], "ink_crop", guarded_reader, scales=scales,
+                                crops=[(box, 0) for box in boxes])
 
 
 def recover_offset_labels(image, native, report):
@@ -755,6 +837,7 @@ def propose_scan(pdf, annotation):
         reader, scales = source_label_reader(image.size, source_dpi)
         try:
             retry_unresolved_fields(native, parts, "source_crop", reader, scales=scales)
+            recover_label_ink(offset_image, native, parts, reader, scales)
         except subprocess.SubprocessError:
             logging.getLogger(__name__).warning("Source-grid OCR failed", exc_info=True)
     # The last OCR pass can complete the labels after the routes were selected.
